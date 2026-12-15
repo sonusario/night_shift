@@ -9,3 +9,33 @@ select{min-width:0;width:100%}.tile{grid-template-columns:repeat(2,minmax(0,1fr)
 @media(max-width:520px){.tile{grid-template-columns:1fr}#grades{display:grid;grid-template-columns:1fr 1fr}#grades button{justify-content:center}dialog{width:96vw}article{padding:15px}.primary{min-height:45px}.frame{overflow:hidden}#keys{font-size:12px}}
 @media(max-width:380px){h1{font-size:17px;white-space:nowrap}header .wrap{gap:4px}#clock{letter-spacing:0}.task:not(.active){font-size:12px}#line{min-height:42px}aside{gap:8px;padding:12px}.brief p{font-size:13px}}
 @media(max-width:850px) and (max-height:800px){aside .tasks .task:not(.active){display:none}.brief{padding-bottom:6px}aside{gap:8px}}
+
+/* Station names are native buttons so they stay legible at phone scale. */
+#stations{position:absolute;inset:0;pointer-events:none}
+#stations button{
+ position:absolute;transform:translate(-50%,-100%);pointer-events:auto;
+ background:#101627ed;border:1px solid #92a8c1;border-radius:5px;
+ padding:4px 8px;white-space:nowrap;line-height:1.2;
+ font-size:clamp(11px,1vw,14px);color:#f1f6ff;
+ box-shadow:0 2px 3px #05081770;touch-action:manipulation;
+}
+#stations button:after{
+ content:"";position:absolute;left:50%;top:100%;margin-left:-5px;
+ border:5px solid transparent;border-top:6px solid #b9c8dd
+}
+#stations button:is(:hover,.near){color:var(--mint);border-color:var(--mint)}
+#stations button.objective{background:var(--gold);color:#291e11;font-weight:800;border-color:#ffe1a2;z-index:1}
+#stations button.objective:after{border-top-color:var(--gold)}
+#stations button:before{content:"";position:absolute;inset:-7px -4px}
+#stations button:active{filter:brightness(1.15)}
+#volume{padding:0;accent-color:var(--mint)}
+@media(max-width:600px){
+ #stations button{padding:4px 5px;font-size:10px}
+ #where{font-size:10px;top:4px;left:4px;padding:1px 5px}
+ #stations button:nth-child(4){top:21%!important}
+}
+@media(max-width:370px){
+ #where{font-size:9px}
+ #stations button:nth-child(4){top:23%!important}
+}
+#stations button.behind:not(:hover):not(:focus-visible){opacity:.28}

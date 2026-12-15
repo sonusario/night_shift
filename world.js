@@ -1,5 +1,10 @@
 // Night Shift pixel stage, rendered at a fixed game resolution.
-const canvas=document.querySelector('#world'),g=canvas.getContext('2d')
+import {route,walkable,stands} from './navigation.js'
+const canvas=document.querySelector('#world'),view=canvas.getContext('2d')
+const stage=document.createElement('canvas')
+stage.width=432;stage.height=288
+const g=stage.getContext('2d')
+const roles={'Walt Brennan':1,'Priya Raman':2,'Inés Vargas':3,'Marcus Hale':4,'Jules Okafor':5}
 let seed=23
 function rand(n){seed=seed*16807%2147483647;return Math.floor(seed/2147483647*n)}
 function box(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.floor(x),Math.floor(y),w,h)}
@@ -33,8 +38,8 @@ function lamp(x,y){
  glow(x,y-12,36,'#ffb23888')
 }
 function person(x,y,n,walking=false){
- let skin=['#f4b17d','#c68057','#b66d49','#f1ae82'][n],shirt=['#36d5c6','#6886d9','#e18b4c','#987ff3'][n],hair=['#38243f','#b0b9c9','#241b35','#7e393d'][n]
- let stride=walking?Math.round(Math.sin(Date.now()/75)*2):0
+ let skin=['#f4b17d','#c68057','#b66d49','#f1ae82','#92573c','#ab6b46'][n],shirt=['#36d5c6','#6886d9','#e18b4c','#987ff3','#77859c','#cf5a80'][n],hair=['#38243f','#b0b9c9','#241b35','#7e393d','#777385','#231934'][n]
+ let stride=walking?Math.round(Math.sin(stridePhase*.5)*2):0
  box(x-9,y-2,19,4,'#070b1aa0');box(x-6,y-11,13,9,ink)
  for(let i of [-1,1]){box(x+i*4-3,y-5+stride*i,6,6,ink);line(x+i*4-2,y-1+stride*i,4,'#9aa6c9')}
  box(x-8,y-17,17,11,ink);box(x-7,y-16,15,7,shirt);box(x-5,y-12,11,6,shirt)
@@ -69,23 +74,16 @@ function paint(){
  if(rand(3)===0){box(x+6,y-16,1,14,c);box(x+6,y-17,1,2,'#ff7279')}
  for(let u=3;u<w-2;u+=5)for(let v=y+3;v<101;v+=6)if(rand(3))box(x+u,v,2,3,['#ef9488','#8385cc','#ffc587','#55446f'][rand(4)])
  x+=w+rand(6)}
- if(outdoor){dock();base=g.getImageData(0,0,432,288);return}
+ if(outdoor){dock();props();base=document.createElement('canvas');base.width=432;base.height=288;base.getContext('2d').drawImage(stage,0,0);return}
  for(let i=0;i<432;i+=72){box(i,0,5,110,ink);box(i+5,0,2,110,'#424064');box(i+8,0,2,100,'#ffffff11')}
  box(0,0,432,7,ink);box(0,96,432,28,ink);box(0,98,432,4,'#5a5178');box(0,102,432,16,'#292943');line(0,117,432,'#605679')
  for(let y=123;y<294;y+=15)for(let x=0;x<432;x+=24){
  box(x,y,24,15,'#24283e');box(x+1,y+1,23,14,['#343754','#383956','#363653','#343451'][rand(4)]);line(x+1,y+1,23,'#474467')}
  for(let x of [0,420]){box(x,0,12,288,ink);box(x+2,0,7,288,'#363555');box(x+4,116,3,145,accent)}
  for(let x of [43,184,388]){box(x,0,2,29,ink);box(x-13,27,28,5,ink);box(x-11,31,24,3,'#ffdd99');glow(x,35,32,'#ffc75c55')}
- box(148,61,134,53,ink);box(150,63,130,49,'#4a557a');box(152,65,126,45,'#0b243c')
- for(let x=154;x<277;x+=5)box(x,67,1,41,'#123653')
- for(let y=68;y<109;y+=5)line(154,y,122,'#123653')
- for(let i=0;i<62;i++){let v=rand(4)+Math.round(4*Math.sin(i*.21)+3*Math.sin(i*.5));box(158+i,89+v,1,3,accent);box(158+i,99+rand(4),1,2,'#649ff2')}
- for(let i=0;i<12;i++){let h=rand(22)+2;box(226+i*4,104-h,3,h,'#337b96')}
- box(224,105,53,5,'#0b243c');for(let x=227;x<274;x+=6)line(x,72,4,rand(2)?gold:accent)
- line(158,71,21,accent);line(158,74,33,'#5281ab');glow(212,96,60,'#30faff24')
- rack(351,76);rack(378,76);pot(333,133);pot(26,135)
+ rack(351,76);rack(378,76);pot(26,135)
  desk(143,135,145);pc(152,140);pc(176,140,true);pc(224,140);pc(248,140);lamp(278,142)
- chair(179,166);person(234,166,2);chair(234,169)
+ chair(179,166);chair(234,169)
  desk(35,151,76);pc(79,156);lamp(46,157);box(58,155,13,7,white);line(59,157,9,'#7284bb')
  pot(23,182)
  box(127,185,178,72,'#161d36');box(129,187,174,68,'#385066');box(131,189,170,64,'#23374e')
@@ -94,7 +92,7 @@ function paint(){
  desk(332,204,73);pc(341,209);pc(365,209,true);lamp(396,211);chair(365,236)
  pot(406,251);pot(318,228)
  desk(29,230,79);pc(39,235,true);pc(63,235);lamp(97,236);chair(61,262)
- for(let x of [19,121,303,396])pot(x,283)
+ for(let x of [19,303,396])pot(x,283)
  for(let x of [145,260]){box(x,271,28,10,ink);box(x+1,272,26,3,accent);glow(x+14,269,19,'#5dfff644')}
  box(0,282,432,6,ink);box(187,274,57,14,'#1a2138');for(let y=276;y<288;y+=4)line(188,y,55,'#515e7c')
  if(site===1){box(302,90,6,20,white);box(295,97,20,6,white)}
@@ -102,42 +100,112 @@ function paint(){
  if(site===3)for(let x of [26,40,54,68,82,96]){box(x,69,12,48,ink);box(x+2,72,8,43,'#40709a');box(x+2,75+rand(25),8,13,'#6ce5f4');box(x,111,12,2,'#7693ac')}
  if(site===4)for(let x of [26,54,82]){box(x,81,26,22,ink);box(x+2,83,22,18,'#382e62');for(let i=0;i<5;i++)line(x+5,85+i*3,5+rand(11),i%2?light:'#ffa8fa')}
  if(site===5)for(let x of [23,48,73,98]){box(x,67,25,46,'#423145');for(let y of [70,84,98]){for(let j=0;j<5;j++)box(x+3+j*4,y,3,11,['#e59c64','#967795','#91cdc4'][rand(3)]);line(x,y+11,25,'#ad6f52')}}
- base=g.getImageData(0,0,432,288)
+ props();base=document.createElement('canvas');base.width=432;base.height=288;base.getContext('2d').drawImage(stage,0,0)
 }
-export const spots=[[89,186],[300,150],[361,252],[210,177],[64,268]]
-let x=212,y=230,tx=x,ty=y,focus=0,done,quiet=false
-export function move(u,v,cb){tx=Math.max(20,Math.min(411,u));ty=Math.max(148,Math.min(274,v))
- for(const [a,b,c,d] of [[21,120,119,183],[134,110,289,175],[322,195,415,244],[20,225,115,264]]){
- if(tx>a&&tx<c&&ty>b&&ty<d)ty=ty<(b+d)/2&&b>148?b:d}
- done=cb}
-export function setWorld(id,point,reduced,who,ext){guide=who;if(id!==site||!base||outdoor!==ext){if(ext){y=ty=196}site=id;outdoor=ext;paint()}focus=point;quiet=reduced}
-export function reset(){move(212,230);x=tx;y=ty}
-export function walk(i,cb){move(...spots[i],cb)}
-export function closest(){return spots.map(([a,b],i)=>[Math.hypot(x-a,y-b),i]).sort((a,b)=>a[0]-b[0])[0][1]}
+let x=212,y=208,path=[],done,quiet=false,focus=0
+let started=0,highlight=-1, lastFrame=0, stridePhase=0
+const pins=document.createElement('div')
+pins.id='stations'
+canvas.after(pins)
+const anchors=[[67,112],[316,106],[365,180],[212,50],[65,201]]
+const objects=[[67,148,40,32],[316,145,26,30],[366,218,41,33],[212,111,69,55],[65,242,44,33]]
+const shortcuts=['Talk','Records','LanternOS','Mastery','Reviews']
+const buttons=anchors.map(([u,v],i)=>{
+ const button=document.createElement('button')
+ button.style.left=u/432*100+'%'
+ button.style.top=v/288*100+'%'
+ button.onclick=()=>window.interact(i)
+ button.onfocus=()=>highlight=i
+ button.onblur=()=>highlight=-1
+ pins.append(button)
+ return button
+})
+
+export function reset(){
+ x=212;y=208;path=[];done=null
+}
+
+export function setWorld(id,point,reduced,who,ext,action){
+ if(id!==site||!base||outdoor!==ext||guide!==who){
+   site=id;outdoor=ext;guide=who;reset();paint()
+ }
+ focus=point;quiet=reduced
+ buttons.forEach((b,i)=>{
+   const label=i===point?action:i===0?who.split(' ')[0]:shortcuts[i]
+   b.textContent=label
+   b.classList.toggle('objective',point===i)
+   b.setAttribute('aria-label',(point===i?'Objective · ':'')+label)
+ })
+}
+
+function move(u,v,callback){
+ path=route([x,y],[u,v],outdoor,site)
+ started=performance.now()
+ done=callback
+}
+export function walk(i,cb){move(...stands[i],cb)}
+export function closest(){
+ return stands.map(([a,b],i)=>[Math.hypot(a-x,b-y),i]).sort((a,b)=>a[0]-b[0])[0][1]
+}
+export function step(dx,dy){
+ started=performance.now()-25
+ path=[];done=null
+ for(let i=1;i<=3;i++){
+   const u=x+4*dx*i,v=y+4*dy*i
+   if(!walkable(u,v,outdoor,site))break
+   path.push([u,v])
+ }
+}
+function hit(e){
+ const r=canvas.getBoundingClientRect()
+ const u=(e.clientX-r.left)*432/r.width,v=(e.clientY-r.top)*288/r.height
+ const index=objects.findIndex(([a,b,w,h])=>Math.abs(u-a)<=w&&Math.abs(v-b)<=h)
+ return {u,v,index}
+}
 canvas.onclick=e=>{
- const r=canvas.getBoundingClientRect(),a=(e.clientX-r.left)*432/r.width,b=(e.clientY-r.top)*288/r.height
- const i=[[67,149],[300,131],[365,214],[221,135],[62,234]].findIndex(([u,v],i)=>Math.abs(a-u)<36&&Math.abs(b-v)<(i===focus?62:28))
- if(i>=0)window.interact(i);else move(a,b)
+ const {u,v,index}=hit(e)
+ if(index>=0)window.interact(index)
+ else move(u,v)
 }
-export function step(a,b){move(tx+a*12,ty+b*12)}
-function tick(){
- if(!base||document.hidden)return
- let d=Math.hypot(tx-x,ty-y)
- if(d<4||quiet){x=tx;y=ty;if(done){let f=done;done=null;f()}}
- else{x+=4*(tx-x)/d;y+=4*(ty-y)/d}
- g.putImageData(base,0,0)
- person(67,151,focus===0?guide:1);if(!outdoor)box(54,151,26,4,'#966057');person(300,148,3)
- person(Math.round(x),Math.round(y),0,d>4)
- let float=quiet?0:Math.round(Math.sin(Date.now()/300)*2)
- let [a,b]=[[67,102],[300,100],[365,175],[210,94],[62,197]][focus]
- b+=float;glow(a,b,21,'#ffcf5344')
- box(a-9,b-10,19,20,ink);box(a-7,b-12,15,24,ink);box(a-7,b-9,15,17,gold);box(a-5,b-10,11,20,gold)
- for(let i=0;i<5;i++)line(a-4+i,b+9+i,9-2*i,gold)
- box(a-1,b-7,3,9,ink);box(a-1,b+4,3,3,ink)
- for(let i=0;i<4;i++)line(x-4+i,y-41+i+float,9-i*2,light)
- if(!quiet&&!outdoor)for(let i=0;i<7;i++)box(355+27*(i%2),81+8*((i+Math.floor(Date.now()/650))%7),2,2,gold)
+canvas.onpointermove=e=>{
+ if(e.pointerType!=='mouse')return
+ highlight=hit(e).index
+ canvas.style.cursor=highlight<0?'crosshair':'pointer'
 }
-setInterval(tick,33)
+canvas.onpointerleave=()=>highlight=-1
+
+function tick(now){
+ requestAnimationFrame(tick)
+ if(!base||document.hidden||now-lastFrame<30)return
+ lastFrame=now
+ // Advance one checked tile per 25ms, independent of the display refresh rate.
+ const count=quiet?path.length:Math.min(path.length,Math.max(0,Math.floor((now-started)/25)))
+ if(count){
+   ;[x,y]=path[count-1]
+   path.splice(0,count)
+   stridePhase+=count
+   started+=count*25
+ }
+ const moving=path.length>0
+ // Composite the whole scene before presenting it, including every actor.
+ g.drawImage(base,0,0)
+ person(67,151,roles[guide]||1)
+ if(!outdoor)box(54,151,26,4,'#966057')
+ person(x,y,0,moving&&!quiet)
+ for(let i=0;i<4;i++)line(x-4+i,y-39+i,9-i*2,light)
+ const near=closest()
+ buttons.forEach((b,i)=>{
+   const [a,c]=stands[i]
+   const [u,v]=anchors[i]
+   b.classList.toggle('behind',Math.abs(x-u)<45&&y>=v-22&&y<v+29)
+   b.classList.toggle('near',highlight===i||(i===near&&Math.hypot(a-x,c-y)<16))
+ })
+ if(!quiet&&!outdoor)for(let i=0;i<7;i++)box(355+27*(i%2),81+8*((i+Math.floor(now/650))%7),2,2,gold)
+ view.drawImage(stage,0,0)
+ if(!path.length && done){const cb=done;done=null;cb()}
+}
+requestAnimationFrame(tick)
+
 
 // The loading dock uses the same five interaction anchors as the SOC.
 function dock(){
@@ -152,11 +220,40 @@ function dock(){
  box(x,77,3,86,ink);box(x-3,158,9,8,'#495374');box(x-8,76,19,6,ink);box(x-6,79,15,3,'#ffe49e')
  glow(x,84,36,'#ffa04088');glow(x,154,55,'#ffb75138')}
  for(let x of [47,92,147,260,385]){box(x,127,6,18,'#ffb747');box(x,132,6,4,ink);box(x-2,145,10,3,ink)}
- for(let x of [53,280,350]){box(x,150,39,17,'#121a2d');box(x+2,152,35,8,'#596781');line(x+2,152,35,'#8899b7')}
- for(let x of [128,202,272]){
+ for(let x of [53,350]){box(x,150,39,17,'#121a2d');box(x+2,152,35,8,'#596781');line(x+2,152,35,'#8899b7')}
+ for(let x of [120,188,252]){
  box(x-4,245,50,32,ink);box(x,227,42,44,ink);box(x+2,229,38,40,x===202?'#a7544d':'#48668c')
  box(x+5,238,32,13,'#142437');box(x+7,239,10,2,'#56788c')
  box(x+3,263,8,4,'#ffe7a6');box(x+31,263,8,4,'#ffe7a6');box(x+14,265,14,4,ink)}
- desk(175,137,69);pc(198,142);desk(330,204,70);pc(348,211);lamp(389,211)
- desk(41,230,60);pc(59,235);box(288,156,14,7,gold);line(291,158,7,ink)
+ box(174,108,4,54,ink);box(248,108,4,54,ink);desk(330,204,70);pc(348,211);lamp(389,211)
+ desk(41,230,60);pc(59,235);
+}
+
+function props(){
+ // Magnetic whiteboard with domain bars, pins, sticky notes and a pen rail.
+ box(158,66,109,44,'#5f7387')
+ box(160,68,105,39,'#e2f1e8')
+ for(let i=0;i<5;i++){
+   line(166,74+6*i,10,'#465b75')
+   box(180,73+6*i,[21,31,16,27,34][i],3,i%2?'#278a98':'#496caa')
+ }
+ box(220,71,1,33,'#afc6c6')
+ for(let i=0;i<4;i++){
+   let a=225+i%2*17,b=73+15*(i>>1)
+   box(a,b,13,11,['#ffcb6a','#6ad6bc','#f09d90','#ffcb6a'][i])
+   box(a+5,b-1,3,2,'#405269')
+   line(a+2,b+4,8,'#686e73');line(a+2,b+7,5,'#686e73')
+ }
+ box(188,107,51,3,'#849cae');box(194,106,10,2,'#345bbe');box(215,106,9,2,'#db5653')
+ // Upright case folder on the evidence cabinet.
+ box(299,139,34,23,ink);box(301,142,30,18,'#5b6486')
+ line(302,150,28,ink);box(312,144,9,2,white);box(312,153,9,2,white)
+ box(303,122,13,17,'#d48443');box(305,124,22,15,white)
+ box(302,128,27,12,gold);box(305,131,13,5,'#ffefc4');line(307,133,9,ink)
+ // Trays of flashcards at the handoff desk.
+ for(let i=0;i<3;i++){
+   box(76+3*i,214+4*i,18,12,ink)
+   box(77+3*i,215+4*i,16,10,[light,gold,white][i])
+ }
+ line(85,226,11,'#33547a');line(85,229,7,'#33547a')
 }

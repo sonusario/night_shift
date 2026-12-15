@@ -8,7 +8,7 @@ Serve this folder over HTTP on localhost or HTTPS. With Python 3 run `python -m 
 
 For GitHub Pages, commit these files to the repository root with index.html at the top level. Choose Settings → Pages → Deploy from a branch → main → / (root). The app uses relative paths for repository subdirectories. Visit the HTTPS address online and wait for the service worker to cache the game before testing offline. Open the gear menu for installation and save transfer. The browser controls installation availability.
 
-Walk with WASD, arrows or a tap. Press E near a station or tap the gold marker. The gold action button walks to the current task. Use Campaign to resume the story during side work. Reviews offers recall, typed and choice practice. Practice exams use raw scores. They are independent study exercises, with automatically selected distractors, and do not predict certification results.
+Walk with WASD, arrows or a tap. Press E near a station or tap the gold action label. The gold action button walks to the current task. Use Campaign to resume the story during side work. Reviews offers recall, typed and choice practice. Practice exams use raw scores. They are independent study exercises, with automatically selected distractors, and do not predict certification results.
 
 ## Storage and updates
 
@@ -17,6 +17,8 @@ Progress lives under lantern.v1 in localStorage. Export a JSON save before movin
 ## Source guide
 
 - app.js handles the campaign, controls, console screens, exams, save files and events.
+- navigation.js computes walkable paths and checks collisions for both maps.
+- sound.js synthesizes the effects on device. Adjust their volume in Settings.
 - world.js renders the six site themes, outdoor scene and characters.
 - content.json contains 40 story missions, 20 tickets and 690 prompts drawn from the owner's objective map. Card tuples hold the objective, concept, mission links, prompt and answer. Preserve array indices for existing saves.
 - cases.js contains the work orders, evidence, solutions and feedback in mission order.

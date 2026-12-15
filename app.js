@@ -1,3 +1,4 @@
+import {play,volume} from './sound.js'
 import {layouts,decisions} from './labs.js'
 import {cases} from './cases.js'
 import {walk,setWorld,reset,step,closest} from './world.js'
@@ -11,11 +12,14 @@ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const pad=n=>String(n).padStart(2,'0'), pct=n=>Math.round(n)+'%',mean=a=>a.reduce((x,y)=>x+y,0)/(a.length||1)
 const key='lantern.v1'
 let state=JSON.parse(localStorage.getItem(key)||'null')||{v:1,story:0,seen:{},trust:clients.map(()=>70),log:[],sound:true,quiet:matchMedia('(prefers-reduced-motion: reduce)').matches,cal:[0,0],exams:[],reviews:0}
-let s=state,run=s.run,ctx,installPrompt,exam=s.exam
+let s=state,run=s.run,installPrompt,exam=s.exam
 function save(){s.run=run;s.exam=exam;localStorage.setItem(key,JSON.stringify(s))}
-function beep(f=530){if(!s.sound||!window.AudioContext)return
- ctx??=new AudioContext();let o=ctx.createOscillator(),v=ctx.createGain();o.type='triangle';o.frequency.value=f;o.connect(v);v.connect(ctx.destination);v.gain.setValueAtTime(.055,ctx.currentTime);v.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.105);o.start();o.stop(ctx.currentTime+.11)}
-document.addEventListener('click',e=>{if(e.target.closest('button'))beep()},true)
+const cue=name=>play(name,s.sound,s.volume??55)
+document.addEventListener('click',event=>{
+ const b=event.target.closest('button')
+ if(!b||b.id==='audio'||b.textContent.startsWith('Sound effects'))return
+ cue(b.matches('nav button,#stations button,#mission button')?'open':'tap')
+})
 const due=()=>ids.filter(i=>s.seen[i]?.due<=Date.now()).sort((a,b)=>s.seen[a].due-s.seen[b].due)
 function close(){modal.close();draw()}
 function show(title,html){$('#bar').innerHTML=icon('pc')+esc(title)+'<span class="space"></span><button class="flat" aria-label="Close">'+icon('close')+'</button>';$('#bar button').onclick=close;body.innerHTML=html;if(!modal.open)modal.showModal();modal.scrollTop=0}
@@ -33,7 +37,7 @@ const target=()=>[0,1,2,3,4][run.stage]
 function labels(){return !run.i?['Meet Walt at reception','Collect your access badge','Set up your account','Sign the acceptable use policy','Finish the office tour']:['Meet '+contact().split(' ')[0], 'Inspect the case file','Open '+task()[0], 'Complete field checks','Send the handoff']}
 function draw(){
  const a=scene(),n=run.stage,t=task(),first=!run.i,m=1320+run.time,labelsNow=labels()
- $('#audio').innerHTML=icon(s.sound?'sound':'mute');$('#prefs').innerHTML=icon('gear')
+ $('#audio').setAttribute('aria-pressed',s.sound);$('#audio').innerHTML=icon(s.sound?'sound':'mute');$('#prefs').innerHTML=icon('gear')
  $('#clock').innerHTML=icon('moon')+pad(Math.floor(m/60)%24)+':'+pad(m%60)
  $('#line').innerHTML='<small>Shift '+pad(s.log.length+1)+'</small><strong>'+(run.i<40?'Act '+(a.act+1)+' · '+acts[a.act]:'Side ticket · '+a.id)+'</strong><span class="space"></span><small class="extra">'+['Analyst I','Analyst II','Senior Analyst','Lead Analyst','Shift Lead'][Math.min(4,[6,15,24,33].filter(x=>s.story>=x).length)]+'</small>'
  const outside=[2,9,36,48].includes(run.i)&&n<2
@@ -41,16 +45,16 @@ function draw(){
  $('#keys').innerHTML='<span class="desktop"><kbd>W A S D</kbd> &nbsp; Move</span><span class="desktop"><kbd>E</kbd> &nbsp; Interact</span><span class="desktop hide">Click to walk</span><span class="mobile">Tap to move or interact</span><span class="space"></span><button aria-label="Expand game">'+icon('expand')+'</button>'
  $('#keys button').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(settings)
  let intro=first?'Welcome to Lantern Security. Get your badge and set up your workstation before your first shift.':t[1]
- $('#mission').innerHTML='<div class="brief"><small class="gold">'+icon('flag').replace('<svg','<svg style="width:15px;height:15px;vertical-align:middle"')+' '+(run.i<40?'Story mission':'Ticket')+' &nbsp; / &nbsp; '+a.id+'</small><h2>'+a.title+'</h2><p>'+intro+'</p></div><div class="row"><small>Objectives</small><span class="space"></span><small>'+n+' / 5</small></div><div class="tasks">'+labelsNow.map((v,i)=>'<div class="task '+(i<n?'checked':i===n?'active':'')+'"><span class="dot">'+(i<n?'✓':'')+'</span>'+v+'</div>').join('')+'</div><div class="space"></div><div class="note"><small class="mint">'+(n===0?'Shift lead · Priya':'Field notes')+'</small><p>'+(n===0?(first?'“Walt’s at the front desk. He’ll get you cleared for the floor.”':'“Meet your contact by the gold marker. The case file is ready.”'):['','Look for the marked file beside the server racks.',t[2],(run.pos-1)+' of '+(run.list.length-1)+' checks complete.','Choose a handoff and clock out.'][n])+'</p></div>'
+ $('#mission').innerHTML='<div class="brief"><small class="gold">'+icon('flag').replace('<svg','<svg style="width:15px;height:15px;vertical-align:middle"')+' '+(run.i<40?'Story mission':'Ticket')+' &nbsp; / &nbsp; '+a.id+'</small><h2>'+a.title+'</h2><p>'+intro+'</p></div><div class="row"><small>Objectives</small><span class="space"></span><small>'+n+' / 5</small></div><div class="tasks">'+labelsNow.map((v,i)=>'<div class="task '+(i<n?'checked':i===n?'active':'')+'"><span class="dot">'+(i<n?'✓':'')+'</span>'+v+'</div>').join('')+'</div><div class="space"></div><div class="note"><small class="mint">'+(n===0?'Shift lead · Priya':'Field notes')+'</small><p>'+(n===0?(first?'“Walt’s at the front desk. He’ll get you cleared for the floor.”':'“Follow the gold label to meet your contact. The case file is ready.”'):['','Open the yellow folder at the marked cabinet.',t[2],(run.pos-1)+' of '+(run.list.length-1)+' checks complete.','Choose a handoff and clock out.'][n])+'</p></div>'
  btn(icon(['chat','review','pc','review','ticket'][n])+(n===0?'Talk to '+contact().split(' ')[0]:n===1?'Inspect file':n===2?'Use workstation':n===3?'Continue checks':'Clock out')+icon('arrow'),()=>window.interact(n),'primary',$('#mission'))
  $('nav').innerHTML=''
  ;[['map','Campaign',campaign],['ticket','Tickets',tickets],['pc','LanternOS',desktop],['review','Reviews',reviews],['chart','Mastery',map],['exam','Practice',practice]].forEach(([k,l,f])=>btn(icon(k)+l+(k==='review'?'<span class="count">'+due().length+'</span>':''),f,'',$('nav')))
- setWorld(run.site,target(),s.quiet,contact().startsWith('Walt')?1:contact().startsWith('Priya')?2:3,outside)
+ setWorld(run.site,target(),s.quiet,contact(),outside,['Talk · '+contact().split(' ')[0],first?'Badge':'Case file','Use PC','Field checks','Handoff'][n])
 }
-function advance(){run.stage++;run.time+=8;save();reset();close()}
+function advance(){run.stage++;run.time+=8;save();close()}
 window.interact=i=>{if(modal.open)return;let active=run;walk(i,()=>{if(modal.open||run!==active)return
  if(i===target())[dialogue,inspect,workstation,checks,handoff][i]()
- else [()=>show('Reception','<h2>'+contact()+'</h2><p>Follow the gold marker to continue your assignment.</p>'),locker,desktop,map,reviews][i]()
+ else [()=>show('Contact','<h2>'+contact()+'</h2><p>Follow the gold label to continue your assignment.</p>'),locker,desktop,map,reviews][i]()
 })}
 document.onkeydown=e=>{if(modal.open||e.ctrlKey||e.metaKey||e.altKey)return
  let k=e.key.toLowerCase(),v={w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],arrowup:[0,-1],arrowdown:[0,1],arrowleft:[-1,0],arrowright:[1,0]}[k]
@@ -63,7 +67,7 @@ function effect(){
  return log.choice===0?'Your earlier work on “'+scenes[prev].title+'” was verified. The team has a clean handoff.':'The deferred check from “'+scenes[prev].title+'” is still open. Allow another 15 minutes for verification.'
 }
 function dialogue(){
- show('Reception · '+sites[run.site],'<small class="mint">'+contact()+'</small><h2>'+scene().title+'</h2><p>'+(run.i===0?'“Welcome aboard. Before I issue a badge, I need to match your ID with the new hire record. What would you like to check?”':'“'+task()[1]+'”')+'</p><p class="gold">'+effect()+'</p>')
+ show(([2,9,36,48].includes(run.i)?'Loading dock · ':'Reception · ')+sites[run.site],'<small class="mint">'+contact()+'</small><h2>'+scene().title+'</h2><p>'+(run.i===0?'“Welcome aboard. Before I issue a badge, I need to match your ID with the new hire record. What would you like to check?”':'“'+task()[1]+'”')+'</p><p class="gold">'+effect()+'</p>')
  btn(run.i===0?'Who gets access to this floor?':'What should I look for?',()=>{show(contact(),'<p>'+(run.i===0?'“Only cleared staff. Visitors need a sponsor and an escort. A badge identifies you, but your assigned role determines what you can access.”':task()[2])+'</p>');primary('Accept assignment',accept)})
  primary(run.i===0?'Present staff ID':'Accept assignment',accept)
  function accept(){if(effect().includes('deferred'))run.time+=15;advance()}
@@ -83,10 +87,11 @@ function handoff(){
  for(let j of shuffle([0,1]))btn(dec[j+1],()=>report(j))
  return
  }
- show('Handoff · '+scene().id,'<h2>'+(!run.i?'Your tour is complete':'Shift handoff')+'</h2><p>'+(!run.i?'Reception handles badges. Your desk opens LanternOS. Use the wall display for mastery and the left workstation for reviews.':'The change is staged. Priya needs a final disposition.')+'</p><div class="note" style="display:block">'+task()[5]+'</div><p>How should the team close this case?</p>')
+ show('Handoff · '+scene().id,'<h2>'+(!run.i?'Your tour is complete':'Shift handoff')+'</h2><p>'+(!run.i?'Reception handles badges. Your desk opens LanternOS. Use the whiteboard for mastery and the left workstation for reviews.':'The change is staged. Priya needs a final disposition.')+'</p><div class="note" style="display:block">'+task()[5]+'</div><p>How should the team close this case?</p>')
  btn('Verify and document now · 15 min',()=>report(0));btn('Defer verification to the next shift · 0 min',()=>report(1))
 }
 function report(choice){
+ cue('finish')
  let delta=(choice?-2:4)-Math.min(3,run.err),j=run.site
  s.trust[j]=Math.max(0,Math.min(100,s.trust[j]+delta))
  run.time+=choice?0:15
@@ -110,9 +115,9 @@ function consoleTask(i,test=false){
  primary(test?'Submit task':'Apply changes',()=>{
   let ok=check(cases[i],[...selected])
   if(test)return examAnswer(ok,[...selected].join(', '))
-  if(!ok){run.err++;run.time+=5;save();$('#feedback').className='bad';$('#feedback').textContent='Change held. '+[...selected].filter(x=>no.split(';').includes(x)).length+' conflicting, '+yes.split(';').filter(x=>!selected.has(x)).length+' missing. Review the request and retry.';return}
+  if(!ok){cue('held');run.err++;run.time+=5;save();$('#feedback').className='bad';$('#feedback').textContent='Change held. '+[...selected].filter(x=>no.split(';').includes(x)).length+' conflicting, '+yes.split(';').filter(x=>!selected.has(x)).length+' missing. Review the request and retry.';return}
   for(let id of run.list){let m=s.seen[id]??={};m.application=Math.max(m.application||0,Math.max(.3,1-(run.hint?.1:0)-.1*run.err))}
-  save();show(app+' / Verified','<h2 class="mint">Changes applied</h2><p>'+why+'</p><div class="panel">'+yes.split(';').map(x=>'✓ '+x).join('<br>')+'</div>');primary('Return to the floor',advance)
+  cue('done');save();show(app+' / Verified','<h2 class="mint">Changes applied</h2><p>'+why+'</p><div class="panel">'+yes.split(';').map(x=>'✓ '+x).join('<br>')+'</div>');primary('Return to the floor',advance)
  })
 }
 function desktop(){
@@ -168,6 +173,7 @@ function card(id,after,progress='',mode='Recall'){
  const head='<small class="mint">Objective '+o+' · '+kind+' &nbsp; '+progress+'</small><h2>'+esc(q)+'</h2>'
  show('Field check / '+scene().id,head)
  function reveal(guess){
+ cue('turn')
  let ok=guess==null?null:guess.trim().toLowerCase()===a.toLowerCase()
  show('Runbook · '+o,head+'<div class="panel"><small>'+esc(concept)+'</small><strong class="answer">'+esc(a)+'</strong>'+(ok===null?'':'<p class="'+(ok?'mint':'bad')+'">Your answer · '+esc(guess)+'<br>Suggested grade · '+(ok?'Good':'Again')+'</p>')+'</div><p>How well did you remember?</p><div class="row" id="grades"></div>')
  ;['Again','Hard','Good','Easy'].forEach((label,n)=>{
@@ -257,23 +263,31 @@ function finish(){
 function settings(){
  show('Settings','<h2>Night Shift</h2><p>Tap a marker or the gold button to act. On a keyboard use WASD or arrows to walk and E to interact. Ratings schedule real-time reviews. Mistakes cost shift minutes and can affect trust.</p>')
  for(let [k,label] of [['sound','Sound effects'],['quiet','Reduce motion'],['simple','Two grade buttons']]){
- let b=btn('',()=>{s[k]=!s[k];save();update();draw()});function update(){b.textContent=label+' · '+(s[k]?'On':'Off')}update()}
+ let b=btn('',()=>{s[k]=!s[k];if(k==='sound')syncAudio();save();update();draw()});function update(){b.textContent=label+' · '+(s[k]?'On':'Off')}update()}
+ body.insertAdjacentHTML('beforeend','<label for="volume">Effects volume · <output id="level"></output></label><input type="range" id="volume" min="0" max="100" step="5">')
+ const slider=$('#volume')
+ slider.value=s.volume??55
+ const level=()=>$('#level').textContent=slider.value+'%'
+ level()
+ slider.oninput=()=>{s.volume=+slider.value;level();volume(s.sound,s.volume);save()}
+ slider.onchange=()=>cue('open')
  btn('Install on this device',async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null}else show('Installation','<h2>Install Night Shift</h2><p>Open this site in Chrome on Android and use the browser menu → Add to Home screen → Install. On iPhone or iPad use Safari → Share → Add to Home Screen. Desktop browsers may show an install icon in the address bar.</p><p id="swstatus">Checking offline support…</p>'),offlineStatus()})
  btn('Export save file',()=>{save();let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.download='night-shift-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)})
  btn('Import save file',()=>{let f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=async()=>{try{
  let t=JSON.parse(await f.files[0].text())
- if(!validSave(t,cards.length))throw Error()
+ if((t.volume!=null&&(!Number.isFinite(t.volume)||t.volume<0||t.volume>100))||!validSave(t,cards.length))throw Error()
  if(confirm('Replace local progress with this save?')){localStorage.setItem(key,JSON.stringify(t));location.reload()}
  }catch{alert('Unable to read a valid Night Shift save.')}};f.click()})
  body.insertAdjacentHTML('beforeend','<p>Saved in this browser only. Export before switching sites, devices or clearing site data.</p><small>Night Shift · SY0-701 study game · Independent project</small>')
 }
 async function offlineStatus(){
  const el=$('#swstatus');if(!el)return
- let ok=await caches.open('lantern-v4').then(c=>c.match('./content.json')).catch(()=>false)
+ let ok=await caches.open('lantern-v6').then(c=>c.match('./content.json')).catch(()=>false)
  el.textContent=ok?'Game assets cached for offline play.':'Offline cache not ready. Reload on HTTPS and check again.'
 }
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e})
-$('#prefs').onclick=settings;$('#audio').onclick=()=>{s.sound=!s.sound;save();draw()}
+function syncAudio(){volume(s.sound,s.volume??55);if(s.sound)cue('open')}
+$('#prefs').onclick=settings;$('#audio').onclick=()=>{s.sound=!s.sound;syncAudio();save();draw()}
 modal.oncancel=()=>draw()
 if(!run)start(s.story);else draw()
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn)

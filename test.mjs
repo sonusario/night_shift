@@ -40,3 +40,26 @@ for(const file of fs.readdirSync('.'))if(!file.startsWith(".")&&!['sw.js','READM
 console.log('PASS',scenes.length,'cases,',cards.length,'prompts,',Object.keys(layouts).length,'assignment boards,',Object.keys(decisions).length,'story decisions, all five exam domains, scheduling and PWA assets')
 const world=read('world.js')
 for(const name of ['walk','setWorld','reset','step','closest'])assert(world.includes('export function '+name+'('))
+
+import {route,walkable,stands} from './navigation.js'
+for(let site=0;site<6;site++)for(const outside of [false,true]){
+ const points=[[212,208],...stands]
+ for(const start of points)for(const end of points){
+   assert(walkable(...start,outside,site))
+   let prev=start
+   for(const [x,y] of route(start,end,outside,site)){
+     assert(Math.max(Math.abs(x-prev[0]),Math.abs(y-prev[1]))===4)
+     for(const a of [x,prev[0]])for(const b of [y,prev[1]])assert(walkable(a,b,outside,site))
+     prev=[x,y]
+   }
+   assert.deepEqual(prev,end)
+ }
+}
+assert(!walkable(212,152))
+assert(!walkable(364,220))
+assert(!walkable(220,232,true))
+assert(!walkable(60,244))
+assert(!walkable(68,152))
+assert(!walkable(314,156))
+assert(!walkable(92,206,false,2))
+console.log('PASS indoor and dock routes for all sites, stations and spawn points')
