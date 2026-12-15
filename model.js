@@ -1,0 +1,58 @@
+export const day=86400000
+export function shuffle(list){
+ let a=[...list]
+ for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+ return a
+}
+export function schedule(old,grade,now=Date.now()){
+ const prev=old?.interval||0
+ let interval=grade===0?1/144:grade===1?Math.max(.5,prev*1.25):grade===2?Math.max(1,prev*2.5):Math.max(4,prev*3.5)
+ interval=Math.min(365,interval)
+ return {...old,interval,due:now+day*interval,last:now,count:(old?.count||0)+1,grade}
+}
+export function mastery(rec){
+ if(!rec?.last)return 0
+ const recall=[.15,.6,.9,1][rec.grade]*Math.pow(.9,Math.max(0,Date.now()-rec.last)/(rec.interval*day))
+ const breadth=Math.min(1,rec.count/2)
+ return Math.round(rec.application==null?75*recall+25*breadth:50*recall+35*rec.application+15*breadth)
+}
+export function check(c,chosen){
+ let keys=c[3].split(';')
+ return keys.length===chosen.length&&keys.every(k=>chosen.includes(k))
+}
+export function pick(data,index,seen){
+ const scene=data.scenes[index]
+ let ids=data.cards.map((_,i)=>i)
+ let pool=shuffle(ids.filter(i=>data.cards[i][2].includes(scene.id)))
+ let sort=(a,b)=>(seen[a]?.count||0)-(seen[b]?.count||0)
+ pool.sort(sort)
+ if(index===2)pool=[...new Set(["Removable device","Trojan"].map(key=>pool.find(i=>data.cards[i][1]===key)).filter(i=>i!=null).concat(pool))]
+ if(index===0)pool=[...new Set(['Identity proofing','Least privilege','Security keys','Policy: acceptable use policy (AUP)'].map(key=>pool.find(i=>data.cards[i][1]===key)).filter(i=>i!=null).concat(pool))]
+ let extra=shuffle(ids.filter(i=>scene.objs.includes(data.cards[i][0])&&!pool.includes(i))).sort(sort)
+ return [...pool,...extra].slice(0,index<40?5:2)
+}
+export function domainPool(cards,j){
+ return shuffle(cards.map((_,i)=>i).filter(i=>Number(cards[i][0].split('.')[0])===j+1))
+}
+export function fullExam(cards){
+ const practical=shuffle(Array.from({length:40},(_,i)=>-1-i)).slice(0,5)
+ return shuffle([...practical,...[10,19,15,24,17].flatMap((n,j)=>domainPool(cards,j).slice(0,n))])
+}
+
+// Imported progress is data only. Reject malformed references and untrusted markup.
+export function validSave(t,cardCount){
+ const range=(n,max)=>Number.isInteger(n)&&n>=0&&n<max
+ const list=(a,test)=>Array.isArray(a)&&a.every(test)
+ const text=x=>typeof x==='string'&&x.length<500
+ const validRun=r=>r&&range(r.i,60)&&range(r.site,6)&&range(r.stage,5)&&
+   list(r.list,n=>range(n,cardCount))&&r.list.length===(r.i<40?5:2)&&
+   range(r.pos,r.list.length+1)&&range(r.time,1e8)&&range(r.err,1e8)&&
+   (!r.draft||list(r.draft,text))&&(!r.grid||list(r.grid,text))
+ const goodExam=e=>!e||(text(e.name)&&list(e.list,n=>Number.isInteger(n)&&n>=-40&&n<cardCount)&&
+   list(e.answers,x=>x&&typeof x.ok==='boolean'&&text(x.x))&&(!e.draft||list(e.draft,text))&&(!e.end||Number.isFinite(e.end)))
+ return !!(t&&t.v===1&&range(t.story,41)&&validRun(t.run)&&(!t.parked||validRun(t.parked))&&
+   list(t.log,l=>l&&range(l.i,60)&&range(l.j,6)&&range(l.choice,2))&&
+   list(t.trust,n=>range(n,101))&&t.trust.length===6&&list(t.cal,Number.isFinite)&&t.cal.length===2&&
+   range(t.reviews,1e8)&&t.seen&&typeof t.seen==='object'&&Object.entries(t.seen).every(([i,m])=>range(+i,cardCount)&&m&&Object.values(m).every(Number.isFinite))&&
+   list(t.exams,x=>x&&text(x.name)&&range(x.total,91)&&range(x.score,x.total+1))&&goodExam(t.exam))
+}

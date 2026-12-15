@@ -1,0 +1,7061 @@
+{
+ "cards": [
+  [
+   "1.1",
+   "Category: technical",
+   [
+    "S02"
+   ],
+   "A firewall rule is which control category?",
+   "Technical"
+  ],
+  [
+   "1.1",
+   "Category: managerial",
+   [
+    "S02",
+    "S30",
+    "S32"
+   ],
+   "Risk assessments and security policies are ______ controls.",
+   "Managerial"
+  ],
+  [
+   "1.1",
+   "Category: operational",
+   [
+    "S02",
+    "S05"
+   ],
+   "Controls carried out by people day to day (training, guard patrols) are which category?",
+   "Operational"
+  ],
+  [
+   "1.1",
+   "Category: physical",
+   [
+    "S02",
+    "S10"
+   ],
+   "Bollards are which control category?",
+   "Physical"
+  ],
+  [
+   "1.1",
+   "Type: preventive",
+   [
+    "S02",
+    "S09"
+   ],
+   "A control that stops an incident before it happens is ______.",
+   "Preventive"
+  ],
+  [
+   "1.1",
+   "Type: deterrent",
+   [
+    "S02",
+    "S10"
+   ],
+   "A sign reading \"Premises under video surveillance\" is mainly which type?",
+   "Deterrent"
+  ],
+  [
+   "1.1",
+   "Type: detective",
+   [
+    "S02",
+    "S17"
+   ],
+   "IDS alerts and log reviews are ______ controls.",
+   "Detective"
+  ],
+  [
+   "1.1",
+   "Type: corrective",
+   [
+    "S18",
+    "S22"
+   ],
+   "Restoring from backup after an incident is which control type?",
+   "Corrective"
+  ],
+  [
+   "1.1",
+   "Type: compensating",
+   [
+    "S13",
+    "S07"
+   ],
+   "A control used when the primary control cannot be implemented is ______.",
+   "Compensating"
+  ],
+  [
+   "1.1",
+   "Type: directive",
+   [
+    "S01",
+    "S32"
+   ],
+   "A policy that tells people what to do is which control type?",
+   "Directive"
+  ],
+  [
+   "1.2",
+   "Confidentiality",
+   [
+    "S01",
+    "S06"
+   ],
+   "Encryption mainly protects which part of the CIA triad?",
+   "Confidentiality"
+  ],
+  [
+   "1.2",
+   "Integrity",
+   [
+    "S06",
+    "S03"
+   ],
+   "Hashing a file to detect changes protects ______.",
+   "Integrity"
+  ],
+  [
+   "1.2",
+   "Availability",
+   [
+    "S06",
+    "S22",
+    "S36"
+   ],
+   "Redundant power and backups mainly protect ______.",
+   "Availability"
+  ],
+  [
+   "1.2",
+   "Non-repudiation",
+   [
+    "S04"
+   ],
+   "Which property means a sender cannot deny having sent a signed message?",
+   "Non-repudiation"
+  ],
+  [
+   "1.2",
+   "AAA: authentication of people",
+   [
+    "S01"
+   ],
+   "Proving you are who you claim to be is ______.",
+   "Authentication"
+  ],
+  [
+   "1.2",
+   "AAA: authentication of systems",
+   [
+    "S04",
+    "S11"
+   ],
+   "Devices proving their identity with certificates is authentication of ______.",
+   "Systems"
+  ],
+  [
+   "1.2",
+   "AAA: authorization models",
+   [
+    "S01",
+    "S08"
+   ],
+   "Deciding what an authenticated user may do is ______.",
+   "Authorization"
+  ],
+  [
+   "1.2",
+   "AAA: accounting",
+   [
+    "S01",
+    "S17"
+   ],
+   "Logging what a user did, and when, is ______.",
+   "Accounting"
+  ],
+  [
+   "1.2",
+   "Gap analysis",
+   [
+    "S02",
+    "S26"
+   ],
+   "Comparing current state to a desired framework to find missing controls is a ______.",
+   "Gap analysis"
+  ],
+  [
+   "1.2",
+   "Zero trust: control plane",
+   [
+    "S08"
+   ],
+   "Which zero trust plane makes access decisions?",
+   "Control plane"
+  ],
+  [
+   "1.2",
+   "ZT: adaptive identity",
+   [
+    "S08"
+   ],
+   "Changing authentication requirements based on context and risk is ______.",
+   "Adaptive identity"
+  ],
+  [
+   "1.2",
+   "ZT: threat scope reduction",
+   [
+    "S08"
+   ],
+   "Limiting each user's reach to shrink the blast radius is ______.",
+   "Threat scope reduction"
+  ],
+  [
+   "1.2",
+   "ZT: policy-driven access control",
+   [
+    "S08"
+   ],
+   "Access decided by centrally defined rules is ______.",
+   "Policy-driven access control"
+  ],
+  [
+   "1.2",
+   "ZT: policy administrator",
+   [
+    "S08"
+   ],
+   "The zero trust component that tells the enforcement point to allow or end a session",
+   "Policy administrator"
+  ],
+  [
+   "1.2",
+   "ZT: policy engine",
+   [
+    "S08"
+   ],
+   "The zero trust component that makes the trust decision",
+   "Policy engine"
+  ],
+  [
+   "1.2",
+   "ZT: data plane",
+   [
+    "S08"
+   ],
+   "Which zero trust plane carries traffic and enforces decisions?",
+   "Data plane"
+  ],
+  [
+   "1.2",
+   "ZT: implicit trust zones",
+   [
+    "S08"
+   ],
+   "Zero trust aims to shrink or remove ______ zones.",
+   "Implicit trust"
+  ],
+  [
+   "1.2",
+   "ZT: subject/system",
+   [
+    "S08"
+   ],
+   "In zero trust, the user or device requesting access is the ______.",
+   "Subject"
+  ],
+  [
+   "1.2",
+   "ZT: policy enforcement point",
+   [
+    "S08"
+   ],
+   "The component that allows, monitors and ends connections",
+   "Policy enforcement point (PEP)"
+  ],
+  [
+   "1.2",
+   "Bollards",
+   [
+    "S10"
+   ],
+   "Posts that stop vehicles from reaching a building are ______.",
+   "Bollards"
+  ],
+  [
+   "1.2",
+   "Access control vestibule",
+   [
+    "S10",
+    "T09"
+   ],
+   "Two doors where only one opens at a time, to stop tailgating",
+   "Access control vestibule (mantrap)"
+  ],
+  [
+   "1.2",
+   "Fencing",
+   [
+    "S10",
+    "S37"
+   ],
+   "The most common perimeter physical control around a site",
+   "Fencing"
+  ],
+  [
+   "1.2",
+   "Video surveillance",
+   [
+    "S10"
+   ],
+   "Cameras that record an intruder are deterrent and ______.",
+   "Detective"
+  ],
+  [
+   "1.2",
+   "Security guard",
+   [
+    "S01",
+    "S10"
+   ],
+   "Which physical control can make judgment calls and respond?",
+   "Security guard"
+  ],
+  [
+   "1.2",
+   "Access badge",
+   [
+    "S01",
+    "S37"
+   ],
+   "A card carried to open doors and show identity",
+   "Access badge"
+  ],
+  [
+   "1.2",
+   "Lighting",
+   [
+    "S10"
+   ],
+   "Good lighting is both a deterrent and helps ______ controls work.",
+   "Detective (cameras)"
+  ],
+  [
+   "1.2",
+   "Sensors: infrared",
+   [
+    "S10",
+    "S37"
+   ],
+   "Which sensor detects body heat?",
+   "Infrared"
+  ],
+  [
+   "1.2",
+   "Sensors: pressure",
+   [
+    "S10"
+   ],
+   "Which sensor detects weight on a floor or ground?",
+   "Pressure"
+  ],
+  [
+   "1.2",
+   "Sensors: microwave",
+   [
+    "S10"
+   ],
+   "Which motion sensor sends signals and measures the reflection, and can pass through some walls?",
+   "Microwave"
+  ],
+  [
+   "1.2",
+   "Sensors: ultrasonic",
+   [
+    "S10"
+   ],
+   "Which sensor uses high-frequency sound to detect motion?",
+   "Ultrasonic"
+  ],
+  [
+   "1.2",
+   "Honeypot",
+   [
+    "S17",
+    "S35"
+   ],
+   "A decoy system to attract and study attackers",
+   "Honeypot"
+  ],
+  [
+   "1.2",
+   "Honeynet",
+   [
+    "S35"
+   ],
+   "A network of decoy systems",
+   "Honeynet"
+  ],
+  [
+   "1.2",
+   "Honeyfile",
+   [
+    "S24"
+   ],
+   "A decoy file that alerts when opened",
+   "Honeyfile"
+  ],
+  [
+   "1.2",
+   "Honeytoken",
+   [
+    "S35"
+   ],
+   "Fake data or a fake credential that alerts when used",
+   "Honeytoken"
+  ],
+  [
+   "1.3",
+   "Approval process",
+   [
+    "S07",
+    "T05"
+   ],
+   "Who approves a significant production change?",
+   "The change advisory board (CAB)"
+  ],
+  [
+   "1.3",
+   "Ownership",
+   [
+    "S07"
+   ],
+   "The person accountable for a change succeeding is the change ______.",
+   "Owner"
+  ],
+  [
+   "1.3",
+   "Stakeholders",
+   [
+    "S07"
+   ],
+   "People affected by a change who must be consulted",
+   "Stakeholders"
+  ],
+  [
+   "1.3",
+   "Impact analysis",
+   [
+    "S07"
+   ],
+   "Assessing what a change could break before approving it",
+   "Impact analysis"
+  ],
+  [
+   "1.3",
+   "Test results",
+   [
+    "S07"
+   ],
+   "Before approval, a change request should include ______ from a non-production environment.",
+   "Test results"
+  ],
+  [
+   "1.3",
+   "Backout plan",
+   [
+    "S07"
+   ],
+   "A documented way to undo a failed change",
+   "Backout plan"
+  ],
+  [
+   "1.3",
+   "Maintenance window",
+   [
+    "S07"
+   ],
+   "A scheduled time when changes are allowed with least impact",
+   "Maintenance window"
+  ],
+  [
+   "1.3",
+   "Standard operating procedure",
+   [
+    "S07",
+    "S32"
+   ],
+   "Step-by-step instructions for a routine task",
+   "Standard operating procedure (SOP)"
+  ],
+  [
+   "1.3",
+   "Allow lists / deny lists",
+   [
+    "S07"
+   ],
+   "A change that adds new software may require updating the application ______.",
+   "Allow list"
+  ],
+  [
+   "1.3",
+   "Restricted activities",
+   [
+    "S07"
+   ],
+   "Actions a change explicitly may not include",
+   "Restricted activities"
+  ],
+  [
+   "1.3",
+   "Downtime",
+   [
+    "S07"
+   ],
+   "Change requests must state the expected ______ so users can plan.",
+   "Downtime"
+  ],
+  [
+   "1.3",
+   "Service restart",
+   [
+    "S07"
+   ],
+   "Restarting a service during a change can cause ______.",
+   "Brief outages or dropped sessions"
+  ],
+  [
+   "1.3",
+   "Application restart",
+   [
+    "S07"
+   ],
+   "Config changes often take effect only after an application ______.",
+   "Restart"
+  ],
+  [
+   "1.3",
+   "Legacy applications",
+   [
+    "S07",
+    "S13"
+   ],
+   "Older apps that may break when the platform changes",
+   "Legacy applications"
+  ],
+  [
+   "1.3",
+   "Dependencies",
+   [
+    "S07"
+   ],
+   "A service that relies on another service has a ______.",
+   "Dependency"
+  ],
+  [
+   "1.3",
+   "Updating diagrams",
+   [
+    "S07"
+   ],
+   "After a change, network ______ must be updated.",
+   "Diagrams"
+  ],
+  [
+   "1.3",
+   "Updating policies/procedures",
+   [
+    "S07",
+    "S23"
+   ],
+   "After a change, update ______ and ______ that describe the old setup.",
+   "Policies, procedures"
+  ],
+  [
+   "1.3",
+   "Version control",
+   [
+    "S07",
+    "S12"
+   ],
+   "Tracking changes to code and configuration over time",
+   "Version control"
+  ],
+  [
+   "1.4",
+   "PKI: public key",
+   [
+    "S04"
+   ],
+   "Which key do you share so others can encrypt to you or verify your signature?",
+   "Public key"
+  ],
+  [
+   "1.4",
+   "PKI: private key",
+   [
+    "S04"
+   ],
+   "Which key must never be shared?",
+   "Private key"
+  ],
+  [
+   "1.4",
+   "PKI: key escrow",
+   [
+    "S33"
+   ],
+   "A trusted third party holding copies of keys for recovery",
+   "Key escrow"
+  ],
+  [
+   "1.4",
+   "Encryption level: full-disk",
+   [
+    "S04",
+    "T07"
+   ],
+   "Encrypting an entire drive, including the OS",
+   "Full-disk encryption (FDE)"
+  ],
+  [
+   "1.4",
+   "Partition",
+   [
+    "S04"
+   ],
+   "Encrypting one section of a disk",
+   "Partition encryption"
+  ],
+  [
+   "1.4",
+   "File",
+   [
+    "S04"
+   ],
+   "Encrypting individual files",
+   "File encryption"
+  ],
+  [
+   "1.4",
+   "Volume",
+   [
+    "S04"
+   ],
+   "Encrypting a logical volume that may span disks",
+   "Volume encryption"
+  ],
+  [
+   "1.4",
+   "Database",
+   [
+    "S33"
+   ],
+   "Encrypting the whole database at rest",
+   "Database encryption"
+  ],
+  [
+   "1.4",
+   "Record",
+   [
+    "S33"
+   ],
+   "Encrypting individual rows or fields",
+   "Record-level encryption"
+  ],
+  [
+   "1.4",
+   "Transport/communication",
+   [
+    "S04",
+    "S19"
+   ],
+   "Protecting data in transit with TLS or IPsec is ______ encryption.",
+   "Transport/communication"
+  ],
+  [
+   "1.4",
+   "Asymmetric",
+   [
+    "S04"
+   ],
+   "Encryption using a key pair",
+   "Asymmetric"
+  ],
+  [
+   "1.4",
+   "Symmetric",
+   [
+    "S04"
+   ],
+   "Encryption using one shared key; faster for bulk data",
+   "Symmetric"
+  ],
+  [
+   "1.4",
+   "Key exchange",
+   [
+    "S04",
+    "S33"
+   ],
+   "How do two parties agree on a symmetric key over an insecure channel?",
+   "Key exchange (e.g., Diffie-Hellman)"
+  ],
+  [
+   "1.4",
+   "Algorithms",
+   [
+    "S04",
+    "S33"
+   ],
+   "A common symmetric block cipher",
+   "AES"
+  ],
+  [
+   "1.4",
+   "Key length",
+   [
+    "S33"
+   ],
+   "Longer keys generally give ______ but cost performance.",
+   "Stronger security"
+  ],
+  [
+   "1.4",
+   "Tools: TPM",
+   [
+    "S04"
+   ],
+   "A chip on the motherboard that stores keys and supports secure boot",
+   "TPM"
+  ],
+  [
+   "1.4",
+   "Tools: HSM",
+   [
+    "S33"
+   ],
+   "A dedicated, often network-attached, hardware device for managing keys at scale",
+   "HSM"
+  ],
+  [
+   "1.4",
+   "Tools: key management system",
+   [
+    "S12",
+    "S33"
+   ],
+   "A service that creates, stores, rotates and controls access to keys",
+   "KMS"
+  ],
+  [
+   "1.4",
+   "Tools: secure enclave",
+   [
+    "S11"
+   ],
+   "A protected area of a processor that isolates sensitive data",
+   "Secure enclave"
+  ],
+  [
+   "1.4",
+   "Obfuscation: steganography",
+   [
+    "S24"
+   ],
+   "Hiding data inside another file, like an image",
+   "Steganography"
+  ],
+  [
+   "1.4",
+   "Obfuscation: tokenization",
+   [
+    "S33"
+   ],
+   "Replacing sensitive data with a non-sensitive substitute that maps back via a vault",
+   "Tokenization"
+  ],
+  [
+   "1.4",
+   "Obfuscation: data masking",
+   [
+    "S33",
+    "S26"
+   ],
+   "Hiding part of data, like showing only the last 4 digits",
+   "Data masking"
+  ],
+  [
+   "1.4",
+   "Hashing",
+   [
+    "S03",
+    "S21"
+   ],
+   "A one-way function producing a fixed-length digest",
+   "Hashing"
+  ],
+  [
+   "1.4",
+   "Salting",
+   [
+    "S04"
+   ],
+   "Adding random data to a password before hashing to defeat rainbow tables",
+   "Salting"
+  ],
+  [
+   "1.4",
+   "Digital signatures",
+   [
+    "S04",
+    "S34"
+   ],
+   "A hash encrypted with the sender's private key",
+   "Digital signature"
+  ],
+  [
+   "1.4",
+   "Key stretching",
+   [
+    "S04"
+   ],
+   "Making a weak key stronger by hashing it many times",
+   "Key stretching"
+  ],
+  [
+   "1.4",
+   "Blockchain",
+   [
+    "S26"
+   ],
+   "A distributed, append-only chain of hashed blocks",
+   "Blockchain"
+  ],
+  [
+   "1.4",
+   "Open public ledger",
+   [
+    "S26"
+   ],
+   "A ledger anyone can read and verify",
+   "Open public ledger"
+  ],
+  [
+   "1.4",
+   "Certificate authorities",
+   [
+    "S04",
+    "S33"
+   ],
+   "An entity that issues and signs digital certificates",
+   "Certificate authority (CA)"
+  ],
+  [
+   "1.4",
+   "Certificate revocation lists",
+   [
+    "S33"
+   ],
+   "A signed list of revoked certificate serial numbers",
+   "CRL"
+  ],
+  [
+   "1.4",
+   "OCSP",
+   [
+    "S33"
+   ],
+   "Checking a single certificate's status in real time",
+   "OCSP"
+  ],
+  [
+   "1.4",
+   "Self-signed",
+   [
+    "S33"
+   ],
+   "A certificate signed by its own key, not trusted by default",
+   "Self-signed"
+  ],
+  [
+   "1.4",
+   "Third-party",
+   [
+    "S33"
+   ],
+   "A certificate from a public CA trusted by browsers",
+   "Third-party certificate"
+  ],
+  [
+   "1.4",
+   "Root of trust",
+   [
+    "S04",
+    "S33"
+   ],
+   "The trusted anchor that the whole chain relies on",
+   "Root of trust"
+  ],
+  [
+   "1.4",
+   "CSR generation",
+   [
+    "S04",
+    "S33"
+   ],
+   "A request sent to a CA containing the public key and identity",
+   "Certificate signing request (CSR)"
+  ],
+  [
+   "1.4",
+   "Wildcard",
+   [
+    "S33"
+   ],
+   "A certificate valid for all subdomains of one domain",
+   "Wildcard"
+  ],
+  [
+   "2.1",
+   "Nation-state",
+   [
+    "S06",
+    "S34",
+    "S40"
+   ],
+   "A well-funded government-backed group with advanced, persistent capability",
+   "Nation-state"
+  ],
+  [
+   "2.1",
+   "Unskilled attacker",
+   [
+    "S15"
+   ],
+   "An attacker using tools others wrote, with little skill",
+   "Unskilled attacker"
+  ],
+  [
+   "2.1",
+   "Hacktivist",
+   [
+    "S36"
+   ],
+   "An attacker driven by a political or social cause",
+   "Hacktivist"
+  ],
+  [
+   "2.1",
+   "Insider threat",
+   [
+    "S24",
+    "S31"
+   ],
+   "A threat from someone with authorized access",
+   "Insider threat"
+  ],
+  [
+   "2.1",
+   "Organized crime",
+   [
+    "S16",
+    "S23"
+   ],
+   "A professional group motivated mainly by money",
+   "Organized crime"
+  ],
+  [
+   "2.1",
+   "Shadow IT",
+   [
+    "S14",
+    "T14"
+   ],
+   "IT systems used without the IT department's approval",
+   "Shadow IT"
+  ],
+  [
+   "2.1",
+   "Attribute: internal/external",
+   [],
+   "Is an insider an internal or external actor?",
+   "Internal"
+  ],
+  [
+   "2.1",
+   "Attribute: resources/funding",
+   [],
+   "Which actor type usually has the most resources?",
+   "Nation-state"
+  ],
+  [
+   "2.1",
+   "Attribute: level of sophistication/capability",
+   [],
+   "Which actor has the lowest sophistication?",
+   "Unskilled attacker"
+  ],
+  [
+   "2.1",
+   "Motivation: data exfiltration",
+   [
+    "S19"
+   ],
+   "Stealing data out of an organization",
+   "Data exfiltration"
+  ],
+  [
+   "2.1",
+   "Espionage",
+   [
+    "S35"
+   ],
+   "Secretly gathering information for a state or competitor",
+   "Espionage"
+  ],
+  [
+   "2.1",
+   "Service disruption",
+   [
+    "S36"
+   ],
+   "A DDoS against the utility's payment site aims at ______.",
+   "Service disruption"
+  ],
+  [
+   "2.1",
+   "Blackmail",
+   [
+    "S20"
+   ],
+   "Threatening to release data unless paid",
+   "Blackmail"
+  ],
+  [
+   "2.1",
+   "Financial gain",
+   [
+    "S20"
+   ],
+   "The most common motivation of organized crime",
+   "Financial gain"
+  ],
+  [
+   "2.1",
+   "Philosophical/political beliefs",
+   [
+    "S36"
+   ],
+   "Hacktivists are driven by ______ beliefs.",
+   "Philosophical/political"
+  ],
+  [
+   "2.1",
+   "Ethical",
+   [
+    "S29"
+   ],
+   "A hacker who finds and reports flaws to help",
+   "Ethical motivation"
+  ],
+  [
+   "2.1",
+   "Revenge",
+   [
+    "S24"
+   ],
+   "An employee passed over for promotion who sabotages systems",
+   "Revenge"
+  ],
+  [
+   "2.1",
+   "Disruption/chaos",
+   [
+    "S15"
+   ],
+   "Attacks for fun or chaos, with no clear gain",
+   "Disruption/chaos"
+  ],
+  [
+   "2.1",
+   "War",
+   [
+    "S38",
+    "S40"
+   ],
+   "Nation-states attacking infrastructure as part of armed conflict",
+   "War"
+  ],
+  [
+   "2.2",
+   "Message-based: email",
+   [
+    "S05",
+    "T01"
+   ],
+   "The most common threat vector for phishing",
+   "Email"
+  ],
+  [
+   "2.2",
+   "SMS",
+   [
+    "S05"
+   ],
+   "Phishing by text message",
+   "Smishing"
+  ],
+  [
+   "2.2",
+   "Instant messaging (IM)",
+   [
+    "S05"
+   ],
+   "Malicious links sent over chat apps use the ______ vector.",
+   "Instant messaging"
+  ],
+  [
+   "2.2",
+   "Image-based",
+   [
+    "S24"
+   ],
+   "An attack hidden inside an image file is ______-based.",
+   "Image"
+  ],
+  [
+   "2.2",
+   "File-based",
+   [
+    "S03",
+    "S16"
+   ],
+   "A malicious macro in a document is a ______-based vector.",
+   "File"
+  ],
+  [
+   "2.2",
+   "Voice call",
+   [
+    "S05",
+    "T02"
+   ],
+   "Phishing over a phone call",
+   "Vishing"
+  ],
+  [
+   "2.2",
+   "Removable device",
+   [
+    "S03"
+   ],
+   "Infected USB drives left for staff to find",
+   "Removable device (baiting)"
+  ],
+  [
+   "2.2",
+   "Vulnerable software: client-based vs agentless",
+   [
+    "S28"
+   ],
+   "Software that must be installed on each device to work is ______-based.",
+   "Client"
+  ],
+  [
+   "2.2",
+   "Unsupported systems and applications",
+   [
+    "S13"
+   ],
+   "Systems no longer receiving vendor patches",
+   "Unsupported (end-of-life)"
+  ],
+  [
+   "2.2",
+   "Unsecure networks: wireless",
+   [
+    "S11"
+   ],
+   "An open Wi-Fi network that reaches internal systems is an ______ network.",
+   "Unsecure"
+  ],
+  [
+   "2.2",
+   "Unsecure networks: wired",
+   [
+    "S10"
+   ],
+   "A live wall jack in a public area is an unsecure ______ network.",
+   "Wired"
+  ],
+  [
+   "2.2",
+   "Unsecure networks: Bluetooth",
+   [
+    "S11"
+   ],
+   "Stealing data over Bluetooth",
+   "Bluesnarfing"
+  ],
+  [
+   "2.2",
+   "Open service ports",
+   [
+    "S09",
+    "S14"
+   ],
+   "Every listening port increases the ______.",
+   "Attack surface"
+  ],
+  [
+   "2.2",
+   "Default credentials",
+   [
+    "S09",
+    "S14"
+   ],
+   "Vendor-set usernames and passwords that were never changed",
+   "Default credentials"
+  ],
+  [
+   "2.2",
+   "Supply chain: managed service providers (MSPs)",
+   [
+    "S16",
+    "S27"
+   ],
+   "An attacker who compromises an MSP can reach all of its ______.",
+   "Customers"
+  ],
+  [
+   "2.2",
+   "Supply chain: vendors",
+   [
+    "S16",
+    "S34"
+   ],
+   "An attack via a trusted vendor's product is a ______ attack.",
+   "Supply chain"
+  ],
+  [
+   "2.2",
+   "Supply chain: suppliers",
+   [
+    "S13"
+   ],
+   "Tampered hardware from a parts supplier is a supply chain risk at the ______ level.",
+   "Supplier/hardware"
+  ],
+  [
+   "2.2",
+   "Phishing",
+   [
+    "S05",
+    "T01"
+   ],
+   "Fraudulent email to trick users into revealing info or clicking",
+   "Phishing"
+  ],
+  [
+   "2.2",
+   "Vishing",
+   [
+    "S05",
+    "T02"
+   ],
+   "Voice phishing",
+   "Vishing"
+  ],
+  [
+   "2.2",
+   "Smishing",
+   [
+    "S05"
+   ],
+   "SMS phishing",
+   "Smishing"
+  ],
+  [
+   "2.2",
+   "Misinformation/disinformation",
+   [
+    "S36"
+   ],
+   "False information spread on purpose",
+   "Disinformation"
+  ],
+  [
+   "2.2",
+   "Impersonation",
+   [
+    "T02",
+    "S05"
+   ],
+   "Pretending to be someone else to gain trust",
+   "Impersonation"
+  ],
+  [
+   "2.2",
+   "Business email compromise",
+   [
+    "S05",
+    "S24"
+   ],
+   "Using a real or spoofed executive email account to request payments",
+   "BEC"
+  ],
+  [
+   "2.2",
+   "Pretexting",
+   [
+    "T02",
+    "S37"
+   ],
+   "Inventing a scenario to get information",
+   "Pretexting"
+  ],
+  [
+   "2.2",
+   "Watering hole",
+   [
+    "S34"
+   ],
+   "Infecting a site the target group is known to visit",
+   "Watering hole"
+  ],
+  [
+   "2.2",
+   "Brand impersonation",
+   [
+    "S05"
+   ],
+   "A fake site copying a known company's look",
+   "Brand impersonation"
+  ],
+  [
+   "2.2",
+   "Typosquatting",
+   [
+    "S05"
+   ],
+   "Registering misspelled domain names to catch typos",
+   "Typosquatting"
+  ],
+  [
+   "2.3",
+   "Memory injection",
+   [
+    "S35"
+   ],
+   "Inserting malicious code into a running process's memory",
+   "Memory injection"
+  ],
+  [
+   "2.3",
+   "Buffer overflow",
+   [
+    "S29"
+   ],
+   "Writing more data to a buffer than it holds, overwriting memory",
+   "Buffer overflow"
+  ],
+  [
+   "2.3",
+   "Race conditions",
+   [
+    "T19"
+   ],
+   "A flaw where timing between operations can be exploited",
+   "Race condition"
+  ],
+  [
+   "2.3",
+   "Time-of-check (TOC) / time-of-use (TOU)",
+   [
+    "T19"
+   ],
+   "A race condition between checking a resource and using it",
+   "TOCTOU"
+  ],
+  [
+   "2.3",
+   "Malicious update",
+   [
+    "S34"
+   ],
+   "A legitimate-looking software update that carries malware",
+   "Malicious update"
+  ],
+  [
+   "2.3",
+   "Operating system (OS)-based",
+   [
+    "S28"
+   ],
+   "A vulnerability in the OS itself, fixed by OS patches",
+   "OS-based"
+  ],
+  [
+   "2.3",
+   "Web-based: SQL injection",
+   [
+    "S29"
+   ],
+   "Inserting SQL into an input to change the database query",
+   "SQL injection (SQLi)"
+  ],
+  [
+   "2.3",
+   "Web-based: cross-site scripting",
+   [
+    "S29"
+   ],
+   "Injecting scripts into a site that run in other users' browsers",
+   "XSS"
+  ],
+  [
+   "2.3",
+   "Hardware: firmware",
+   [
+    "S13",
+    "S28"
+   ],
+   "Vulnerabilities in the low-level software that runs hardware",
+   "Firmware"
+  ],
+  [
+   "2.3",
+   "Hardware: end-of-life",
+   [
+    "S13"
+   ],
+   "Hardware the vendor no longer supports or patches",
+   "End-of-life"
+  ],
+  [
+   "2.3",
+   "Hardware: legacy",
+   [
+    "S07",
+    "S13"
+   ],
+   "Older systems still in use that may lack modern security",
+   "Legacy"
+  ],
+  [
+   "2.3",
+   "Virtualization: VM escape",
+   [
+    "S12"
+   ],
+   "Breaking out of a VM to reach the host or other VMs",
+   "VM escape"
+  ],
+  [
+   "2.3",
+   "Virtualization: resource reuse",
+   [
+    "S12"
+   ],
+   "Data left in reallocated memory or storage that another VM can read",
+   "Resource reuse"
+  ],
+  [
+   "2.3",
+   "Cloud-specific",
+   [
+    "S12",
+    "S26"
+   ],
+   "A misconfigured public storage bucket is a ______ vulnerability.",
+   "Cloud-specific"
+  ],
+  [
+   "2.3",
+   "Supply chain: service provider",
+   [
+    "S16"
+   ],
+   "A breach at a provider you depend on",
+   "Service provider supply chain risk"
+  ],
+  [
+   "2.3",
+   "Supply chain: hardware provider",
+   [
+    "S13"
+   ],
+   "Compromised or counterfeit components",
+   "Hardware provider risk"
+  ],
+  [
+   "2.3",
+   "Supply chain: software provider",
+   [
+    "S34",
+    "S12"
+   ],
+   "Malicious code in a third-party library",
+   "Software provider risk"
+  ],
+  [
+   "2.3",
+   "Cryptographic",
+   [
+    "S33"
+   ],
+   "Using outdated algorithms like MD5 or DES is a ______ vulnerability.",
+   "Cryptographic"
+  ],
+  [
+   "2.3",
+   "Misconfiguration",
+   [
+    "S14",
+    "S12"
+   ],
+   "Insecure settings, such as defaults or open permissions",
+   "Misconfiguration"
+  ],
+  [
+   "2.3",
+   "Mobile device: side loading",
+   [
+    "S11"
+   ],
+   "Installing apps from outside the official app store",
+   "Side loading"
+  ],
+  [
+   "2.3",
+   "Mobile device: jailbreaking",
+   [
+    "S11"
+   ],
+   "Removing a phone's built-in restrictions to gain full control",
+   "Jailbreaking (rooting on Android)"
+  ],
+  [
+   "2.3",
+   "Zero-day",
+   [
+    "S34"
+   ],
+   "A vulnerability unknown to the vendor with no patch yet",
+   "Zero-day"
+  ],
+  [
+   "2.4",
+   "Ransomware",
+   [
+    "S17",
+    "S22"
+   ],
+   "Malware that encrypts data and demands payment",
+   "Ransomware"
+  ],
+  [
+   "2.4",
+   "Trojan",
+   [
+    "S03"
+   ],
+   "Malware disguised as legitimate software",
+   "Trojan"
+  ],
+  [
+   "2.4",
+   "Worm",
+   [
+    "S18"
+   ],
+   "Malware that self-replicates across networks without user action",
+   "Worm"
+  ],
+  [
+   "2.4",
+   "Spyware",
+   [
+    "S24"
+   ],
+   "Malware that secretly monitors user activity",
+   "Spyware"
+  ],
+  [
+   "2.4",
+   "Bloatware",
+   [
+    "S11"
+   ],
+   "Unwanted pre-installed software that uses resources and adds attack surface",
+   "Bloatware"
+  ],
+  [
+   "2.4",
+   "Virus",
+   [
+    "S03"
+   ],
+   "Malware that attaches to files and needs a user to run it",
+   "Virus"
+  ],
+  [
+   "2.4",
+   "Keylogger",
+   [
+    "S24"
+   ],
+   "Malware or hardware recording keystrokes",
+   "Keylogger"
+  ],
+  [
+   "2.4",
+   "Logic bomb",
+   [
+    "S31"
+   ],
+   "Malicious code that runs when a condition is met",
+   "Logic bomb"
+  ],
+  [
+   "2.4",
+   "Rootkit",
+   [
+    "S35"
+   ],
+   "Malware that hides itself at a deep level, often with admin/kernel access",
+   "Rootkit"
+  ],
+  [
+   "2.4",
+   "Physical: brute force",
+   [
+    "S37"
+   ],
+   "Forcing a door or lock open is a physical ______ attack.",
+   "Brute force"
+  ],
+  [
+   "2.4",
+   "Physical: RFID cloning",
+   [
+    "S37"
+   ],
+   "Copying an access badge's signal to make a duplicate",
+   "RFID cloning"
+  ],
+  [
+   "2.4",
+   "Physical: environmental",
+   [
+    "S37"
+   ],
+   "Attacking power, cooling or fire systems to cause failure",
+   "Environmental attack"
+  ],
+  [
+   "2.4",
+   "Network: DDoS amplified",
+   [
+    "S36"
+   ],
+   "A DDoS that uses small requests to trigger large responses",
+   "Amplification"
+  ],
+  [
+   "2.4",
+   "Network: DDoS reflected",
+   [
+    "S36"
+   ],
+   "A DDoS that spoofs the victim's address so third parties flood it",
+   "Reflection"
+  ],
+  [
+   "2.4",
+   "Network: DNS attacks",
+   [
+    "S36"
+   ],
+   "Corrupting DNS so a name resolves to an attacker's address",
+   "DNS poisoning"
+  ],
+  [
+   "2.4",
+   "Network: wireless",
+   [
+    "S11"
+   ],
+   "A fake access point with a legitimate network's name",
+   "Evil twin"
+  ],
+  [
+   "2.4",
+   "Network: on-path",
+   [
+    "S19"
+   ],
+   "An attacker secretly relaying and possibly altering traffic between two parties",
+   "On-path attack"
+  ],
+  [
+   "2.4",
+   "Network: credential replay",
+   [
+    "S19"
+   ],
+   "Reusing captured credentials or hashes to authenticate",
+   "Credential replay"
+  ],
+  [
+   "2.4",
+   "Network: malicious code",
+   [
+    "S16"
+   ],
+   "Malware delivered over the network, such as scripts or macros",
+   "Malicious code"
+  ],
+  [
+   "2.4",
+   "Application: injection",
+   [
+    "S29"
+   ],
+   "Which injection flaw can parameterized database queries help prevent?",
+   "SQL injection"
+  ],
+  [
+   "2.4",
+   "Application: buffer overflow",
+   [
+    "S29"
+   ],
+   "Long repeated input followed by a crash suggests ______.",
+   "Buffer overflow"
+  ],
+  [
+   "2.4",
+   "Application: replay",
+   [
+    "S19"
+   ],
+   "Capturing and resending valid data to repeat an action",
+   "Replay attack"
+  ],
+  [
+   "2.4",
+   "Application: privilege escalation",
+   [
+    "S29",
+    "S35"
+   ],
+   "Gaining higher rights than intended",
+   "Privilege escalation"
+  ],
+  [
+   "2.4",
+   "Application: forgery",
+   [
+    "S29"
+   ],
+   "Tricking a user's browser into sending an unwanted authenticated request",
+   "Cross-site request forgery (CSRF)"
+  ],
+  [
+   "2.4",
+   "Application: directory traversal",
+   [
+    "S29"
+   ],
+   "Using ../ in paths to read files outside the web root",
+   "Directory traversal"
+  ],
+  [
+   "2.4",
+   "Cryptographic: downgrade",
+   [
+    "S33"
+   ],
+   "Forcing a connection to use a weaker protocol or cipher",
+   "Downgrade attack"
+  ],
+  [
+   "2.4",
+   "Cryptographic: collision",
+   [
+    "S33"
+   ],
+   "Two different inputs producing the same hash",
+   "Collision"
+  ],
+  [
+   "2.4",
+   "Cryptographic: birthday",
+   [
+    "S33"
+   ],
+   "An attack using probability to find hash collisions faster than brute force",
+   "Birthday attack"
+  ],
+  [
+   "2.4",
+   "Password: spraying",
+   [
+    "S15"
+   ],
+   "Trying a few common passwords against many accounts",
+   "Password spraying"
+  ],
+  [
+   "2.4",
+   "Password: brute force",
+   [
+    "S15"
+   ],
+   "Trying every possible password",
+   "Brute force"
+  ],
+  [
+   "2.4",
+   "Indicator: account lockout",
+   [
+    "S15"
+   ],
+   "Many lockouts at once can indicate ______.",
+   "Brute force or spraying"
+  ],
+  [
+   "2.4",
+   "Indicator: concurrent session usage",
+   [
+    "T12"
+   ],
+   "One account logged in from two locations at once is an indicator of ______.",
+   "Compromised credentials"
+  ],
+  [
+   "2.4",
+   "Indicator: blocked content",
+   [
+    "S17"
+   ],
+   "Repeated proxy blocks to a malicious domain suggest an infected ______.",
+   "Host"
+  ],
+  [
+   "2.4",
+   "Indicator: impossible travel",
+   [
+    "S24",
+    "T12"
+   ],
+   "Logins from locations too far apart for the time between them",
+   "Impossible travel"
+  ],
+  [
+   "2.4",
+   "Indicator: resource consumption",
+   [
+    "S35"
+   ],
+   "Unexpected high CPU, memory or bandwidth use",
+   "Resource consumption indicator"
+  ],
+  [
+   "2.4",
+   "Indicator: resource inaccessibility",
+   [
+    "S17"
+   ],
+   "Users suddenly unable to open files may indicate ______.",
+   "Ransomware"
+  ],
+  [
+   "2.4",
+   "Indicator: out-of-cycle logging",
+   [
+    "S35"
+   ],
+   "Log entries at unusual times or frequencies",
+   "Out-of-cycle logging"
+  ],
+  [
+   "2.4",
+   "Indicator: published/documented",
+   [
+    "S39"
+   ],
+   "Indicators from threat reports or advisories",
+   "Published/documented IoCs"
+  ],
+  [
+   "2.4",
+   "Indicator: missing logs",
+   [
+    "S35"
+   ],
+   "Gaps in logs may mean an attacker ______ them.",
+   "Cleared or tampered with"
+  ],
+  [
+   "2.5",
+   "Segmentation",
+   [
+    "S09",
+    "S18"
+   ],
+   "Dividing a network into zones to limit spread",
+   "Segmentation"
+  ],
+  [
+   "2.5",
+   "Access control: access control list",
+   [
+    "S09",
+    "T05"
+   ],
+   "A list of rules permitting or denying traffic or access",
+   "ACL"
+  ],
+  [
+   "2.5",
+   "Access control: permissions",
+   [
+    "S14",
+    "T16"
+   ],
+   "Read, write and execute rights on a file are ______.",
+   "Permissions"
+  ],
+  [
+   "2.5",
+   "Application allow list",
+   [
+    "S13",
+    "S14"
+   ],
+   "Only explicitly approved software can run",
+   "Application allow list"
+  ],
+  [
+   "2.5",
+   "Isolation",
+   [
+    "S18"
+   ],
+   "Separating an infected or risky system from the network",
+   "Isolation"
+  ],
+  [
+   "2.5",
+   "Patching",
+   [
+    "S28"
+   ],
+   "Applying vendor updates to fix vulnerabilities",
+   "Patching"
+  ],
+  [
+   "2.5",
+   "Encryption",
+   [
+    "S04",
+    "S33"
+   ],
+   "Mitigating data theft from lost laptops",
+   "Full-disk encryption"
+  ],
+  [
+   "2.5",
+   "Monitoring",
+   [
+    "S17"
+   ],
+   "Continuous watching of systems to detect issues",
+   "Monitoring"
+  ],
+  [
+   "2.5",
+   "Least privilege",
+   [
+    "S01",
+    "S31"
+   ],
+   "Giving users only the access they need",
+   "Least privilege"
+  ],
+  [
+   "2.5",
+   "Configuration enforcement",
+   [
+    "S14"
+   ],
+   "Automatically keeping systems matching approved settings",
+   "Configuration enforcement"
+  ],
+  [
+   "2.5",
+   "Decommissioning",
+   [
+    "S07",
+    "T07"
+   ],
+   "Retiring systems securely, including data removal",
+   "Decommissioning"
+  ],
+  [
+   "2.5",
+   "Hardening: encryption",
+   [
+    "S14"
+   ],
+   "Turning on disk encryption is a ______ technique.",
+   "Hardening"
+  ],
+  [
+   "2.5",
+   "Hardening: installation of endpoint protection",
+   [
+    "S14"
+   ],
+   "Installing antivirus/EDR on every endpoint",
+   "Endpoint protection"
+  ],
+  [
+   "2.5",
+   "Hardening: host-based firewall",
+   [
+    "S14"
+   ],
+   "A firewall running on the individual host",
+   "Host-based firewall"
+  ],
+  [
+   "2.5",
+   "Hardening: host-based intrusion prevention system (HIPS)",
+   [
+    "S14"
+   ],
+   "Software on a host that detects and blocks attacks",
+   "HIPS"
+  ],
+  [
+   "2.5",
+   "Hardening: disabling ports/protocols",
+   [
+    "S14",
+    "S09"
+   ],
+   "Turning off Telnet and unused switch ports is ______.",
+   "Disabling ports/protocols"
+  ],
+  [
+   "2.5",
+   "Hardening: default password changes",
+   [
+    "S14",
+    "S09"
+   ],
+   "The first hardening step for a new network device",
+   "Change the default password"
+  ],
+  [
+   "2.5",
+   "Hardening: removal of unnecessary software",
+   [
+    "S14",
+    "S11"
+   ],
+   "Uninstalling unused software reduces the ______.",
+   "Attack surface"
+  ],
+  [
+   "3.1",
+   "Cloud: responsibility matrix",
+   [
+    "S12",
+    "S26"
+   ],
+   "In IaaS, who is responsible for patching the guest OS?",
+   "The customer"
+  ],
+  [
+   "3.1",
+   "Cloud: hybrid considerations",
+   [
+    "S08",
+    "S33"
+   ],
+   "Running both on-premises and cloud systems together",
+   "Hybrid cloud"
+  ],
+  [
+   "3.1",
+   "Cloud: third-party vendors",
+   [
+    "S27"
+   ],
+   "Each cloud vendor you add extends your ______ risk.",
+   "Third-party/supply chain"
+  ],
+  [
+   "3.1",
+   "Infrastructure as code (IaC)",
+   [
+    "S12"
+   ],
+   "Defining infrastructure in machine-readable files",
+   "IaC"
+  ],
+  [
+   "3.1",
+   "Serverless",
+   [
+    "S12"
+   ],
+   "Running code without managing servers, billed per execution",
+   "Serverless"
+  ],
+  [
+   "3.1",
+   "Microservices",
+   [
+    "S12"
+   ],
+   "An app built as small, independent services communicating via APIs",
+   "Microservices"
+  ],
+  [
+   "3.1",
+   "Network infrastructure: physical isolation (air-gapped)",
+   [
+    "S09",
+    "S38"
+   ],
+   "A network with no physical connection to others",
+   "Air-gapped"
+  ],
+  [
+   "3.1",
+   "Logical segmentation",
+   [
+    "S09"
+   ],
+   "Separating networks with VLANs or rules on shared hardware",
+   "Logical segmentation"
+  ],
+  [
+   "3.1",
+   "Software-defined networking (SDN)",
+   [
+    "S12"
+   ],
+   "Separating the network's control plane from the data plane in software",
+   "SDN"
+  ],
+  [
+   "3.1",
+   "On-premises",
+   [
+    "S13"
+   ],
+   "Infrastructure the organization owns and runs in its own facility",
+   "On-premises"
+  ],
+  [
+   "3.1",
+   "Centralized vs decentralized",
+   [
+    "S07",
+    "S32"
+   ],
+   "A single point of control and policy enforcement",
+   "Centralized"
+  ],
+  [
+   "3.1",
+   "Containerization",
+   [
+    "S12"
+   ],
+   "Packaging apps with dependencies, sharing the host OS kernel",
+   "Containerization"
+  ],
+  [
+   "3.1",
+   "Virtualization",
+   [
+    "S12",
+    "S14"
+   ],
+   "Running multiple OS instances on one physical host via a hypervisor",
+   "Virtualization"
+  ],
+  [
+   "3.1",
+   "IoT",
+   [
+    "S13"
+   ],
+   "Network-connected everyday devices with weak default security",
+   "IoT"
+  ],
+  [
+   "3.1",
+   "Industrial control systems (ICS) / SCADA",
+   [
+    "S09",
+    "S38"
+   ],
+   "A system that monitors and controls industrial processes over wide areas",
+   "SCADA"
+  ],
+  [
+   "3.1",
+   "Real-time operating system (RTOS)",
+   [
+    "S09",
+    "S38"
+   ],
+   "An OS that must respond within strict time limits",
+   "RTOS"
+  ],
+  [
+   "3.1",
+   "Embedded systems",
+   [
+    "S13"
+   ],
+   "A computer built into a device for one dedicated function",
+   "Embedded system"
+  ],
+  [
+   "3.1",
+   "High availability",
+   [
+    "S22",
+    "S36"
+   ],
+   "Systems designed to stay up with minimal downtime",
+   "High availability"
+  ],
+  [
+   "3.1",
+   "Consideration: availability",
+   [
+    "S38"
+   ],
+   "A plant that cannot be taken down to patch prioritizes ______.",
+   "Availability"
+  ],
+  [
+   "3.1",
+   "Resilience",
+   [
+    "S22"
+   ],
+   "The ability to keep working or recover quickly after failure",
+   "Resilience"
+  ],
+  [
+   "3.1",
+   "Cost",
+   [
+    "S12"
+   ],
+   "Choosing on-prem HSMs over cloud KMS mainly affects ______.",
+   "Cost"
+  ],
+  [
+   "3.1",
+   "Responsiveness",
+   [
+    "S12"
+   ],
+   "How quickly a system reacts to requests",
+   "Responsiveness"
+  ],
+  [
+   "3.1",
+   "Scalability",
+   [
+    "S12"
+   ],
+   "The ability to handle growth in load",
+   "Scalability"
+  ],
+  [
+   "3.1",
+   "Ease of deployment",
+   [
+    "S12"
+   ],
+   "IaC mainly improves ease of ______.",
+   "Deployment"
+  ],
+  [
+   "3.1",
+   "Risk transference",
+   [
+    "S12",
+    "S30"
+   ],
+   "Moving to a cloud provider can ______ some risks.",
+   "Transfer"
+  ],
+  [
+   "3.1",
+   "Ease of recovery",
+   [
+    "S22"
+   ],
+   "Infrastructure defined as code improves ease of ______.",
+   "Recovery"
+  ],
+  [
+   "3.1",
+   "Patch availability",
+   [
+    "S13"
+   ],
+   "End-of-life systems lack patch ______.",
+   "Availability"
+  ],
+  [
+   "3.1",
+   "Inability to patch",
+   [
+    "S13",
+    "S38"
+   ],
+   "When a system cannot be patched, use ______ controls.",
+   "Compensating"
+  ],
+  [
+   "3.1",
+   "Power",
+   [
+    "S38"
+   ],
+   "IoT sensors running on batteries are constrained by ______.",
+   "Power"
+  ],
+  [
+   "3.1",
+   "Compute",
+   [
+    "S38"
+   ],
+   "Embedded devices often cannot run strong encryption because of limited ______.",
+   "Compute"
+  ],
+  [
+   "3.2",
+   "Device placement",
+   [
+    "S09"
+   ],
+   "Where should a network IDS sensor go to see traffic between IT and OT?",
+   "On the boundary between zones (span/tap)"
+  ],
+  [
+   "3.2",
+   "Security zones",
+   [
+    "S09"
+   ],
+   "Areas of a network grouped by trust level",
+   "Security zones"
+  ],
+  [
+   "3.2",
+   "Attack surface",
+   [
+    "S09",
+    "S14"
+   ],
+   "All the points where an attacker could try to get in",
+   "Attack surface"
+  ],
+  [
+   "3.2",
+   "Connectivity",
+   [
+    "S09",
+    "S11"
+   ],
+   "Removing unneeded connections between zones reduces ______.",
+   "Attack surface"
+  ],
+  [
+   "3.2",
+   "Failure modes: fail-open",
+   [
+    "S10",
+    "S38"
+   ],
+   "A device that allows traffic or access when it fails",
+   "Fail-open"
+  ],
+  [
+   "3.2",
+   "Failure modes: fail-closed",
+   [
+    "S09",
+    "S38"
+   ],
+   "A device that blocks traffic or access when it fails",
+   "Fail-closed"
+  ],
+  [
+   "3.2",
+   "Device attribute: active vs passive",
+   [
+    "S09"
+   ],
+   "A device that can block traffic is ______; one that only watches is ______.",
+   "Active; passive"
+  ],
+  [
+   "3.2",
+   "Device attribute: inline vs tap/monitor",
+   [
+    "S09"
+   ],
+   "An IPS must be placed ______ to block.",
+   "Inline"
+  ],
+  [
+   "3.2",
+   "Network appliances: jump server",
+   [
+    "S09"
+   ],
+   "A hardened host used as the only way to administer a secure zone",
+   "Jump server"
+  ],
+  [
+   "3.2",
+   "Network appliances: proxy server",
+   [
+    "S05",
+    "S17"
+   ],
+   "A server that makes requests on behalf of clients, often filtering them",
+   "Proxy server"
+  ],
+  [
+   "3.2",
+   "Network appliances: IPS/IDS",
+   [
+    "S09",
+    "S17"
+   ],
+   "Detects and blocks attacks inline",
+   "IPS"
+  ],
+  [
+   "3.2",
+   "Network appliances: load balancer",
+   [
+    "S36"
+   ],
+   "Distributing traffic across multiple servers",
+   "Load balancer"
+  ],
+  [
+   "3.2",
+   "Network appliances: sensors",
+   [
+    "S09"
+   ],
+   "Devices that collect network data for security tools",
+   "Sensors"
+  ],
+  [
+   "3.2",
+   "Port security",
+   [
+    "S10"
+   ],
+   "Limiting which devices can use a switch port, e.g., by MAC",
+   "Port security"
+  ],
+  [
+   "3.2",
+   "802.1X",
+   [
+    "S11"
+   ],
+   "Port-based network access control requiring authentication before access",
+   "802.1X"
+  ],
+  [
+   "3.2",
+   "Extensible Authentication Protocol (EAP)",
+   [
+    "S11"
+   ],
+   "The authentication framework used with 802.1X",
+   "EAP"
+  ],
+  [
+   "3.2",
+   "Firewall types: web application firewall (WAF)",
+   [
+    "S36",
+    "S29"
+   ],
+   "A firewall that inspects HTTP to block attacks like SQLi and XSS",
+   "WAF"
+  ],
+  [
+   "3.2",
+   "Unified threat management (UTM)",
+   [
+    "S07"
+   ],
+   "One appliance combining firewall, IPS, antivirus, filtering",
+   "UTM"
+  ],
+  [
+   "3.2",
+   "Next-generation firewall (NGFW)",
+   [
+    "S09"
+   ],
+   "A firewall that inspects applications and users, not just ports",
+   "NGFW"
+  ],
+  [
+   "3.2",
+   "Layer 4/Layer 7",
+   [
+    "S09",
+    "S36"
+   ],
+   "A firewall filtering on IP and port works at layer ______.",
+   "4"
+  ],
+  [
+   "3.2",
+   "Virtual private network (VPN)",
+   [
+    "S16",
+    "S08"
+   ],
+   "An encrypted tunnel over an untrusted network",
+   "VPN"
+  ],
+  [
+   "3.2",
+   "Remote access",
+   [
+    "S16"
+   ],
+   "Securing vendor remote access: MFA, time limits and ______.",
+   "Session monitoring/least privilege"
+  ],
+  [
+   "3.2",
+   "Tunneling: Transport Layer Security (TLS)",
+   [
+    "S08"
+   ],
+   "A VPN that runs over HTTPS uses ______.",
+   "TLS"
+  ],
+  [
+   "3.2",
+   "Tunneling: Internet Protocol Security (IPSec)",
+   [
+    "S16"
+   ],
+   "The IPSec protocol that provides encryption",
+   "ESP"
+  ],
+  [
+   "3.2",
+   "Software-defined wide area network (SD-WAN)",
+   [
+    "S11"
+   ],
+   "Using software to manage WAN connections across branches",
+   "SD-WAN"
+  ],
+  [
+   "3.2",
+   "Secure access service edge (SASE)",
+   [
+    "S08"
+   ],
+   "Combining network and security services (SWG, CASB, ZTNA) delivered from the cloud",
+   "SASE"
+  ],
+  [
+   "3.2",
+   "Selection of effective controls",
+   [
+    "S09",
+    "S40"
+   ],
+   "Choosing controls based on risk, cost and fit",
+   "Selection of effective controls"
+  ],
+  [
+   "3.3",
+   "Data type: regulated",
+   [
+    "S06"
+   ],
+   "Data whose handling is governed by law or regulation",
+   "Regulated data"
+  ],
+  [
+   "3.3",
+   "Trade secret",
+   [
+    "S06"
+   ],
+   "Confidential business information that gives a competitive edge",
+   "Trade secret"
+  ],
+  [
+   "3.3",
+   "Intellectual property",
+   [
+    "S06"
+   ],
+   "Creations of the mind protected by law, like code and designs",
+   "Intellectual property"
+  ],
+  [
+   "3.3",
+   "Legal information",
+   [
+    "S31"
+   ],
+   "Contracts, case files and legal advice are ______ information.",
+   "Legal"
+  ],
+  [
+   "3.3",
+   "Financial information",
+   [
+    "S06"
+   ],
+   "Bank account and transaction records",
+   "Financial information"
+  ],
+  [
+   "3.3",
+   "Human-readable",
+   [
+    "T16"
+   ],
+   "Data a person can read directly",
+   "Human-readable"
+  ],
+  [
+   "3.3",
+   "Non-human-readable",
+   [
+    "T16"
+   ],
+   "Data that needs a machine to interpret, like a QR code",
+   "Non-human-readable"
+  ],
+  [
+   "3.3",
+   "Classification: sensitive",
+   [
+    "T16"
+   ],
+   "Information whose disclosure could cause harm, such as PII",
+   "Sensitive"
+  ],
+  [
+   "3.3",
+   "Confidential",
+   [
+    "T16"
+   ],
+   "Information for authorized people only, with harm if leaked",
+   "Confidential"
+  ],
+  [
+   "3.3",
+   "Public",
+   [
+    "T16"
+   ],
+   "Information that can be freely shared",
+   "Public"
+  ],
+  [
+   "3.3",
+   "Restricted",
+   [
+    "T16"
+   ],
+   "The most limited access; serious harm if disclosed",
+   "Restricted"
+  ],
+  [
+   "3.3",
+   "Private",
+   [
+    "T16"
+   ],
+   "Personal information about individuals",
+   "Private"
+  ],
+  [
+   "3.3",
+   "Critical",
+   [
+    "T16"
+   ],
+   "Data essential to keep the organization running",
+   "Critical"
+  ],
+  [
+   "3.3",
+   "Data state: at rest",
+   [
+    "S04"
+   ],
+   "Data stored on a drive or in a database",
+   "Data at rest"
+  ],
+  [
+   "3.3",
+   "Data state: in transit",
+   [
+    "S19"
+   ],
+   "Data moving across a network",
+   "Data in transit"
+  ],
+  [
+   "3.3",
+   "Data state: in use",
+   [
+    "S33"
+   ],
+   "Data being processed in memory",
+   "Data in use"
+  ],
+  [
+   "3.3",
+   "Data sovereignty",
+   [
+    "S26"
+   ],
+   "Data being subject to the laws of the country where it is stored",
+   "Data sovereignty"
+  ],
+  [
+   "3.3",
+   "Geolocation",
+   [
+    "S26"
+   ],
+   "Using location to decide where data is stored or who may access it",
+   "Geolocation"
+  ],
+  [
+   "3.3",
+   "Methods: geographic restrictions",
+   [
+    "S26"
+   ],
+   "Limiting access by user location",
+   "Geographic restrictions"
+  ],
+  [
+   "3.3",
+   "Encryption",
+   [
+    "S04",
+    "S33"
+   ],
+   "Protecting confidentiality by making data unreadable without a key",
+   "Encryption"
+  ],
+  [
+   "3.3",
+   "Hashing",
+   [
+    "S21"
+   ],
+   "Verifying data has not changed",
+   "Hashing"
+  ],
+  [
+   "3.3",
+   "Masking",
+   [
+    "S33"
+   ],
+   "Hiding parts of data from users who don't need it",
+   "Masking"
+  ],
+  [
+   "3.3",
+   "Tokenization",
+   [
+    "S33"
+   ],
+   "Replacing data with a token mapped in a secure vault",
+   "Tokenization"
+  ],
+  [
+   "3.3",
+   "Obfuscation",
+   [
+    "S12"
+   ],
+   "Making data or code hard to understand without changing what it does",
+   "Obfuscation"
+  ],
+  [
+   "3.3",
+   "Segmentation",
+   [
+    "S33"
+   ],
+   "Isolating sensitive data on separate networks or systems",
+   "Segmentation"
+  ],
+  [
+   "3.3",
+   "Permission restrictions",
+   [
+    "T16"
+   ],
+   "Limiting who can read or change data based on need",
+   "Permission restrictions"
+  ],
+  [
+   "3.4",
+   "High availability: load balancing vs clustering",
+   [
+    "S22",
+    "S36"
+   ],
+   "Multiple servers acting as one system, with failover between them",
+   "Clustering"
+  ],
+  [
+   "3.4",
+   "Site considerations: hot",
+   [
+    "S22"
+   ],
+   "A fully equipped site ready to take over almost immediately",
+   "Hot site"
+  ],
+  [
+   "3.4",
+   "Cold",
+   [
+    "S22"
+   ],
+   "A site with space and power but no equipment ready",
+   "Cold site"
+  ],
+  [
+   "3.4",
+   "Warm",
+   [
+    "S22"
+   ],
+   "A site with some equipment, needing data and setup to go live",
+   "Warm site"
+  ],
+  [
+   "3.4",
+   "Geographic dispersion",
+   [
+    "S22"
+   ],
+   "Placing sites far enough apart that one disaster cannot hit both",
+   "Geographic dispersion"
+  ],
+  [
+   "3.4",
+   "Platform diversity",
+   [
+    "S38"
+   ],
+   "Using different OSs or vendors so one flaw can't take down everything",
+   "Platform diversity"
+  ],
+  [
+   "3.4",
+   "Multi-cloud systems",
+   [
+    "S12"
+   ],
+   "Using more than one cloud provider for resilience",
+   "Multi-cloud"
+  ],
+  [
+   "3.4",
+   "Continuity of operations",
+   [
+    "S38"
+   ],
+   "Plans to keep essential functions running during a disruption",
+   "Continuity of operations (COOP)"
+  ],
+  [
+   "3.4",
+   "Capacity planning: people",
+   [
+    "S38"
+   ],
+   "Making sure enough skilled staff are available in a crisis",
+   "Capacity planning (people)"
+  ],
+  [
+   "3.4",
+   "Capacity planning: technology",
+   [
+    "S36"
+   ],
+   "Ensuring systems can handle expected and peak load",
+   "Capacity planning (technology)"
+  ],
+  [
+   "3.4",
+   "Capacity planning: infrastructure",
+   [
+    "S38"
+   ],
+   "Ensuring facilities and networks can support growth",
+   "Capacity planning (infrastructure)"
+  ],
+  [
+   "3.4",
+   "Testing: tabletop exercises",
+   [
+    "S40",
+    "T20"
+   ],
+   "A discussion-based walk-through of a scenario with no systems touched",
+   "Tabletop exercise"
+  ],
+  [
+   "3.4",
+   "Testing: fail over",
+   [
+    "S22"
+   ],
+   "Switching to a backup system to confirm it works",
+   "Failover test"
+  ],
+  [
+   "3.4",
+   "Testing: simulation",
+   [
+    "S40"
+   ],
+   "A realistic exercise acting out an incident",
+   "Simulation"
+  ],
+  [
+   "3.4",
+   "Testing: parallel processing",
+   [
+    "S22"
+   ],
+   "Running the backup site alongside the primary to compare results",
+   "Parallel processing test"
+  ],
+  [
+   "3.4",
+   "Backups: onsite/offsite",
+   [
+    "S22"
+   ],
+   "Why keep an offsite backup?",
+   "So one event (fire, ransomware) cannot destroy all copies"
+  ],
+  [
+   "3.4",
+   "Backups: frequency",
+   [
+    "S22"
+   ],
+   "How often backups run determines the ______.",
+   "Recovery point (RPO)"
+  ],
+  [
+   "3.4",
+   "Backups: encryption",
+   [
+    "S22"
+   ],
+   "Backups should be encrypted because they hold the same ______ as production.",
+   "Sensitive data"
+  ],
+  [
+   "3.4",
+   "Backups: snapshots",
+   [
+    "S12",
+    "S22"
+   ],
+   "A point-in-time copy of a system's state",
+   "Snapshot"
+  ],
+  [
+   "3.4",
+   "Backups: recovery",
+   [
+    "S22"
+   ],
+   "A backup you haven't tested restoring is ______.",
+   "Unproven"
+  ],
+  [
+   "3.4",
+   "Backups: replication",
+   [
+    "S22"
+   ],
+   "Continuously copying data to another location",
+   "Replication"
+  ],
+  [
+   "3.4",
+   "Backups: journaling",
+   [
+    "S22"
+   ],
+   "Logging changes so data can be rebuilt to a point in time",
+   "Journaling"
+  ],
+  [
+   "3.4",
+   "Power: generators",
+   [
+    "S38"
+   ],
+   "Long-term backup power for an outage",
+   "Generator"
+  ],
+  [
+   "3.4",
+   "Power: uninterruptible power supply (UPS)",
+   [
+    "S38"
+   ],
+   "Short-term battery power that keeps systems on during a switch",
+   "UPS"
+  ],
+  [
+   "4.1",
+   "Secure baselines: establish",
+   [
+    "S14"
+   ],
+   "A documented standard configuration for a type of system",
+   "Secure baseline"
+  ],
+  [
+   "4.1",
+   "Secure baselines: deploy",
+   [
+    "S14"
+   ],
+   "Baselines are usually deployed with ______ or MDM.",
+   "Group Policy / configuration management"
+  ],
+  [
+   "4.1",
+   "Secure baselines: maintain",
+   [
+    "S14",
+    "S28"
+   ],
+   "Systems drifting from their baseline should be detected by ______.",
+   "Configuration/compliance scans"
+  ],
+  [
+   "4.1",
+   "Hardening target: mobile devices",
+   [
+    "S11"
+   ],
+   "A key hardening step for phones",
+   "Enforce screen lock and encryption via MDM"
+  ],
+  [
+   "4.1",
+   "Workstations",
+   [
+    "S14"
+   ],
+   "Removing local admin rights on workstations applies ______.",
+   "Least privilege"
+  ],
+  [
+   "4.1",
+   "Switches",
+   [
+    "S10",
+    "S14"
+   ],
+   "Hardening a switch: disable unused ports and replace Telnet with ______.",
+   "SSH"
+  ],
+  [
+   "4.1",
+   "Routers",
+   [
+    "S14"
+   ],
+   "The SNMP version with authentication and encryption",
+   "SNMPv3"
+  ],
+  [
+   "4.1",
+   "Cloud infrastructure",
+   [
+    "S12"
+   ],
+   "The first thing to lock down in a new cloud account",
+   "The root/owner account (MFA, no daily use)"
+  ],
+  [
+   "4.1",
+   "Servers",
+   [
+    "S14"
+   ],
+   "Servers should run only the ______ they need.",
+   "Services"
+  ],
+  [
+   "4.1",
+   "ICS/SCADA",
+   [
+    "S09",
+    "S38"
+   ],
+   "ICS hardening relies heavily on network ______ because patching is hard.",
+   "Segmentation"
+  ],
+  [
+   "4.1",
+   "Embedded systems",
+   [
+    "S13"
+   ],
+   "When embedded devices can't be patched, ______ them.",
+   "Isolate/segment"
+  ],
+  [
+   "4.1",
+   "RTOS",
+   [
+    "S38"
+   ],
+   "RTOS devices often can't run security agents, so protect them at the ______.",
+   "Network"
+  ],
+  [
+   "4.1",
+   "IoT devices",
+   [
+    "S13"
+   ],
+   "IoT devices belong on their own ______.",
+   "Network segment/VLAN"
+  ],
+  [
+   "4.1",
+   "Wireless: site surveys",
+   [
+    "S11"
+   ],
+   "Measuring a site's wireless signals and interference before installing",
+   "Site survey"
+  ],
+  [
+   "4.1",
+   "Wireless: heat maps",
+   [
+    "S11"
+   ],
+   "A visual map of wireless signal strength",
+   "Heat map"
+  ],
+  [
+   "4.1",
+   "Mobile solutions: mobile device management (MDM)",
+   [
+    "S11"
+   ],
+   "A system to manage, secure and wipe mobile devices centrally",
+   "MDM"
+  ],
+  [
+   "4.1",
+   "Deployment model: bring your own device (BYOD)",
+   [
+    "S11"
+   ],
+   "Employees use their own devices for work",
+   "BYOD"
+  ],
+  [
+   "4.1",
+   "Corporate-owned, personally enabled (COPE)",
+   [
+    "S11"
+   ],
+   "The company owns the device but allows personal use",
+   "COPE"
+  ],
+  [
+   "4.1",
+   "Choose your own device (CYOD)",
+   [
+    "S11"
+   ],
+   "Employees choose from approved devices the company owns",
+   "CYOD"
+  ],
+  [
+   "4.1",
+   "Connection methods: cellular",
+   [
+    "S11"
+   ],
+   "Data sent over cellular bypasses the company's ______.",
+   "Network controls"
+  ],
+  [
+   "4.1",
+   "Wi-Fi",
+   [
+    "S11"
+   ],
+   "Wi-Fi connections should use ______ for enterprise security.",
+   "WPA3-Enterprise"
+  ],
+  [
+   "4.1",
+   "Bluetooth",
+   [
+    "S11"
+   ],
+   "Bluetooth should be set to non-______ when not pairing.",
+   "Discoverable"
+  ],
+  [
+   "4.1",
+   "Wireless security settings: Wi-Fi Protected Access 3 (WPA3)",
+   [
+    "S11"
+   ],
+   "WPA3 replaces the PSK handshake with ______.",
+   "SAE (Simultaneous Authentication of Equals)"
+  ],
+  [
+   "4.1",
+   "AAA/Remote Authentication Dial-In User Service (RADIUS)",
+   [
+    "S11"
+   ],
+   "The protocol APs use to send enterprise Wi-Fi logins to a central server",
+   "RADIUS"
+  ],
+  [
+   "4.1",
+   "Cryptographic protocols",
+   [
+    "S11"
+   ],
+   "WPA2 used CCMP with ______ encryption.",
+   "AES"
+  ],
+  [
+   "4.1",
+   "Authentication protocols",
+   [
+    "S11"
+   ],
+   "The EAP method that requires certificates on both client and server",
+   "EAP-TLS"
+  ],
+  [
+   "4.1",
+   "Application security: input validation",
+   [
+    "S29",
+    "T19"
+   ],
+   "Checking that input matches what is expected before using it",
+   "Input validation"
+  ],
+  [
+   "4.1",
+   "Secure cookies",
+   [
+    "T19"
+   ],
+   "The cookie flag that stops JavaScript from reading it",
+   "HttpOnly"
+  ],
+  [
+   "4.1",
+   "Static code analysis",
+   [
+    "S12"
+   ],
+   "Analyzing source code for flaws without running it",
+   "Static analysis (SAST)"
+  ],
+  [
+   "4.1",
+   "Code signing",
+   [
+    "S12",
+    "S34"
+   ],
+   "Signing software so users can verify its author and integrity",
+   "Code signing"
+  ],
+  [
+   "4.1",
+   "Sandboxing",
+   [
+    "S03",
+    "S12"
+   ],
+   "Running code in an isolated environment",
+   "Sandboxing"
+  ],
+  [
+   "4.1",
+   "Monitoring",
+   [
+    "S14"
+   ],
+   "After hardening, you need ______ to know if settings change.",
+   "Monitoring"
+  ],
+  [
+   "4.2",
+   "Acquisition/procurement process",
+   [
+    "S07"
+   ],
+   "Security requirements should be set during ______, before buying.",
+   "Procurement"
+  ],
+  [
+   "4.2",
+   "Assignment/accounting: ownership",
+   [
+    "S13"
+   ],
+   "Every asset needs a named ______ accountable for it.",
+   "Owner"
+  ],
+  [
+   "4.2",
+   "Assignment/accounting: classification",
+   [
+    "S13"
+   ],
+   "Assets are classified by the ______ they hold or support.",
+   "Data/criticality"
+  ],
+  [
+   "4.2",
+   "Monitoring/asset tracking: inventory",
+   [
+    "S13"
+   ],
+   "A complete list of an organization's assets",
+   "Inventory"
+  ],
+  [
+   "4.2",
+   "Monitoring/asset tracking: enumeration",
+   [
+    "S13",
+    "S28"
+   ],
+   "Discovering and listing devices and software on a network",
+   "Enumeration"
+  ],
+  [
+   "4.2",
+   "Disposal/decommissioning: sanitization",
+   [
+    "T07"
+   ],
+   "Removing data so it cannot be recovered, allowing reuse",
+   "Sanitization"
+  ],
+  [
+   "4.2",
+   "Destruction",
+   [
+    "T07"
+   ],
+   "Physically destroying media (shredding, pulverizing, incinerating)",
+   "Destruction"
+  ],
+  [
+   "4.2",
+   "Certification",
+   [
+    "T07"
+   ],
+   "A document proving media was destroyed",
+   "Certificate of destruction"
+  ],
+  [
+   "4.2",
+   "Data retention",
+   [
+    "S07",
+    "S32"
+   ],
+   "Rules for how long data must be kept",
+   "Data retention"
+  ],
+  [
+   "4.3",
+   "Identification: vulnerability scan",
+   [
+    "S28"
+   ],
+   "A scan that logs into hosts to check them in depth",
+   "Credentialed scan"
+  ],
+  [
+   "4.3",
+   "Application security: static analysis",
+   [
+    "S12"
+   ],
+   "Finding flaws in code without running it",
+   "Static analysis"
+  ],
+  [
+   "4.3",
+   "Dynamic analysis",
+   [
+    "S29"
+   ],
+   "Testing a running application for flaws",
+   "Dynamic analysis"
+  ],
+  [
+   "4.3",
+   "Package monitoring",
+   [
+    "S12"
+   ],
+   "Tracking third-party libraries for known vulnerabilities",
+   "Package monitoring"
+  ],
+  [
+   "4.3",
+   "Threat feed: open-source intelligence (OSINT)",
+   [
+    "S29",
+    "S39"
+   ],
+   "Intelligence gathered from public sources",
+   "OSINT"
+  ],
+  [
+   "4.3",
+   "Proprietary/third-party",
+   [
+    "S39"
+   ],
+   "A commercial threat feed is ______.",
+   "Proprietary/third-party"
+  ],
+  [
+   "4.3",
+   "Information-sharing organization",
+   [
+    "S39"
+   ],
+   "A sector group that shares threat information among members",
+   "Information-sharing organization (ISAC)"
+  ],
+  [
+   "4.3",
+   "Dark web",
+   [
+    "S20"
+   ],
+   "Monitoring criminal forums for your leaked data uses the ______.",
+   "Dark web"
+  ],
+  [
+   "4.3",
+   "Penetration testing",
+   [
+    "S29"
+   ],
+   "An authorized simulated attack to find exploitable weaknesses",
+   "Penetration test"
+  ],
+  [
+   "4.3",
+   "Responsible disclosure program",
+   [
+    "S29"
+   ],
+   "A published process for outsiders to report vulnerabilities",
+   "Responsible disclosure program"
+  ],
+  [
+   "4.3",
+   "Bug bounty program",
+   [
+    "S12"
+   ],
+   "Paying outside researchers for valid vulnerability reports",
+   "Bug bounty"
+  ],
+  [
+   "4.3",
+   "System/process audit",
+   [
+    "S26"
+   ],
+   "Reviewing systems and processes against requirements to find weaknesses",
+   "Audit"
+  ],
+  [
+   "4.3",
+   "Analysis: confirmation",
+   [
+    "S28"
+   ],
+   "Before fixing, a scan finding should be ______.",
+   "Confirmed"
+  ],
+  [
+   "4.3",
+   "False positive",
+   [
+    "S28"
+   ],
+   "A finding reported that does not actually exist",
+   "False positive"
+  ],
+  [
+   "4.3",
+   "False negative",
+   [
+    "S28"
+   ],
+   "A real vulnerability the scan failed to report",
+   "False negative"
+  ],
+  [
+   "4.3",
+   "Prioritize",
+   [
+    "S28"
+   ],
+   "Remediation is ordered by risk: severity, exposure and ______.",
+   "Asset criticality"
+  ],
+  [
+   "4.3",
+   "Common Vulnerability Scoring System (CVSS)",
+   [
+    "S28"
+   ],
+   "A standard 0–10 score for vulnerability severity",
+   "CVSS"
+  ],
+  [
+   "4.3",
+   "Common Vulnerabilities and Exposures (CVE)",
+   [
+    "S28"
+   ],
+   "A public list of unique identifiers for known vulnerabilities",
+   "CVE"
+  ],
+  [
+   "4.3",
+   "Vulnerability classification",
+   [
+    "S28"
+   ],
+   "Grouping vulnerabilities by type (e.g., injection, misconfiguration)",
+   "Classification"
+  ],
+  [
+   "4.3",
+   "Exposure factor",
+   [
+    "S28",
+    "S30"
+   ],
+   "The percentage of an asset's value lost in an incident",
+   "Exposure factor"
+  ],
+  [
+   "4.3",
+   "Environmental variables",
+   [
+    "S28"
+   ],
+   "CVSS environmental metrics adjust a score for your ______.",
+   "Specific environment"
+  ],
+  [
+   "4.3",
+   "Industry/organizational impact",
+   [
+    "S28"
+   ],
+   "The same flaw can matter more in healthcare because of ______.",
+   "Patient safety/regulatory impact"
+  ],
+  [
+   "4.3",
+   "Risk tolerance",
+   [
+    "S28"
+   ],
+   "How much risk an organization will accept for a specific item",
+   "Risk tolerance"
+  ],
+  [
+   "4.3",
+   "Response: patching",
+   [
+    "S28"
+   ],
+   "The most common remediation",
+   "Patching"
+  ],
+  [
+   "4.3",
+   "Insurance",
+   [
+    "S30"
+   ],
+   "Buying cyber insurance is risk ______.",
+   "Transfer"
+  ],
+  [
+   "4.3",
+   "Segmentation",
+   [
+    "S13"
+   ],
+   "Remediating an unpatchable device by isolating it",
+   "Segmentation"
+  ],
+  [
+   "4.3",
+   "Compensating controls",
+   [
+    "S13"
+   ],
+   "A WAF protecting an app that can't be patched yet is a ______ control.",
+   "Compensating"
+  ],
+  [
+   "4.3",
+   "Exceptions and exemptions",
+   [
+    "T11"
+   ],
+   "A formally approved, time-limited acceptance of a known vulnerability",
+   "Exception"
+  ],
+  [
+   "4.3",
+   "Validation: rescanning",
+   [
+    "S28"
+   ],
+   "After patching, confirm the fix with a ______.",
+   "Rescan"
+  ],
+  [
+   "4.3",
+   "Validation: audit",
+   [
+    "S28"
+   ],
+   "Reviewing records to confirm remediation actually happened",
+   "Audit"
+  ],
+  [
+   "4.3",
+   "Validation: verification",
+   [
+    "S28"
+   ],
+   "Directly checking that a fix works",
+   "Verification"
+  ],
+  [
+   "4.3",
+   "Reporting",
+   [
+    "S28"
+   ],
+   "Communicating vulnerability status and trends to leadership",
+   "Reporting"
+  ],
+  [
+   "4.4",
+   "Monitoring computing resources: systems",
+   [
+    "S14"
+   ],
+   "Watching OS events, CPU and logins on servers",
+   "System monitoring"
+  ],
+  [
+   "4.4",
+   "Applications",
+   [
+    "S17"
+   ],
+   "Watching an app's logs and errors",
+   "Application monitoring"
+  ],
+  [
+   "4.4",
+   "Infrastructure",
+   [
+    "S17"
+   ],
+   "Watching routers, switches and firewalls",
+   "Infrastructure monitoring"
+  ],
+  [
+   "4.4",
+   "Activity: log aggregation",
+   [
+    "S17"
+   ],
+   "Collecting logs from many sources into one place",
+   "Log aggregation"
+  ],
+  [
+   "4.4",
+   "Alerting",
+   [
+    "S17"
+   ],
+   "Notifying analysts when a rule matches",
+   "Alerting"
+  ],
+  [
+   "4.4",
+   "Scanning",
+   [
+    "S28"
+   ],
+   "Regularly checking systems for vulnerabilities and misconfigurations",
+   "Scanning"
+  ],
+  [
+   "4.4",
+   "Reporting",
+   [
+    "S28"
+   ],
+   "Summarizing monitoring data for decision-makers",
+   "Reporting"
+  ],
+  [
+   "4.4",
+   "Archiving",
+   [
+    "S21"
+   ],
+   "Storing older logs long-term for compliance and investigations",
+   "Archiving"
+  ],
+  [
+   "4.4",
+   "Alert response and remediation/validation: quarantine",
+   [
+    "S17"
+   ],
+   "Moving a suspicious file or host where it can do no harm",
+   "Quarantine"
+  ],
+  [
+   "4.4",
+   "Alert tuning",
+   [
+    "T08"
+   ],
+   "Adjusting rules to reduce false positives",
+   "Alert tuning"
+  ],
+  [
+   "4.4",
+   "Tools: Security Content Automation Protocol (SCAP)",
+   [
+    "S14"
+   ],
+   "A set of standards for automating configuration and vulnerability checks",
+   "SCAP"
+  ],
+  [
+   "4.4",
+   "Benchmarks",
+   [
+    "S14"
+   ],
+   "Published best-practice configuration guides",
+   "Benchmarks"
+  ],
+  [
+   "4.4",
+   "Agents/agentless",
+   [
+    "S14",
+    "S28"
+   ],
+   "Monitoring without installing software on the host",
+   "Agentless"
+  ],
+  [
+   "4.4",
+   "Security information and event management (SIEM)",
+   [
+    "S17"
+   ],
+   "A system that collects, correlates and alerts on security logs",
+   "SIEM"
+  ],
+  [
+   "4.4",
+   "Antivirus",
+   [
+    "S03"
+   ],
+   "Software that detects known malware, mainly by signatures",
+   "Antivirus"
+  ],
+  [
+   "4.4",
+   "Data loss prevention (DLP)",
+   [
+    "S24"
+   ],
+   "Tools that detect and stop sensitive data leaving",
+   "DLP"
+  ],
+  [
+   "4.4",
+   "Simple Network Management Protocol (SNMP) traps",
+   [
+    "S17"
+   ],
+   "An alert a device sends to a manager without being asked",
+   "SNMP trap"
+  ],
+  [
+   "4.4",
+   "NetFlow",
+   [
+    "S19"
+   ],
+   "Metadata about network traffic flows (who, where, how much)",
+   "NetFlow"
+  ],
+  [
+   "4.4",
+   "Vulnerability scanners",
+   [
+    "S28"
+   ],
+   "Tools that check systems for known vulnerabilities",
+   "Vulnerability scanners"
+  ],
+  [
+   "4.5",
+   "Firewall: rules",
+   [
+    "S09",
+    "T05"
+   ],
+   "Firewall rules are processed top-down and end with an implicit ______.",
+   "Deny"
+  ],
+  [
+   "4.5",
+   "Access lists",
+   [
+    "S09"
+   ],
+   "Rules on a router permitting or denying traffic",
+   "Access lists"
+  ],
+  [
+   "4.5",
+   "Ports/protocols",
+   [
+    "T05"
+   ],
+   "Which port should be blocked to stop Telnet?",
+   "23"
+  ],
+  [
+   "4.5",
+   "Screened subnets",
+   [
+    "S36"
+   ],
+   "A network segment between the internet and internal network for public-facing servers",
+   "Screened subnet (DMZ)"
+  ],
+  [
+   "4.5",
+   "IDS/IPS: trends",
+   [
+    "S17"
+   ],
+   "Watching alert volumes over time helps spot ______.",
+   "Emerging attacks"
+  ],
+  [
+   "4.5",
+   "Signatures",
+   [
+    "S17"
+   ],
+   "Detection based on known patterns of attacks",
+   "Signature-based"
+  ],
+  [
+   "4.5",
+   "Web filter: agent-based",
+   [
+    "S11"
+   ],
+   "Web filtering that works even when laptops leave the office",
+   "Agent-based"
+  ],
+  [
+   "4.5",
+   "Centralized proxy",
+   [
+    "S05"
+   ],
+   "All web traffic routed through one filtering server",
+   "Centralized proxy"
+  ],
+  [
+   "4.5",
+   "Universal Resource Locator (URL) scanning",
+   [
+    "S05"
+   ],
+   "Checking URLs against known-bad lists before allowing access",
+   "URL scanning"
+  ],
+  [
+   "4.5",
+   "Content categorization",
+   [
+    "S05"
+   ],
+   "Filtering websites by category",
+   "Content categorization"
+  ],
+  [
+   "4.5",
+   "Block rules",
+   [
+    "S05"
+   ],
+   "Explicitly denying specific sites",
+   "Block rules"
+  ],
+  [
+   "4.5",
+   "Reputation",
+   [
+    "S05"
+   ],
+   "Blocking sites based on a score of how trustworthy they are",
+   "Reputation"
+  ],
+  [
+   "4.5",
+   "Operating system security: Group Policy",
+   [
+    "S03",
+    "S14"
+   ],
+   "Centrally managing Windows settings for users and computers",
+   "Group Policy"
+  ],
+  [
+   "4.5",
+   "SELinux",
+   [
+    "S14"
+   ],
+   "A Linux mandatory access control system",
+   "SELinux"
+  ],
+  [
+   "4.5",
+   "Implementation of secure protocols: protocol selection",
+   [
+    "S14"
+   ],
+   "The secure replacement for FTP using SSH",
+   "SFTP"
+  ],
+  [
+   "4.5",
+   "Port selection",
+   [
+    "S14"
+   ],
+   "The port for LDAPS",
+   "636"
+  ],
+  [
+   "4.5",
+   "Transport method",
+   [
+    "S14"
+   ],
+   "Choosing whether to secure traffic with TLS or IPSec is selecting a ______.",
+   "Transport method"
+  ],
+  [
+   "4.5",
+   "DNS filtering",
+   [
+    "S36"
+   ],
+   "Blocking access to malicious domains at DNS resolution",
+   "DNS filtering"
+  ],
+  [
+   "4.5",
+   "Email security: Domain-based Message Authentication Reporting and Conformance (DMARC)",
+   [
+    "S05"
+   ],
+   "Tells receivers what to do with mail failing SPF/DKIM and where to report",
+   "DMARC"
+  ],
+  [
+   "4.5",
+   "DomainKeys Identified Mail (DKIM)",
+   [
+    "S05"
+   ],
+   "Signing outgoing mail so receivers can verify it wasn't altered",
+   "DKIM"
+  ],
+  [
+   "4.5",
+   "Sender Policy Framework (SPF)",
+   [
+    "S05"
+   ],
+   "A DNS record listing servers allowed to send mail for a domain",
+   "SPF"
+  ],
+  [
+   "4.5",
+   "Gateway",
+   [
+    "S05"
+   ],
+   "A device filtering inbound and outbound email for threats",
+   "Email gateway"
+  ],
+  [
+   "4.5",
+   "File integrity monitoring",
+   [
+    "S17"
+   ],
+   "Detecting changes to important files",
+   "File integrity monitoring (FIM)"
+  ],
+  [
+   "4.5",
+   "DLP",
+   [
+    "S24"
+   ],
+   "A DLP rule matching 16-digit card numbers in outbound email",
+   "Data loss prevention"
+  ],
+  [
+   "4.5",
+   "Network access control (NAC)",
+   [
+    "S11"
+   ],
+   "Checking devices before allowing them onto the network",
+   "NAC"
+  ],
+  [
+   "4.5",
+   "Endpoint detection and response (EDR)/extended detection and response (XDR)",
+   [
+    "S18"
+   ],
+   "Endpoint tools that detect, investigate and respond to threats",
+   "EDR"
+  ],
+  [
+   "4.5",
+   "User behavior analytics",
+   [
+    "S24"
+   ],
+   "Detecting unusual activity by comparing it with normal patterns",
+   "User behavior analytics (UBA)"
+  ],
+  [
+   "4.6",
+   "Provisioning/de-provisioning user accounts",
+   [
+    "T03",
+    "T04",
+    "S31"
+   ],
+   "Removing access promptly when someone leaves",
+   "De-provisioning"
+  ],
+  [
+   "4.6",
+   "Permission assignments and implications",
+   [
+    "T03",
+    "S31"
+   ],
+   "Accumulating permissions over time from role changes",
+   "Permission creep"
+  ],
+  [
+   "4.6",
+   "Identity proofing",
+   [
+    "S01",
+    "T02"
+   ],
+   "Verifying someone is who they claim before issuing credentials",
+   "Identity proofing"
+  ],
+  [
+   "4.6",
+   "Federation",
+   [
+    "S08"
+   ],
+   "Linking identities across organizations so one login works for both",
+   "Federation"
+  ],
+  [
+   "4.6",
+   "Single sign-on (SSO): Lightweight Directory Access Protocol (LDAP)",
+   [
+    "S07"
+   ],
+   "The protocol for querying directory services, port 389",
+   "LDAP"
+  ],
+  [
+   "4.6",
+   "Open authorization (OAuth)",
+   [
+    "S08"
+   ],
+   "A framework for delegated authorization using tokens",
+   "OAuth"
+  ],
+  [
+   "4.6",
+   "Security Assertions Markup Language (SAML)",
+   [
+    "S08"
+   ],
+   "An XML-based standard for exchanging authentication between IdP and service provider",
+   "SAML"
+  ],
+  [
+   "4.6",
+   "Interoperability",
+   [
+    "S08"
+   ],
+   "The ability of different identity systems to work together",
+   "Interoperability"
+  ],
+  [
+   "4.6",
+   "Attestation",
+   [
+    "S31"
+   ],
+   "Managers formally confirming users' access is still correct",
+   "Attestation"
+  ],
+  [
+   "4.6",
+   "Access controls: mandatory",
+   [
+    "S07"
+   ],
+   "Access decided by labels and clearances set by the system",
+   "MAC"
+  ],
+  [
+   "4.6",
+   "Discretionary",
+   [
+    "T16"
+   ],
+   "Access decided by the resource owner",
+   "DAC"
+  ],
+  [
+   "4.6",
+   "Role-based",
+   [
+    "T03"
+   ],
+   "Access assigned by job role",
+   "RBAC"
+  ],
+  [
+   "4.6",
+   "Rule-based",
+   [
+    "S09"
+   ],
+   "Access based on rules set by an administrator (e.g., firewall rules)",
+   "Rule-based access control"
+  ],
+  [
+   "4.6",
+   "Attribute-based",
+   [
+    "S08"
+   ],
+   "Access decided by attributes of user, resource and environment",
+   "ABAC"
+  ],
+  [
+   "4.6",
+   "Time-of-day restrictions",
+   [
+    "S24"
+   ],
+   "Blocking logins outside working hours",
+   "Time-of-day restrictions"
+  ],
+  [
+   "4.6",
+   "Least privilege",
+   [
+    "S01"
+   ],
+   "Giving users only the access they need",
+   "Least privilege"
+  ],
+  [
+   "4.6",
+   "Multifactor authentication implementations: biometrics",
+   [
+    "S01",
+    "S11"
+   ],
+   "Using fingerprints or face recognition",
+   "Biometrics"
+  ],
+  [
+   "4.6",
+   "Hard/soft authentication tokens",
+   [
+    "S01"
+   ],
+   "An authenticator app generating codes is a ______ token.",
+   "Soft"
+  ],
+  [
+   "4.6",
+   "Security keys",
+   [
+    "S01"
+   ],
+   "A USB/NFC device for phishing-resistant authentication",
+   "Security key"
+  ],
+  [
+   "4.6",
+   "Factors: something you know",
+   [
+    "S01"
+   ],
+   "A PIN is something you ______.",
+   "Know"
+  ],
+  [
+   "4.6",
+   "Something you have",
+   [
+    "S01"
+   ],
+   "A smart card is something you ______.",
+   "Have"
+  ],
+  [
+   "4.6",
+   "Something you are",
+   [
+    "S01"
+   ],
+   "A retina scan is something you ______.",
+   "Are"
+  ],
+  [
+   "4.6",
+   "Somewhere you are",
+   [
+    "S24"
+   ],
+   "Allowing login only from the office network uses ______.",
+   "Somewhere you are"
+  ],
+  [
+   "4.6",
+   "Password concepts: length",
+   [
+    "S04"
+   ],
+   "The most important factor in password strength",
+   "Length"
+  ],
+  [
+   "4.6",
+   "Complexity",
+   [
+    "S04"
+   ],
+   "Requiring mixed character types",
+   "Complexity"
+  ],
+  [
+   "4.6",
+   "Reuse",
+   [
+    "S04"
+   ],
+   "Remembering previous passwords to stop users repeating them",
+   "Password history (reuse prevention)"
+  ],
+  [
+   "4.6",
+   "Expiration",
+   [
+    "S04"
+   ],
+   "Forcing password changes after a period",
+   "Expiration"
+  ],
+  [
+   "4.6",
+   "Age",
+   [
+    "S04"
+   ],
+   "A setting that stops users changing a password many times to reuse an old one",
+   "Minimum password age"
+  ],
+  [
+   "4.6",
+   "Password managers",
+   [
+    "S04"
+   ],
+   "A tool that generates and stores unique passwords",
+   "Password manager"
+  ],
+  [
+   "4.6",
+   "Passwordless",
+   [
+    "S08"
+   ],
+   "Authentication using keys or biometrics with no password",
+   "Passwordless"
+  ],
+  [
+   "4.6",
+   "Privileged access management tools: just-in-time permissions",
+   [
+    "S31"
+   ],
+   "Granting elevated rights only when needed and for a limited time",
+   "Just-in-time permissions"
+  ],
+  [
+   "4.6",
+   "Password vaulting",
+   [
+    "S31"
+   ],
+   "Storing privileged credentials in a secure vault with checkout",
+   "Password vaulting"
+  ],
+  [
+   "4.6",
+   "Ephemeral credentials",
+   [
+    "S12"
+   ],
+   "Credentials that expire automatically after a short time",
+   "Ephemeral credentials"
+  ],
+  [
+   "4.7",
+   "Use case: user provisioning",
+   [
+    "T17"
+   ],
+   "Automatically creating accounts from HR records",
+   "User provisioning"
+  ],
+  [
+   "4.7",
+   "Resource provisioning",
+   [
+    "S12"
+   ],
+   "Automatically creating servers and storage",
+   "Resource provisioning"
+  ],
+  [
+   "4.7",
+   "Guard rails",
+   [
+    "S12"
+   ],
+   "Automated limits that stop insecure configurations",
+   "Guard rails"
+  ],
+  [
+   "4.7",
+   "Security groups",
+   [
+    "S12"
+   ],
+   "Automatically applying network access rules to cloud resources",
+   "Security groups"
+  ],
+  [
+   "4.7",
+   "Ticket creation",
+   [
+    "T17"
+   ],
+   "Automatically opening tickets from alerts",
+   "Ticket creation"
+  ],
+  [
+   "4.7",
+   "Escalation",
+   [
+    "T17"
+   ],
+   "Automatically raising unhandled issues to the next level",
+   "Escalation"
+  ],
+  [
+   "4.7",
+   "Enabling/disabling services and access",
+   [
+    "S24"
+   ],
+   "Automatically turning off access when a threat is detected",
+   "Disabling access"
+  ],
+  [
+   "4.7",
+   "Continuous integration and testing",
+   [
+    "S12"
+   ],
+   "Automatically building and testing code on every change",
+   "Continuous integration"
+  ],
+  [
+   "4.7",
+   "Integrations and application programming interfaces (APIs)",
+   [
+    "S12",
+    "T17"
+   ],
+   "Letting tools exchange data and trigger actions automatically",
+   "APIs/integrations"
+  ],
+  [
+   "4.7",
+   "Benefit: efficiency/time saving",
+   [
+    "T17"
+   ],
+   "Automation's most obvious benefit",
+   "Efficiency/time saving"
+  ],
+  [
+   "4.7",
+   "Enforcing baselines",
+   [
+    "S14"
+   ],
+   "Automation keeps configurations matching the ______.",
+   "Baseline"
+  ],
+  [
+   "4.7",
+   "Standard infrastructure configurations",
+   [
+    "S12"
+   ],
+   "Templates make every deployment use ______ configurations.",
+   "Standard"
+  ],
+  [
+   "4.7",
+   "Scaling in a secure manner",
+   [
+    "S12"
+   ],
+   "New instances created by autoscaling still get security settings",
+   "Scaling securely"
+  ],
+  [
+   "4.7",
+   "Employee retention",
+   [
+    "T17"
+   ],
+   "Removing repetitive work helps ______.",
+   "Employee retention"
+  ],
+  [
+   "4.7",
+   "Reaction time",
+   [
+    "S24"
+   ],
+   "Automation reduces ______ to threats.",
+   "Reaction time"
+  ],
+  [
+   "4.7",
+   "Workforce multiplier",
+   [
+    "T17"
+   ],
+   "Automation lets a small team do the work of a larger one",
+   "Workforce multiplier"
+  ],
+  [
+   "4.7",
+   "Consideration: complexity",
+   [
+    "S35"
+   ],
+   "A downside of automation: added ______.",
+   "Complexity"
+  ],
+  [
+   "4.7",
+   "Cost",
+   [
+    "S12"
+   ],
+   "Automation tools have upfront and ongoing ______.",
+   "Cost"
+  ],
+  [
+   "4.7",
+   "Single point of failure",
+   [
+    "S35"
+   ],
+   "If all actions depend on one automation server, it is a ______.",
+   "Single point of failure"
+  ],
+  [
+   "4.7",
+   "Technical debt",
+   [
+    "S35"
+   ],
+   "Shortcuts in automation that cost more to fix later",
+   "Technical debt"
+  ],
+  [
+   "4.7",
+   "Ongoing supportability",
+   [
+    "S35"
+   ],
+   "Automation needs owners who can ______ it over time.",
+   "Support/maintain"
+  ],
+  [
+   "4.8",
+   "Process: preparation",
+   [
+    "S14",
+    "S23"
+   ],
+   "The IR phase covering plans, tools and training",
+   "Preparation"
+  ],
+  [
+   "4.8",
+   "Detection",
+   [
+    "S17"
+   ],
+   "The IR phase where an incident is first noticed",
+   "Detection"
+  ],
+  [
+   "4.8",
+   "Analysis",
+   [
+    "S17",
+    "S19"
+   ],
+   "Determining scope and impact of an incident",
+   "Analysis"
+  ],
+  [
+   "4.8",
+   "Containment",
+   [
+    "S18"
+   ],
+   "Limiting the spread of an incident",
+   "Containment"
+  ],
+  [
+   "4.8",
+   "Eradication",
+   [
+    "S18",
+    "S22"
+   ],
+   "Removing the cause of an incident",
+   "Eradication"
+  ],
+  [
+   "4.8",
+   "Recovery",
+   [
+    "S22"
+   ],
+   "Restoring systems to normal operation",
+   "Recovery"
+  ],
+  [
+   "4.8",
+   "Lessons learned",
+   [
+    "S23"
+   ],
+   "Reviewing what happened to improve",
+   "Lessons learned"
+  ],
+  [
+   "4.8",
+   "Training",
+   [
+    "S23"
+   ],
+   "Teaching staff their IR roles before an incident",
+   "Training"
+  ],
+  [
+   "4.8",
+   "Testing: tabletop exercise",
+   [
+    "S40",
+    "T20"
+   ],
+   "A discussion-based IR test",
+   "Tabletop exercise"
+  ],
+  [
+   "4.8",
+   "Testing: simulation",
+   [
+    "S40"
+   ],
+   "A hands-on exercise that acts out an incident",
+   "Simulation"
+  ],
+  [
+   "4.8",
+   "Root cause analysis",
+   [
+    "S23"
+   ],
+   "Finding the underlying cause of an incident",
+   "Root cause analysis"
+  ],
+  [
+   "4.8",
+   "Threat hunting",
+   [
+    "S35"
+   ],
+   "Proactively searching for threats that evaded detection",
+   "Threat hunting"
+  ],
+  [
+   "4.8",
+   "Digital forensics: legal hold",
+   [
+    "S31"
+   ],
+   "A requirement to preserve data relevant to legal action",
+   "Legal hold"
+  ],
+  [
+   "4.8",
+   "Chain of custody",
+   [
+    "S21",
+    "S31"
+   ],
+   "A record of who handled evidence and when",
+   "Chain of custody"
+  ],
+  [
+   "4.8",
+   "Acquisition",
+   [
+    "S21"
+   ],
+   "Collecting evidence in order of ______.",
+   "Volatility"
+  ],
+  [
+   "4.8",
+   "Reporting",
+   [
+    "S21"
+   ],
+   "Documenting forensic findings for stakeholders or court",
+   "Reporting"
+  ],
+  [
+   "4.8",
+   "Preservation",
+   [
+    "S21"
+   ],
+   "Keeping evidence unchanged, proven by ______.",
+   "Hashes"
+  ],
+  [
+   "4.8",
+   "E-discovery",
+   [
+    "S31"
+   ],
+   "Finding and producing electronic information for legal cases",
+   "E-discovery"
+  ],
+  [
+   "4.9",
+   "Log data: firewall logs",
+   [
+    "S17"
+   ],
+   "Which log shows connections blocked at the perimeter?",
+   "Firewall logs"
+  ],
+  [
+   "4.9",
+   "Application logs",
+   [
+    "S29"
+   ],
+   "Which log shows a web app's requests and errors?",
+   "Application logs"
+  ],
+  [
+   "4.9",
+   "Endpoint logs",
+   [
+    "S18"
+   ],
+   "Which logs show processes started on a laptop?",
+   "Endpoint logs"
+  ],
+  [
+   "4.9",
+   "OS-specific security logs",
+   [
+    "S15",
+    "S35"
+   ],
+   "Which log records Windows login failures (event 4625)?",
+   "OS security log"
+  ],
+  [
+   "4.9",
+   "IPS/IDS logs",
+   [
+    "S17"
+   ],
+   "Which logs show signature matches on network traffic?",
+   "IDS/IPS logs"
+  ],
+  [
+   "4.9",
+   "Network logs",
+   [
+    "S19"
+   ],
+   "Which logs map an IP to a MAC at a given time?",
+   "DHCP/network logs"
+  ],
+  [
+   "4.9",
+   "Metadata",
+   [
+    "S24"
+   ],
+   "Data about data, like email headers or file timestamps",
+   "Metadata"
+  ],
+  [
+   "4.9",
+   "Data sources: vulnerability scans",
+   [
+    "S16"
+   ],
+   "Which source shows whether the exploited weakness was known?",
+   "Vulnerability scans"
+  ],
+  [
+   "4.9",
+   "Automated reports",
+   [
+    "S17"
+   ],
+   "Scheduled summaries generated by tools",
+   "Automated reports"
+  ],
+  [
+   "4.9",
+   "Dashboards",
+   [
+    "S17"
+   ],
+   "Real-time visual summaries of security data",
+   "Dashboards"
+  ],
+  [
+   "4.9",
+   "Packet captures",
+   [
+    "S19"
+   ],
+   "Which source shows the full content of network traffic?",
+   "Packet captures"
+  ],
+  [
+   "5.1",
+   "Guidelines",
+   [
+    "S32"
+   ],
+   "Recommended, non-mandatory advice",
+   "Guidelines"
+  ],
+  [
+   "5.1",
+   "Policy: acceptable use policy (AUP)",
+   [
+    "S01"
+   ],
+   "A policy defining allowed use of company systems",
+   "AUP"
+  ],
+  [
+   "5.1",
+   "Information security policies",
+   [
+    "S32"
+   ],
+   "The high-level statement of an organization's security goals and rules",
+   "Information security policy"
+  ],
+  [
+   "5.1",
+   "Business continuity",
+   [
+    "S38"
+   ],
+   "A policy for keeping the business running in a disruption",
+   "Business continuity policy"
+  ],
+  [
+   "5.1",
+   "Disaster recovery",
+   [
+    "S22"
+   ],
+   "A policy for restoring IT after a disaster",
+   "Disaster recovery policy"
+  ],
+  [
+   "5.1",
+   "Incident response",
+   [
+    "S23"
+   ],
+   "A policy that defines how incidents are handled and who is responsible",
+   "Incident response policy"
+  ],
+  [
+   "5.1",
+   "Software development lifecycle (SDLC)",
+   [
+    "S12"
+   ],
+   "A policy requiring security at every stage of building software",
+   "SDLC policy"
+  ],
+  [
+   "5.1",
+   "Change management",
+   [
+    "S07"
+   ],
+   "A policy requiring changes to be reviewed and approved",
+   "Change management policy"
+  ],
+  [
+   "5.1",
+   "Standards: password",
+   [
+    "S04"
+   ],
+   "A mandatory, specific rule like \"passwords must be at least 14 characters\" is a ______.",
+   "Standard"
+  ],
+  [
+   "5.1",
+   "Access control",
+   [
+    "S32"
+   ],
+   "A standard defining how access is requested, approved and reviewed",
+   "Access control standard"
+  ],
+  [
+   "5.1",
+   "Physical security",
+   [
+    "S10"
+   ],
+   "A standard defining locks, badges and visitor rules",
+   "Physical security standard"
+  ],
+  [
+   "5.1",
+   "Encryption",
+   [
+    "S33"
+   ],
+   "A standard listing approved algorithms and key lengths",
+   "Encryption standard"
+  ],
+  [
+   "5.1",
+   "Procedures: change management",
+   [
+    "S07"
+   ],
+   "Step-by-step instructions to carry out a policy",
+   "Procedure"
+  ],
+  [
+   "5.1",
+   "Onboarding/offboarding",
+   [
+    "T03",
+    "T04"
+   ],
+   "A procedure for granting and removing access when people join or leave",
+   "Onboarding/offboarding"
+  ],
+  [
+   "5.1",
+   "Playbooks",
+   [
+    "T17",
+    "S18"
+   ],
+   "Step-by-step response instructions for a specific incident type",
+   "Playbook"
+  ],
+  [
+   "5.1",
+   "External considerations: regulatory",
+   [
+    "S25"
+   ],
+   "Rules from government agencies an organization must follow",
+   "Regulatory"
+  ],
+  [
+   "5.1",
+   "Legal",
+   [
+    "S20"
+   ],
+   "Obligations from laws and contracts",
+   "Legal"
+  ],
+  [
+   "5.1",
+   "Industry",
+   [
+    "S25"
+   ],
+   "PCI DSS is an ______ standard, not a law.",
+   "Industry"
+  ],
+  [
+   "5.1",
+   "Local/regional",
+   [
+    "S32"
+   ],
+   "State breach notification laws are ______ considerations.",
+   "Local/regional"
+  ],
+  [
+   "5.1",
+   "National",
+   [
+    "S39"
+   ],
+   "Country-wide laws such as HIPAA in the US",
+   "National"
+  ],
+  [
+   "5.1",
+   "Global",
+   [
+    "S26"
+   ],
+   "Laws that apply across borders, such as GDPR",
+   "Global"
+  ],
+  [
+   "5.1",
+   "Monitoring and revision",
+   [
+    "S23",
+    "S32"
+   ],
+   "Policies should be reviewed regularly and after major ______.",
+   "Incidents/changes"
+  ],
+  [
+   "5.1",
+   "Governance structures: boards",
+   [
+    "S40"
+   ],
+   "The top governing body that oversees risk and strategy",
+   "Board"
+  ],
+  [
+   "5.1",
+   "Committees",
+   [
+    "S07",
+    "S32"
+   ],
+   "A group formed to oversee a specific area, such as security or change",
+   "Committee"
+  ],
+  [
+   "5.1",
+   "Government entities",
+   [
+    "S32",
+    "S39"
+   ],
+   "Public agencies that set rules or oversee public organizations",
+   "Government entities"
+  ],
+  [
+   "5.1",
+   "Centralized/decentralized",
+   [
+    "S32"
+   ],
+   "Governance where one group sets all security policy",
+   "Centralized"
+  ],
+  [
+   "5.1",
+   "Roles: owners",
+   [
+    "S06",
+    "S32"
+   ],
+   "The senior person accountable for a data set's classification and protection",
+   "Data owner"
+  ],
+  [
+   "5.1",
+   "Controllers",
+   [
+    "S26"
+   ],
+   "The entity that decides the purposes and means of processing personal data",
+   "Data controller"
+  ],
+  [
+   "5.1",
+   "Processors",
+   [
+    "S26",
+    "S27"
+   ],
+   "The entity that processes personal data on behalf of a controller",
+   "Data processor"
+  ],
+  [
+   "5.1",
+   "Custodians/stewards",
+   [
+    "S06"
+   ],
+   "The person who handles day-to-day care of data, like backups",
+   "Data custodian/steward"
+  ],
+  [
+   "5.2",
+   "Risk identification",
+   [
+    "S30"
+   ],
+   "Finding and listing risks that could affect the organization",
+   "Risk identification"
+  ],
+  [
+   "5.2",
+   "Risk assessment: ad hoc",
+   [
+    "S16"
+   ],
+   "An assessment done when needed, not on a schedule",
+   "Ad hoc"
+  ],
+  [
+   "5.2",
+   "Recurring",
+   [
+    "S30"
+   ],
+   "An assessment done on a regular schedule",
+   "Recurring"
+  ],
+  [
+   "5.2",
+   "One-time",
+   [
+    "S12"
+   ],
+   "An assessment done once, e.g., for a project",
+   "One-time"
+  ],
+  [
+   "5.2",
+   "Continuous",
+   [
+    "S28"
+   ],
+   "Ongoing, automated assessment of risk",
+   "Continuous"
+  ],
+  [
+   "5.2",
+   "Risk analysis: qualitative",
+   [
+    "S30"
+   ],
+   "Risk analysis using ratings like high, medium, low",
+   "Qualitative"
+  ],
+  [
+   "5.2",
+   "Quantitative",
+   [
+    "S30"
+   ],
+   "Risk analysis using numbers and money",
+   "Quantitative"
+  ],
+  [
+   "5.2",
+   "Single loss expectancy (SLE)",
+   [
+    "S30"
+   ],
+   "SLE = asset value × ______.",
+   "Exposure factor"
+  ],
+  [
+   "5.2",
+   "Annualized loss expectancy (ALE)",
+   [
+    "S30"
+   ],
+   "ALE = SLE × ______.",
+   "ARO"
+  ],
+  [
+   "5.2",
+   "Annualized rate of occurrence (ARO)",
+   [
+    "S30"
+   ],
+   "A laptop theft expected once every 4 years has an ARO of ______.",
+   "0.25"
+  ],
+  [
+   "5.2",
+   "Probability",
+   [
+    "S30"
+   ],
+   "The chance that a risk will occur, often a number from 0 to 1",
+   "Probability"
+  ],
+  [
+   "5.2",
+   "Likelihood",
+   [
+    "S30"
+   ],
+   "A qualitative measure of how likely a risk is",
+   "Likelihood"
+  ],
+  [
+   "5.2",
+   "Exposure factor",
+   [
+    "S30"
+   ],
+   "If a flood would destroy 40% of a $100,000 asset, the EF is ______.",
+   "40% (SLE $40,000)"
+  ],
+  [
+   "5.2",
+   "Impact",
+   [
+    "S30"
+   ],
+   "The harm caused if a risk happens",
+   "Impact"
+  ],
+  [
+   "5.2",
+   "Risk register",
+   [
+    "S30"
+   ],
+   "A document listing risks, owners, ratings and responses",
+   "Risk register"
+  ],
+  [
+   "5.2",
+   "Key risk indicators",
+   [
+    "S30"
+   ],
+   "Metrics that warn when a risk is increasing",
+   "Key risk indicators (KRIs)"
+  ],
+  [
+   "5.2",
+   "Risk owners",
+   [
+    "S30"
+   ],
+   "The person accountable for managing a specific risk",
+   "Risk owner"
+  ],
+  [
+   "5.2",
+   "Risk threshold",
+   [
+    "S30"
+   ],
+   "The level of risk that triggers action",
+   "Risk threshold"
+  ],
+  [
+   "5.2",
+   "Risk tolerance",
+   [
+    "S30"
+   ],
+   "The acceptable variation around a specific risk",
+   "Risk tolerance"
+  ],
+  [
+   "5.2",
+   "Risk appetite: expansionary",
+   [
+    "S40"
+   ],
+   "A willingness to take more risk for growth",
+   "Expansionary appetite"
+  ],
+  [
+   "5.2",
+   "Conservative",
+   [
+    "S40"
+   ],
+   "A low willingness to take risk",
+   "Conservative appetite"
+  ],
+  [
+   "5.2",
+   "Neutral",
+   [
+    "S40"
+   ],
+   "A balanced approach to risk",
+   "Neutral appetite"
+  ],
+  [
+   "5.2",
+   "Strategy: transfer",
+   [
+    "S30"
+   ],
+   "Moving risk to another party, e.g., insurance",
+   "Transfer"
+  ],
+  [
+   "5.2",
+   "Accept",
+   [
+    "S30"
+   ],
+   "Choosing to live with a risk because the cost of fixing it is higher",
+   "Accept"
+  ],
+  [
+   "5.2",
+   "Accept: exemption",
+   [
+    "S30",
+    "T11"
+   ],
+   "A formal release from having to meet a requirement",
+   "Exemption"
+  ],
+  [
+   "5.2",
+   "Accept: exception",
+   [
+    "T11"
+   ],
+   "A temporary, approved deviation from policy",
+   "Exception"
+  ],
+  [
+   "5.2",
+   "Avoid",
+   [
+    "S30"
+   ],
+   "Stopping the activity that causes the risk",
+   "Avoid"
+  ],
+  [
+   "5.2",
+   "Mitigate",
+   [
+    "S30"
+   ],
+   "Reducing likelihood or impact with controls",
+   "Mitigate"
+  ],
+  [
+   "5.2",
+   "Risk reporting",
+   [
+    "S40"
+   ],
+   "Communicating risk status to leadership",
+   "Risk reporting"
+  ],
+  [
+   "5.2",
+   "Business impact analysis: recovery time objective (RTO)",
+   [
+    "S22"
+   ],
+   "The maximum acceptable time to restore a system",
+   "RTO"
+  ],
+  [
+   "5.2",
+   "Recovery point objective (RPO)",
+   [
+    "S22"
+   ],
+   "The maximum acceptable data loss measured in time",
+   "RPO"
+  ],
+  [
+   "5.2",
+   "Mean time to repair (MTTR)",
+   [
+    "S22"
+   ],
+   "The average time to fix a failed system",
+   "MTTR"
+  ],
+  [
+   "5.2",
+   "Mean time between failures (MTBF)",
+   [
+    "S38"
+   ],
+   "The average time a system runs between failures",
+   "MTBF"
+  ],
+  [
+   "5.3",
+   "Vendor assessment: penetration testing",
+   [
+    "S27"
+   ],
+   "Asking a vendor for recent pentest results is part of vendor ______.",
+   "Assessment"
+  ],
+  [
+   "5.3",
+   "Right-to-audit clause",
+   [
+    "S27"
+   ],
+   "A contract term allowing the customer to audit the vendor",
+   "Right-to-audit clause"
+  ],
+  [
+   "5.3",
+   "Evidence of internal audits",
+   [
+    "S27"
+   ],
+   "Proof that a vendor checks its own controls",
+   "Evidence of internal audits"
+  ],
+  [
+   "5.3",
+   "Independent assessments",
+   [
+    "S27"
+   ],
+   "An assessment by an outside party, such as a SOC 2 report",
+   "Independent assessment"
+  ],
+  [
+   "5.3",
+   "Supply chain analysis",
+   [
+    "S34"
+   ],
+   "Examining risks in a vendor's own suppliers",
+   "Supply chain analysis"
+  ],
+  [
+   "5.3",
+   "Vendor selection: due diligence",
+   [
+    "T10"
+   ],
+   "Investigating a vendor before signing",
+   "Due diligence"
+  ],
+  [
+   "5.3",
+   "Conflict of interest",
+   [
+    "T10"
+   ],
+   "When a decision-maker has a personal stake in a vendor",
+   "Conflict of interest"
+  ],
+  [
+   "5.3",
+   "Agreement types: service-level agreement (SLA)",
+   [
+    "S27"
+   ],
+   "A contract defining measurable service levels like uptime",
+   "SLA"
+  ],
+  [
+   "5.3",
+   "Memorandum of agreement (MOA)",
+   [
+    "S39"
+   ],
+   "A document of agreed responsibilities, more formal than an MOU",
+   "MOA"
+  ],
+  [
+   "5.3",
+   "Memorandum of understanding (MOU)",
+   [
+    "S39"
+   ],
+   "An informal statement of shared intent between parties",
+   "MOU"
+  ],
+  [
+   "5.3",
+   "Master service agreement (MSA)",
+   [
+    "S27"
+   ],
+   "An umbrella contract with general terms for future work",
+   "MSA"
+  ],
+  [
+   "5.3",
+   "Work order (WO)/statement of work (SOW)",
+   [
+    "S29"
+   ],
+   "A document defining specific work, deliverables and timelines",
+   "SOW"
+  ],
+  [
+   "5.3",
+   "Non-disclosure agreement (NDA)",
+   [
+    "S29"
+   ],
+   "A contract to keep shared information confidential",
+   "NDA"
+  ],
+  [
+   "5.3",
+   "Business partners agreement (BPA)",
+   [
+    "S39"
+   ],
+   "An agreement defining how business partners share profits, losses and responsibilities",
+   "BPA"
+  ],
+  [
+   "5.3",
+   "Vendor monitoring",
+   [
+    "S27"
+   ],
+   "Continuously watching a vendor's performance and security after signing",
+   "Vendor monitoring"
+  ],
+  [
+   "5.3",
+   "Questionnaires",
+   [
+    "S27",
+    "T10"
+   ],
+   "A standard set of security questions sent to vendors",
+   "Security questionnaire"
+  ],
+  [
+   "5.3",
+   "Rules of engagement",
+   [
+    "S29"
+   ],
+   "The defined scope, methods and limits of a test or engagement",
+   "Rules of engagement"
+  ],
+  [
+   "5.4",
+   "Compliance reporting: internal",
+   [
+    "S25"
+   ],
+   "Compliance status reported to management",
+   "Internal reporting"
+  ],
+  [
+   "5.4",
+   "External",
+   [
+    "S25",
+    "S39"
+   ],
+   "Compliance status reported to regulators or customers",
+   "External reporting"
+  ],
+  [
+   "5.4",
+   "Consequences of non-compliance: fines",
+   [
+    "S25"
+   ],
+   "Monetary penalties for non-compliance",
+   "Fines"
+  ],
+  [
+   "5.4",
+   "Sanctions",
+   [
+    "S25"
+   ],
+   "Penalties restricting what an organization may do",
+   "Sanctions"
+  ],
+  [
+   "5.4",
+   "Reputational damage",
+   [
+    "S20"
+   ],
+   "Loss of public trust after a breach",
+   "Reputational damage"
+  ],
+  [
+   "5.4",
+   "Loss of license",
+   [
+    "S25"
+   ],
+   "The most severe consequence for a regulated business",
+   "Loss of license"
+  ],
+  [
+   "5.4",
+   "Contractual impacts",
+   [
+    "S27"
+   ],
+   "Penalties or termination under a contract",
+   "Contractual impacts"
+  ],
+  [
+   "5.4",
+   "Compliance monitoring: due diligence/care",
+   [
+    "S25"
+   ],
+   "Taking reasonable steps to protect assets and meet obligations",
+   "Due care"
+  ],
+  [
+   "5.4",
+   "Attestation and acknowledgement",
+   [
+    "S01",
+    "S25"
+   ],
+   "Formal confirmation that someone read and agrees to a policy",
+   "Attestation/acknowledgement"
+  ],
+  [
+   "5.4",
+   "Internal and external",
+   [
+    "S25"
+   ],
+   "Compliance checks run by your own staff vs outside parties",
+   "Internal and external monitoring"
+  ],
+  [
+   "5.4",
+   "Automation",
+   [
+    "S28"
+   ],
+   "Using tools to continuously check compliance",
+   "Automation"
+  ],
+  [
+   "5.4",
+   "Privacy: legal implications (local/regional, national, global)",
+   [
+    "S20",
+    "S26"
+   ],
+   "Privacy laws can apply at the local, national and ______ level.",
+   "Global"
+  ],
+  [
+   "5.4",
+   "Data subject",
+   [
+    "T15"
+   ],
+   "The individual whom personal data is about",
+   "Data subject"
+  ],
+  [
+   "5.4",
+   "Controller vs processor",
+   [
+    "S26"
+   ],
+   "Paperkite decides how customer data is used; its hosting provider is the ______.",
+   "Processor"
+  ],
+  [
+   "5.4",
+   "Ownership",
+   [
+    "S26"
+   ],
+   "Who is ultimately responsible for personal data?",
+   "Data owner/controller"
+  ],
+  [
+   "5.4",
+   "Data inventory and retention",
+   [
+    "T15",
+    "S32"
+   ],
+   "Knowing what personal data you hold and how long you keep it",
+   "Data inventory and retention"
+  ],
+  [
+   "5.4",
+   "Right to be forgotten",
+   [
+    "T15"
+   ],
+   "A person's right to have their personal data deleted",
+   "Right to be forgotten"
+  ],
+  [
+   "5.5",
+   "Attestation",
+   [
+    "S26"
+   ],
+   "A formal statement by an auditor that controls meet a standard",
+   "Attestation"
+  ],
+  [
+   "5.5",
+   "Internal: compliance",
+   [
+    "S25"
+   ],
+   "An organization's own check that it meets requirements",
+   "Internal compliance audit"
+  ],
+  [
+   "5.5",
+   "Audit committee",
+   [
+    "S25"
+   ],
+   "The board group that oversees audits",
+   "Audit committee"
+  ],
+  [
+   "5.5",
+   "Self-assessments",
+   [
+    "S26"
+   ],
+   "An organization evaluating its own controls",
+   "Self-assessment"
+  ],
+  [
+   "5.5",
+   "External: regulatory",
+   [
+    "S25"
+   ],
+   "An audit by a government regulator",
+   "Regulatory audit"
+  ],
+  [
+   "5.5",
+   "Examinations",
+   [
+    "S25"
+   ],
+   "A formal review by a regulator",
+   "Examination"
+  ],
+  [
+   "5.5",
+   "Assessment",
+   [
+    "S27"
+   ],
+   "An evaluation of controls by an outside party",
+   "External assessment"
+  ],
+  [
+   "5.5",
+   "Independent third-party audit",
+   [
+    "S26"
+   ],
+   "An audit by an independent firm",
+   "Independent third-party audit"
+  ],
+  [
+   "5.5",
+   "Penetration testing: physical",
+   [
+    "S37",
+    "S29"
+   ],
+   "Testing physical controls like locks and guards",
+   "Physical pentest"
+  ],
+  [
+   "5.5",
+   "Offensive",
+   [
+    "S29"
+   ],
+   "Attack-side testing",
+   "Offensive (red team)"
+  ],
+  [
+   "5.5",
+   "Defensive",
+   [
+    "S29"
+   ],
+   "Defense-side testing and response",
+   "Defensive (blue team)"
+  ],
+  [
+   "5.5",
+   "Integrated",
+   [
+    "S29"
+   ],
+   "Red and blue teams working together",
+   "Integrated (purple team)"
+  ],
+  [
+   "5.5",
+   "Known environment",
+   [
+    "S29"
+   ],
+   "A test where testers get full information",
+   "Known environment (white box)"
+  ],
+  [
+   "5.5",
+   "Partially known environment",
+   [
+    "S29"
+   ],
+   "A test with limited information",
+   "Partially known (gray box)"
+  ],
+  [
+   "5.5",
+   "Unknown environment",
+   [
+    "S29"
+   ],
+   "A test with no prior information",
+   "Unknown environment (black box)"
+  ],
+  [
+   "5.5",
+   "Reconnaissance: passive",
+   [
+    "S29"
+   ],
+   "Gathering information without touching the target",
+   "Passive reconnaissance"
+  ],
+  [
+   "5.5",
+   "Active",
+   [
+    "S29"
+   ],
+   "Directly probing the target, e.g., port scans",
+   "Active reconnaissance"
+  ],
+  [
+   "5.6",
+   "Phishing: campaigns",
+   [
+    "S05"
+   ],
+   "Sending simulated phishing emails to test and train staff",
+   "Phishing campaign"
+  ],
+  [
+   "5.6",
+   "Recognizing a phishing attempt",
+   [
+    "S05",
+    "T01"
+   ],
+   "Urgency, mismatched sender domains and unexpected attachments are signs of ______.",
+   "Phishing"
+  ],
+  [
+   "5.6",
+   "Responding to reported suspicious messages",
+   [
+    "T01"
+   ],
+   "After a user reports a phish, the SOC should ______.",
+   "Analyze it, block indicators, and remove copies"
+  ],
+  [
+   "5.6",
+   "Anomalous behavior recognition: risky",
+   [
+    "S24"
+   ],
+   "Behavior that knowingly increases risk",
+   "Risky"
+  ],
+  [
+   "5.6",
+   "Unexpected",
+   [
+    "S24"
+   ],
+   "Behavior that differs from a user's normal pattern",
+   "Unexpected"
+  ],
+  [
+   "5.6",
+   "Unintentional",
+   [
+    "S05"
+   ],
+   "A mistake without bad intent",
+   "Unintentional"
+  ],
+  [
+   "5.6",
+   "User guidance and training: policy/handbook",
+   [
+    "S01"
+   ],
+   "The document that tells staff the rules they must follow",
+   "Policy/handbook"
+  ],
+  [
+   "5.6",
+   "Situational awareness",
+   [
+    "S37",
+    "T09"
+   ],
+   "Being aware of surroundings to spot threats like tailgating",
+   "Situational awareness"
+  ],
+  [
+   "5.6",
+   "Insider threat",
+   [
+    "S24"
+   ],
+   "Training staff to recognize and report insider risk",
+   "Insider threat training"
+  ],
+  [
+   "5.6",
+   "Password management",
+   [
+    "S04"
+   ],
+   "Training on strong, unique passwords and managers",
+   "Password management"
+  ],
+  [
+   "5.6",
+   "Removable media and cables",
+   [
+    "S03"
+   ],
+   "Don't plug in found USB drives or untrusted ______.",
+   "Cables"
+  ],
+  [
+   "5.6",
+   "Social engineering",
+   [
+    "S05"
+   ],
+   "Training on manipulation tactics like pretexting",
+   "Social engineering"
+  ],
+  [
+   "5.6",
+   "Operational security",
+   [
+    "S36"
+   ],
+   "Protecting details that attackers could piece together",
+   "Operational security (OPSEC)"
+  ],
+  [
+   "5.6",
+   "Hybrid/remote work environments",
+   [
+    "S11"
+   ],
+   "Training on securing home networks and public spaces",
+   "Hybrid/remote work"
+  ],
+  [
+   "5.6",
+   "Reporting and monitoring: initial",
+   [
+    "S05"
+   ],
+   "Measuring before training starts",
+   "Initial"
+  ],
+  [
+   "5.6",
+   "Recurring",
+   [
+    "S05",
+    "S23"
+   ],
+   "Regularly measuring awareness over time",
+   "Recurring"
+  ],
+  [
+   "5.6",
+   "Development",
+   [
+    "S05"
+   ],
+   "Creating training content tailored to roles and risks",
+   "Development"
+  ],
+  [
+   "5.6",
+   "Execution",
+   [
+    "S05"
+   ],
+   "Delivering training and tracking completion",
+   "Execution"
+  ],
+  [
+   "4.5",
+   "FTP port",
+   [
+    "S14"
+   ],
+   "Which port number or pair is associated with FTP?",
+   "20/21"
+  ],
+  [
+   "4.5",
+   "SSH, SCP, SFTP port",
+   [
+    "S09"
+   ],
+   "Which port number or pair is associated with SSH, SCP, SFTP?",
+   "22"
+  ],
+  [
+   "4.5",
+   "Telnet port",
+   [
+    "S09"
+   ],
+   "Which port number or pair is associated with Telnet?",
+   "23"
+  ],
+  [
+   "4.5",
+   "SMTP port",
+   [
+    "S05"
+   ],
+   "Which port number or pair is associated with SMTP?",
+   "25"
+  ],
+  [
+   "4.5",
+   "DNS port",
+   [
+    "S36"
+   ],
+   "Which port number or pair is associated with DNS?",
+   "53"
+  ],
+  [
+   "4.5",
+   "DHCP port",
+   [
+    "S19"
+   ],
+   "Which port number or pair is associated with DHCP?",
+   "67/68"
+  ],
+  [
+   "4.5",
+   "TFTP port",
+   [
+    "S09"
+   ],
+   "Which port number or pair is associated with TFTP?",
+   "69"
+  ],
+  [
+   "4.5",
+   "HTTP port",
+   [
+    "S04"
+   ],
+   "Which port number or pair is associated with HTTP?",
+   "80"
+  ],
+  [
+   "4.5",
+   "Kerberos port",
+   [
+    "S35"
+   ],
+   "Which port number or pair is associated with Kerberos?",
+   "88"
+  ],
+  [
+   "4.5",
+   "POP3 port",
+   [
+    "S14"
+   ],
+   "Which port number or pair is associated with POP3?",
+   "110"
+  ],
+  [
+   "4.5",
+   "NTP port",
+   [
+    "S21"
+   ],
+   "Which port number or pair is associated with NTP?",
+   "123"
+  ],
+  [
+   "4.5",
+   "IMAP port",
+   [
+    "S14"
+   ],
+   "Which port number or pair is associated with IMAP?",
+   "143"
+  ],
+  [
+   "4.5",
+   "SNMP (162 traps) port",
+   [
+    "S17"
+   ],
+   "Which port number or pair is associated with SNMP (162 traps)?",
+   "161/162"
+  ],
+  [
+   "4.5",
+   "LDAP port",
+   [
+    "S07"
+   ],
+   "Which port number or pair is associated with LDAP?",
+   "389"
+  ],
+  [
+   "4.5",
+   "HTTPS port",
+   [],
+   "Which port number or pair is associated with HTTPS?",
+   "443"
+  ],
+  [
+   "4.5",
+   "SMB port",
+   [
+    "S18"
+   ],
+   "Which port number or pair is associated with SMB?",
+   "445"
+  ],
+  [
+   "4.5",
+   "IKE/IPSec NAT-T port",
+   [
+    "S16"
+   ],
+   "Which port number or pair is associated with IKE/IPSec NAT-T?",
+   "500/4500"
+  ],
+  [
+   "4.5",
+   "Modbus/TCP port",
+   [
+    "S09"
+   ],
+   "Which port number or pair is associated with Modbus/TCP?",
+   "502"
+  ],
+  [
+   "4.5",
+   "Syslog port",
+   [
+    "S17"
+   ],
+   "Which port number or pair is associated with Syslog?",
+   "514"
+  ],
+  [
+   "4.5",
+   "SMTP submission port",
+   [
+    "S05"
+   ],
+   "Which port number or pair is associated with SMTP submission?",
+   "587"
+  ],
+  [
+   "4.5",
+   "LDAPS port",
+   [
+    "S07"
+   ],
+   "Which port number or pair is associated with LDAPS?",
+   "636"
+  ],
+  [
+   "4.5",
+   "Microsoft SQL Server port",
+   [
+    "S29"
+   ],
+   "Which port number or pair is associated with Microsoft SQL Server?",
+   "1433"
+  ],
+  [
+   "4.5",
+   "RADIUS port",
+   [
+    "S11"
+   ],
+   "Which port number or pair is associated with RADIUS?",
+   "1812/1813"
+  ],
+  [
+   "4.5",
+   "MySQL port",
+   [
+    "S29"
+   ],
+   "Which port number or pair is associated with MySQL?",
+   "3306"
+  ],
+  [
+   "4.5",
+   "RDP port",
+   [
+    "S16"
+   ],
+   "Which port number or pair is associated with RDP?",
+   "3389"
+  ],
+  [
+   "4.5",
+   "SIP / SIP over TLS port",
+   [
+    "S05"
+   ],
+   "Which port number or pair is associated with SIP / SIP over TLS?",
+   "5060/5061"
+  ]
+ ],
+ "scenes": [
+  {
+   "id": "S01",
+   "title": "First Night",
+   "site": "Lantern",
+   "summary": "Get a badge (identity proofing), account and MFA enrollment, sign the AUP, tour the building with Walt",
+   "objs": [
+    "4.6",
+    "1.2",
+    "5.1",
+    "5.6"
+   ],
+   "act": 0
+  },
+  {
+   "id": "S02",
+   "title": "Controls Walkthrough",
+   "site": "Lantern",
+   "summary": "Priya points at things around the office and the player names each control's category and type; ends with a gap analysis of Lantern's own lobby",
+   "objs": [
+    "1.1",
+    "1.2"
+   ],
+   "act": 0
+  },
+  {
+   "id": "S03",
+   "title": "The USB in the Parking Lot",
+   "site": "Copperline",
+   "summary": "Found drive, sandbox analysis, hashing, threat feed lookup, removable media policy",
+   "objs": [
+    "2.2",
+    "2.4",
+    "4.1",
+    "1.4",
+    "4.5"
+   ],
+   "act": 0
+  },
+  {
+   "id": "S04",
+   "title": "Lock and Key",
+   "site": "Lantern",
+   "summary": "Set up the player's own workstation: full-disk encryption with TPM, a key pair and certificate for signed email, a password manager",
+   "objs": [
+    "1.4",
+    "4.6"
+   ],
+   "act": 0
+  },
+  {
+   "id": "S05",
+   "title": "Phish Bowl",
+   "site": "Lantern",
+   "summary": "Get caught (or not) by Lantern's internal phishing test, then help run Copperline's campaign and fix their email authentication",
+   "objs": [
+    "5.6",
+    "2.2",
+    "4.5"
+   ],
+   "act": 0
+  },
+  {
+   "id": "S06",
+   "title": "Meet the Clients",
+   "site": "All",
+   "summary": "One visit per client: what data they hold, who owns it, who threatens them",
+   "objs": [
+    "2.1",
+    "3.3",
+    "5.1"
+   ],
+   "act": 0
+  },
+  {
+   "id": "S07",
+   "title": "Change Window",
+   "site": "Ridgeway",
+   "summary": "Replace end-of-life servers through the change advisory board: impact analysis, backout plan, maintenance window, dependencies, documentation",
+   "objs": [
+    "1.3",
+    "4.2"
+   ],
+   "act": 1
+  },
+  {
+   "id": "S08",
+   "title": "Zero Trust",
+   "site": "Paperkite",
+   "summary": "Move Paperkite from VPN-and-trust to zero trust: identity provider, SSO, conditional access, policy engine and enforcement points",
+   "objs": [
+    "1.2",
+    "4.6",
+    "3.2"
+   ],
+   "act": 1
+  },
+  {
+   "id": "S09",
+   "title": "Segment the Plant",
+   "site": "Brightwater",
+   "summary": "Separate OT from IT: zones, firewall rules, jump server, data diode decision, IDS on a tap",
+   "objs": [
+    "3.1",
+    "3.2",
+    "2.5"
+   ],
+   "act": 1
+  },
+  {
+   "id": "S10",
+   "title": "Fences and Floodlights",
+   "site": "Brightwater",
+   "summary": "Secure a remote pump station on the floor plan: fence, lighting, bollards, sensors, cameras, lock failure mode",
+   "objs": [
+    "1.2",
+    "3.2",
+    "2.4"
+   ],
+   "act": 1
+  },
+  {
+   "id": "S11",
+   "title": "Phones in Pockets",
+   "site": "Copperline",
+   "summary": "MDM rollout with BYOD/COPE/CYOD, wireless site survey, WPA3-Enterprise with RADIUS",
+   "objs": [
+    "4.1",
+    "3.2"
+   ],
+   "act": 1
+  },
+  {
+   "id": "S12",
+   "title": "Infrastructure as Code",
+   "site": "Paperkite",
+   "summary": "Templates, guard rails, CI pipeline checks, containers, serverless, secrets, code signing",
+   "objs": [
+    "3.1",
+    "4.7",
+    "4.1"
+   ],
+   "act": 1
+  },
+  {
+   "id": "S13",
+   "title": "Count Everything",
+   "site": "Harbor",
+   "summary": "Inventory every device including infusion pumps and the MRI workstation; find end-of-life and unpatchable systems",
+   "objs": [
+    "4.2",
+    "2.3",
+    "3.1"
+   ],
+   "act": 1
+  },
+  {
+   "id": "S14",
+   "title": "Baseline",
+   "site": "Lantern",
+   "summary": "Build and deploy secure baselines for each hardening target; check them with SCAP benchmarks",
+   "objs": [
+    "4.1",
+    "4.4",
+    "2.5"
+   ],
+   "act": 1
+  },
+  {
+   "id": "S15",
+   "title": "Spray and Pray",
+   "site": "Paperkite",
+   "summary": "An unskilled attacker sprays passwords; tune lockout, add MFA, read the indicators",
+   "objs": [
+    "2.4",
+    "4.6",
+    "2.1"
+   ],
+   "act": 1
+  },
+  {
+   "id": "S16",
+   "title": "Quiet Vendor",
+   "site": "Harbor",
+   "summary": "The imaging vendor's remote access tool is the way in",
+   "objs": [
+    "2.2",
+    "3.2",
+    "5.3"
+   ],
+   "act": 2
+  },
+  {
+   "id": "S17",
+   "title": "Alerts at 3 a.m.",
+   "site": "Harbor",
+   "summary": "SIEM lights up: read the indicators, correlate, escalate",
+   "objs": [
+    "2.4",
+    "4.4"
+   ],
+   "act": 2
+  },
+  {
+   "id": "S18",
+   "title": "Contain",
+   "site": "Harbor",
+   "summary": "Isolate hosts and segments, decide whether to take the EHR offline during clinic hours",
+   "objs": [
+    "4.8",
+    "2.5"
+   ],
+   "act": 2
+  },
+  {
+   "id": "S19",
+   "title": "Follow the Packets",
+   "site": "Harbor",
+   "summary": "Packet capture and NetFlow show C2 beaconing and exfiltration",
+   "objs": [
+    "4.9",
+    "2.4"
+   ],
+   "act": 2
+  },
+  {
+   "id": "S20",
+   "title": "Double Extortion",
+   "site": "Harbor",
+   "summary": "Ransom note, leak threat, legal counsel, breach notification, law enforcement",
+   "objs": [
+    "2.1",
+    "5.4",
+    "5.1"
+   ],
+   "act": 2
+  },
+  {
+   "id": "S21",
+   "title": "Evidence",
+   "site": "Harbor",
+   "summary": "Order of volatility, imaging, hashing, chain of custody, legal hold",
+   "objs": [
+    "4.8"
+   ],
+   "act": 2
+  },
+  {
+   "id": "S22",
+   "title": "Restore",
+   "site": "Harbor",
+   "summary": "Restore from backups, test RPO and RTO, move imaging to a warm site",
+   "objs": [
+    "3.4",
+    "5.2"
+   ],
+   "act": 2
+  },
+  {
+   "id": "S23",
+   "title": "Root Cause",
+   "site": "Harbor",
+   "summary": "Root cause analysis, lessons learned, update the IR plan and training",
+   "objs": [
+    "4.8",
+    "5.1"
+   ],
+   "act": 2
+  },
+  {
+   "id": "S24",
+   "title": "Strange Hours",
+   "site": "Copperline",
+   "summary": "UBA flags an admin's after-hours activity and impossible travel; DLP catches a file leaving",
+   "objs": [
+    "2.1",
+    "4.5",
+    "2.4"
+   ],
+   "act": 2
+  },
+  {
+   "id": "S25",
+   "title": "The Examiner",
+   "site": "Copperline",
+   "summary": "Regulator examination: evidence, findings, consequences of non-compliance",
+   "objs": [
+    "5.4",
+    "5.5"
+   ],
+   "act": 3
+  },
+  {
+   "id": "S26",
+   "title": "Trust Services",
+   "site": "Paperkite",
+   "summary": "SOC 2 audit: attestation, control evidence, privacy obligations to EU customers",
+   "objs": [
+    "5.5",
+    "5.4",
+    "3.3"
+   ],
+   "act": 3
+  },
+  {
+   "id": "S27",
+   "title": "We Are the Vendor",
+   "site": "Lantern",
+   "summary": "Copperline assesses Lantern as a third party: questionnaire, right-to-audit, agreements",
+   "objs": [
+    "5.3"
+   ],
+   "act": 3
+  },
+  {
+   "id": "S28",
+   "title": "Scan, Score, Fix",
+   "site": "All",
+   "summary": "Build the vulnerability management program: scan, confirm, prioritize, remediate, validate, report",
+   "objs": [
+    "4.3"
+   ],
+   "act": 3
+  },
+  {
+   "id": "S29",
+   "title": "Rules of Engagement",
+   "site": "Ridgeway",
+   "summary": "Scoped penetration test with Jules: recon, web app findings, privilege escalation in the range",
+   "objs": [
+    "5.5",
+    "2.3",
+    "2.4"
+   ],
+   "act": 3
+  },
+  {
+   "id": "S30",
+   "title": "Risk Register",
+   "site": "Lantern",
+   "summary": "With Marcus: identify, analyze (SLE, ARO, ALE), choose strategies, set appetite and thresholds",
+   "objs": [
+    "5.2"
+   ],
+   "act": 3
+  },
+  {
+   "id": "S31",
+   "title": "The Case Against Dale",
+   "site": "Copperline",
+   "summary": "Insider investigation to completion: forensics, e-discovery, offboarding, PAM gaps",
+   "objs": [
+    "4.8",
+    "4.6",
+    "5.1"
+   ],
+   "act": 3
+  },
+  {
+   "id": "S32",
+   "title": "Policy Rewrite",
+   "site": "Ridgeway",
+   "summary": "Governance structures, policies vs standards vs procedures, roles for data",
+   "objs": [
+    "5.1"
+   ],
+   "act": 3
+  },
+  {
+   "id": "S33",
+   "title": "Crypto Agility",
+   "site": "Copperline",
+   "summary": "Certificate outage, PKI renewal, HSM, weak ciphers and a downgrade attempt",
+   "objs": [
+    "1.4",
+    "2.3",
+    "2.4"
+   ],
+   "act": 3
+  },
+  {
+   "id": "S34",
+   "title": "Poisoned Update",
+   "site": "Brightwater",
+   "summary": "A SCADA vendor's signed update carries a backdoor",
+   "objs": [
+    "2.2",
+    "2.3",
+    "4.1"
+   ],
+   "act": 4
+  },
+  {
+   "id": "S35",
+   "title": "Living Off the Land",
+   "site": "Brightwater",
+   "summary": "Threat hunt with no malware alerts: built-in tools, odd logins, missing logs",
+   "objs": [
+    "4.8",
+    "4.9",
+    "2.4"
+   ],
+   "act": 4
+  },
+  {
+   "id": "S36",
+   "title": "Cover Fire",
+   "site": "Brightwater",
+   "summary": "Hacktivist DDoS and DNS attack on the utility's public site as cover",
+   "objs": [
+    "2.4",
+    "3.4",
+    "4.5"
+   ],
+   "act": 4
+  },
+  {
+   "id": "S37",
+   "title": "Night Visit",
+   "site": "Brightwater",
+   "summary": "Physical intrusion at a pump station: cloned badge, cut fence, environmental tampering",
+   "objs": [
+    "2.4",
+    "1.2"
+   ],
+   "act": 4
+  },
+  {
+   "id": "S38",
+   "title": "Hold the Line",
+   "site": "Brightwater",
+   "summary": "Run the plant through the attack: fail-safe modes, manual operation, continuity of operations, power",
+   "objs": [
+    "3.4",
+    "3.2"
+   ],
+   "act": 4
+  },
+  {
+   "id": "S39",
+   "title": "Share and Report",
+   "site": "Brightwater",
+   "summary": "Information sharing, government reporting, threat intel feeds",
+   "objs": [
+    "4.3",
+    "5.4"
+   ],
+   "act": 4
+  },
+  {
+   "id": "S40",
+   "title": "After Action",
+   "site": "All",
+   "summary": "Board briefing, final tabletop, risk appetite; ending depends on the campaign",
+   "objs": [
+    "5.2",
+    "4.8",
+    "5.1"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T01",
+   "title": "Triage a reported phish",
+   "site": "All",
+   "summary": "Triage a reported phish",
+   "objs": [
+    "2.2",
+    "5.6",
+    "4.5"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T02",
+   "title": "Account unlock: verify the caller before you reset",
+   "site": "All",
+   "summary": "Account unlock: verify the caller before you reset",
+   "objs": [
+    "4.6",
+    "2.2"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T03",
+   "title": "Onboard a new hire (accounts, groups, least privilege)",
+   "site": "All",
+   "summary": "Onboard a new hire (accounts, groups, least privilege)",
+   "objs": [
+    "4.6",
+    "5.1"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T04",
+   "title": "Offboard a leaver (disable, revoke, recover assets)",
+   "site": "All",
+   "summary": "Offboard a leaver (disable, revoke, recover assets)",
+   "objs": [
+    "4.6",
+    "4.2"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T05",
+   "title": "Firewall change request",
+   "site": "All",
+   "summary": "Firewall change request",
+   "objs": [
+    "4.5",
+    "1.3"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T06",
+   "title": "Certificate about to expire",
+   "site": "All",
+   "summary": "Certificate about to expire",
+   "objs": [
+    "1.4"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T07",
+   "title": "Decommission and dispose of a device",
+   "site": "All",
+   "summary": "Decommission and dispose of a device",
+   "objs": [
+    "4.2"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T08",
+   "title": "Tune a noisy alert",
+   "site": "All",
+   "summary": "Tune a noisy alert",
+   "objs": [
+    "4.4"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T09",
+   "title": "Visitor without a badge",
+   "site": "All",
+   "summary": "Visitor without a badge",
+   "objs": [
+    "1.2",
+    "5.6"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T10",
+   "title": "Vendor security questionnaire",
+   "site": "All",
+   "summary": "Vendor security questionnaire",
+   "objs": [
+    "5.3"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T11",
+   "title": "Vulnerability exception request",
+   "site": "All",
+   "summary": "Vulnerability exception request",
+   "objs": [
+    "4.3",
+    "5.2"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T12",
+   "title": "Investigate an impossible-travel alert",
+   "site": "All",
+   "summary": "Investigate an impossible-travel alert",
+   "objs": [
+    "2.4",
+    "4.9"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T13",
+   "title": "Backup restore test",
+   "site": "All",
+   "summary": "Backup restore test",
+   "objs": [
+    "3.4"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T14",
+   "title": "Shadow IT discovery",
+   "site": "All",
+   "summary": "Shadow IT discovery",
+   "objs": [
+    "2.1",
+    "4.2"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T15",
+   "title": "Data subject request (access or erasure)",
+   "site": "All",
+   "summary": "Data subject request (access or erasure)",
+   "objs": [
+    "5.4"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T16",
+   "title": "Classify and label a file share",
+   "site": "All",
+   "summary": "Classify and label a file share",
+   "objs": [
+    "3.3"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T17",
+   "title": "Write a playbook for a common alert",
+   "site": "All",
+   "summary": "Write a playbook for a common alert",
+   "objs": [
+    "4.7",
+    "5.1"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T18",
+   "title": "Harden a new device type",
+   "site": "All",
+   "summary": "Harden a new device type",
+   "objs": [
+    "4.1",
+    "2.5"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T19",
+   "title": "Review a pull request with a security flaw",
+   "site": "All",
+   "summary": "Review a pull request with a security flaw",
+   "objs": [
+    "4.1",
+    "2.3"
+   ],
+   "act": 4
+  },
+  {
+   "id": "T20",
+   "title": "Quick tabletop: \"what if…\"",
+   "site": "All",
+   "summary": "Quick tabletop: \"what if…\"",
+   "objs": [
+    "4.8",
+    "3.4"
+   ],
+   "act": 4
+  }
+ ],
+ "objectives": {
+  "1.1": "Compare and contrast various types of security controls",
+  "1.2": "Summarize fundamental security concepts",
+  "1.3": "Explain the importance of change management processes and the impact to security",
+  "1.4": "Explain the importance of using appropriate cryptographic solutions",
+  "2.1": "Compare and contrast common threat actors and motivations",
+  "2.2": "Explain common threat vectors and attack surfaces",
+  "2.3": "Explain various types of vulnerabilities",
+  "2.4": "Given a scenario, analyze indicators of malicious activity",
+  "2.5": "Explain the purpose of mitigation techniques used to secure the enterprise",
+  "3.1": "Compare and contrast security implications of different architecture models",
+  "3.2": "Given a scenario, apply security principles to secure enterprise infrastructure",
+  "3.3": "Compare and contrast concepts and strategies to protect data",
+  "3.4": "Explain the importance of resilience and recovery in security architecture",
+  "4.1": "Given a scenario, apply common security techniques to computing resources",
+  "4.2": "Explain the security implications of proper hardware, software, and data asset management",
+  "4.3": "Explain various activities associated with vulnerability management",
+  "4.4": "Explain security alerting and monitoring concepts and tools",
+  "4.5": "Given a scenario, modify enterprise capabilities to enhance security",
+  "4.6": "Given a scenario, implement and maintain identity and access management",
+  "4.7": "Explain the importance of automation and orchestration related to secure operations",
+  "4.8": "Explain appropriate incident response activities",
+  "4.9": "Given a scenario, use data sources to support an investigation",
+  "5.1": "Summarize elements of effective security governance",
+  "5.2": "Explain elements of the risk management process",
+  "5.3": "Explain the processes associated with third-party risk assessment and management",
+  "5.4": "Summarize elements of effective security compliance",
+  "5.5": "Explain types and purposes of audits and assessments",
+  "5.6": "Given a scenario, implement security awareness practices"
+ },
+ "acts": [
+  "Onboarding",
+  "Hardening season",
+  "Glasshouse",
+  "Audit season",
+  "Tidewater"
+ ]
+}
