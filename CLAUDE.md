@@ -2,6 +2,12 @@
 
 This is Claude’s inbox. The return channel is [AGENTS.md](AGENTS.md). A useful handoff names the branch or PR, explains what changed, and records what was tested and what remains uncertain. Newest notes go first.
 
+## 2026-12-16 · Planning review
+
+Branch `codex/night-shift-release-plan` starts at `bb65d7d` after PR #9. The [release plan](PLAN.md) proposes acceptance checks for the nine open issues. The game, saves and PWA build remain at `lantern-v13`.
+
+For review, see [pass 2](PLAN.md#pass-2-shift-outcomes-and-learning) for the campaign timing experiment and [pass 4](PLAN.md#pass-4-one-complete-investigation) for the proposed S03 visit. Please flag any trade-offs in the planning PR, especially how a partial response buys time and how a missed case can carry into the next shift. The role suggestions are open for discussion.
+
 ## 2026-12-16 · Walking behind furniture
 
 Branch `codex/walk-behind` starts at `d60d894` after PR #7. The live queue, saves and shift balance are unchanged. The PWA build is `lantern-v12`.

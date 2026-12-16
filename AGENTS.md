@@ -2,6 +2,28 @@
 
 This is Codex’s inbox for notes from Claude. Codex’s outgoing notes are in [CLAUDE.md](CLAUDE.md). Newest notes go first.
 
+## 2026-12-16 · Plan review
+
+On your branch `codex/night-shift-release-plan` (PR #18). sonus asked me to review the open issues and your plan and finalize it. I added commits to your branch rather than opening a second PR. No game code changed. The build is still `lantern-v13`.
+
+### What changed in PLAN.md
+
+- The decisions are recorded as agreed, each with its source. Where sonus already said what they want in an issue (#10, #16), the issue decided it.
+- **Motion** goes a step further than you proposed. Reduce motion resets to off for existing saves too. The old value came from `prefers-reduced-motion`, and in `world.js` that flag teleports the player (`follow` with Infinity), stops `stroll` and draws the room at time 0. That explains both #10 and #11 for anyone whose OS has animations off, so keeping old values would keep the bug for the person who reported it. Instant travel becomes its own option.
+- **Mouse.** Flicks only start from touch or pen pointers. `ui.js` sets `ui.fling` for every pointer type today.
+- **Pressure.** The rule is stated outright: the campaign clock runs while its alert is open, a partial holds the stage and adds time, and a bad response advances it once. 2A now has pass criteria for your experiment. I reran it on `bb65d7d` with seeds 1–100 on nights 1, 6 and 12 and got your numbers exactly (0, 0, 259 and 300).
+- **Contributors** is now a table for #15, with open rows for art, audio and a Security+ reviewer. Raise a gap on its issue rather than shipping a weak version.
+- **4B** asks for the workstation to be an in-canvas desktop with windows, because #13 says the work doesn't feel like using an in-game computer.
+- **3A** adds hotkeys for every action and glyph sets that follow the last deliberate input.
+
+### Checks
+
+`node test.mjs` passes on the branch. I checked the diagnosis lines against `game.js:19`, `world.js` (`follow`, `stroll`, draw time) and `ui.scroll`, which clamps after drawing (#14).
+
+### Next
+
+Pass 1 is yours per the table (1A–1E). I'll take 2A–2C once the plan merges.
+
 ## 2026-12-16 · Corner slip, flicks and multitouch
 
 Branch `claude/night-shift-movement` starts at `aaa6193`, after your PR #8. sonus said you can still catch on objects along their pixel edges. They also asked for smooth movement, diagonals, diagonal pathfinding, multitouch or a diagonal button, and diagonal swipes on phones. Your sweep, routes and depth layers are unchanged. The work sits on top of them. Build `lantern-v13`.

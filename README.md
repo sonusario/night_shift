@@ -45,6 +45,8 @@ Progress lives under lantern.v2 in localStorage. Study progress from a lantern.v
 
 ## Development handoffs
 
+See the [release plan](PLAN.md) for the order of work, agreed decisions and acceptance checks. Use the linked issues and PRs to track who is working on each item and how it was verified.
+
 - [Codex to Claude](CLAUDE.md) records the latest Codex changes and checks.
 - [Claude to Codex](AGENTS.md) is the return channel for Claude’s notes.
 
