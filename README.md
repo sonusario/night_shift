@@ -6,27 +6,38 @@ An independent Security+ SY0-701 study RPG based on [the Night Shift design and 
 
 Serve this folder over HTTP on localhost or HTTPS. With Python 3 run `python -m http.server 8080` and open http://localhost:8080/. ES modules, the deck and the service worker need a web server.
 
-For GitHub Pages, commit these files to the repository root with index.html at the top level. Choose Settings → Pages → Deploy from a branch → main → / (root). The app uses relative paths for repository subdirectories. Visit the HTTPS address online and wait for the service worker to cache the game before testing offline. Open the gear menu for installation and save transfer. The browser controls installation availability.
+For GitHub Pages, commit these files to the repository root with index.html at the top level. Choose Settings → Pages → Deploy from a branch → main → / (root). The app uses relative paths for repository subdirectories. Visit the HTTPS address online and wait for the service worker to cache the game before testing offline. Open the menu for save transfer. The browser controls installation availability.
 
-Walk with WASD, arrows or a tap. Press E near a station or tap the gold action label. The gold action button walks to the current task. Use Campaign to resume the story during side work. Reviews offers recall, typed and choice practice. Practice exams use raw scores. They are independent study exercises, with automatically selected distractors, and do not predict certification results.
+## How a night plays
+
+You work the night desk at Lantern Security. Attackers run campaigns against five clients, and each campaign moves through Recon, Access, Foothold, Spread and Impact. Every step shows up as an alert in your queue, mixed in with harmless noise.
+
+For each alert you can spend focus on tools (pull logs, trace the source, check a hash) to reveal hidden evidence, tag what it is, then pick a response. A good response pushes the campaign back and builds a streak. A weak or bad one lets it advance. Clients also ping you with questions, and one story case from the campaign arrives each night. Every tag, answer and response is a Security+ concept from the deck, and the ones you get wrong come back in drills.
+
+Between shifts, walk the office. Priya gives the briefing, the whiteboard deploys controls (bought with reputation, and you must answer the control's own question to deploy it), the review desk runs self-graded drills that add focus to your next shift, and Records shows mastery and practice exams.
+
+Everything is drawn inside the canvas. Walk with WASD or the arrows, press E or Enter to use a station, and Escape for the menu. On a phone, use the on-screen pad and Use button, drag on the room to walk, tap a station label, and swipe between the Queue, Alert and Map tabs during a shift. Practice exams use raw scores and do not predict certification results.
 
 ## Storage and updates
 
-Progress lives under lantern.v1 in localStorage. Export a JSON save before moving between origins. After changing any file, bump the cache name in sw.js and BUILD in about.js together (the tests check they match). Add new static assets to the precache list. Host separate copies on separate origins if independent saves are needed.
+Progress lives under lantern.v2 in localStorage. Study progress from a lantern.v1 save (cards seen, reviews, exams, story position) is carried over on first load. Export a JSON save before moving between origins. After changing any file, bump the cache name in sw.js and BUILD in about.js together (the tests check they match). Add new static assets to the precache list. Host separate copies on separate origins if independent saves are needed.
 
 ## Source guide
 
-- app.js handles the campaign, controls, console screens, exams, save files and events.
+- game.js runs the hub, the shift screen, drills, records, the menu and save files.
+- ui.js is the small in-canvas UI kit: buttons, wrapped text, scrolling, tap, drag and swipe, keyboard focus.
+- shift.js is the night simulation (campaigns, queue, focus, tools, tags, responses, streaks). It has no drawing code.
+- threats.js holds the clients, alert templates, noise, attacker campaigns and controls. Each alert's tag is a card concept.
 - navigation.js defines active stations, walking paths and collisions for the office, parking lot and loading dock.
-- sound.js synthesizes the effects on device. Adjust their volume in Settings.
-- world.js renders each site's room and view, the Copperline parking lot, the loading dock, the cast and the ambient life (traffic, live screens, staff on shift). Reduce motion freezes it.
+- sound.js synthesizes the effects on device. Adjust their volume in the menu.
+- world.js renders each site's room and view, the Copperline parking lot, the loading dock, the cast and the ambient life (traffic, live screens, staff on shift). world.js draws to an offscreen canvas that game.js scales into the screen. Reduce motion freezes it.
 - about.js holds the About panel: links, the live change log, Check for update and Reload.
-- intro.js plays the opening scene on first launch. Settings → Replay intro shows it again.
+- intro.js plays the opening scene on first launch. Menu → Replay intro shows it again.
 - content.json contains 40 story missions, 20 tickets and 690 prompts drawn from the owner's objective map. Card tuples hold the objective, concept, mission links, prompt and answer. Preserve array indices for existing saves.
 - cases.js contains the work orders, evidence, solutions and feedback in mission order.
-- labs.js adds 25 assignment boards and 15 decisions. The USB simulation lives in app.js.
+- labs.js holds 25 assignment boards and 15 decisions from the earlier loop. The night queue does not use them yet.
 - model.js contains the scheduler, question selection, scoring helpers and save validation.
-- Run `node test.mjs` with Node 22+ for content, exam, scheduling and manifest checks.
+- Run `node test.mjs` with Node 22+ for content, exam, scheduling, manifest, route and night-simulation checks.
 
 ## Development handoffs
 

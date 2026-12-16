@@ -91,3 +91,26 @@ export function distractors(cards,id,mix=shuffle){
  }
  return mix(out)
 }
+
+// Version 2 saves (the night queue). Imported progress is data only.
+export function validSave2(t,cardCount){
+ const range=(n,max)=>Number.isInteger(n)&&n>=0&&n<max
+ const list=(a,test)=>Array.isArray(a)&&a.every(test)
+ const text=x=>typeof x==='string'&&x.length<500
+ return !!(t&&t.v===2&&range(t.night,100000)&&range(t.story,41)&&Number.isFinite(t.rep)&&t.rep>=0&&
+  list(t.controls,text)&&list(t.trust,n=>Number.isFinite(n))&&t.trust.length===5&&
+  t.seen&&typeof t.seen==='object'&&Object.entries(t.seen).every(([i,m])=>range(+i,cardCount)&&m&&Object.values(m).every(Number.isFinite))&&
+  range(t.reviews,1e8)&&list(t.cal,Number.isFinite)&&list(t.exams,x=>x&&text(x.name)&&range(x.total,91)&&range(x.score,x.total+1))&&
+  range(t.focusBonus,7)&&list(t.history||[],h=>h&&typeof h==='object')&&(t.volume==null||(Number.isFinite(t.volume)&&t.volume>=0&&t.volume<=100)))
+}
+// Carry study progress over from a version 1 save.
+export function migrate(old,base){
+ const t={...base}
+ if(old.seen&&typeof old.seen==='object')t.seen=old.seen
+ for(const k of ['reviews','intro','sound','volume','quiet'])if(old[k]!=null)t[k]=old[k]
+ if(Array.isArray(old.cal)&&old.cal.length===2)t.cal=old.cal
+ if(Array.isArray(old.exams))t.exams=old.exams
+ if(Number.isInteger(old.story))t.story=Math.min(40,old.story)
+ if(Array.isArray(old.trust)&&old.trust.length===6)t.trust=old.trust.slice(1)
+ return t
+}
