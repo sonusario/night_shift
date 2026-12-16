@@ -103,11 +103,17 @@ export function validSave2(t,cardCount){
   range(t.reviews,1e8)&&list(t.cal,Number.isFinite)&&list(t.exams,x=>x&&text(x.name)&&range(x.total,91)&&range(x.score,x.total+1))&&
   range(t.focusBonus,7)&&list(t.history||[],h=>h&&typeof h==='object')&&(t.volume==null||(Number.isFinite(t.volume)&&t.volume>=0&&t.volume<=100)))
 }
+// v13 copied the OS motion preference into quiet and used it for both
+// animation and travel. Presence of the new option marks a migrated save.
+export function upgradeMotion(t){
+ if(typeof t.instantTravel==='boolean')return t
+ return {...t,quiet:false,instantTravel:false}
+}
 // Carry study progress over from a version 1 save.
 export function migrate(old,base){
- const t={...base}
+ const t={...base,quiet:false,instantTravel:false}
  if(old.seen&&typeof old.seen==='object')t.seen=old.seen
- for(const k of ['reviews','intro','sound','volume','quiet'])if(old[k]!=null)t[k]=old[k]
+ for(const k of ['reviews','intro','sound','volume'])if(old[k]!=null)t[k]=old[k]
  if(Array.isArray(old.cal)&&old.cal.length===2)t.cal=old.cal
  if(Array.isArray(old.exams))t.exams=old.exams
  if(Number.isInteger(old.story))t.story=Math.min(40,old.story)

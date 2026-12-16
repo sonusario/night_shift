@@ -53,7 +53,7 @@ assert.equal(manifest.id,'/night_shift/')
 for(const icon of manifest.icons)assert(read(icon.src))
 const files=read('sw.js').split('\n')[1].match(/'\.\/[^']+'/g)
 for(let f of files)assert(read(f.slice(3,-1)))
-for(const file of fs.readdirSync('.'))if(!file.startsWith(".")&&!file.endsWith('.md')&&!['sw.js','test.mjs','LICENSE'].includes(file))assert(files.includes("'./"+file+"'"))
+for(const file of fs.readdirSync('.'))if(!file.startsWith(".")&&!file.endsWith('.md')&&!['sw.js','test.mjs','tests','LICENSE'].includes(file))assert(files.includes("'./"+file+"'"))
 console.log('PASS',scenes.length,'cases,',cards.length,'prompts,',Object.keys(layouts).length,'assignment boards,',Object.keys(decisions).length,'story decisions, all five exam domains, scheduling and PWA assets')
 const world=read('world.js')
 for(const name of ['walk','setWorld','reset','step','closest'])assert(world.includes('export function '+name+'('))
@@ -153,7 +153,7 @@ console.log('PASS',routes,'routes across office, parking lot and dock, swept col
 // Night queue: every alert, noise and control names a real card, and a shift plays to the end.
 import * as S from './shift.js'
 import {alerts,noise,controls as ctrlList,campaigns} from './threats.js'
-import {validSave2,migrate} from './model.js'
+import {validSave2,migrate,upgradeMotion} from './model.js'
 for(const [k,a] of Object.entries({...alerts,...noise})){
  assert(cards.some(c=>c[1]===a.tag),'alert '+k+' tag '+a.tag)
  for(const r of ['fix','weak','bad'])if(a[r])assert.equal(a[r].length,2,'alert '+k+' '+r)
@@ -181,6 +181,12 @@ assert(validSave2(base,cards.length))
 assert(!validSave2({...base,trust:[70]},cards.length))
 const moved=migrate({seen:{3:{due:1,ivl:2}},reviews:4,story:12,trust:[1,2,3,4,5,6]},base)
 assert(validSave2(moved,cards.length));assert.deepEqual(moved.trust,[2,3,4,5,6]);assert.equal(moved.story,12)
+assert.equal(migrate({quiet:true},base).quiet,false)
+assert.deepEqual(upgradeMotion({...moved,quiet:true,instantTravel:undefined}),{...moved,quiet:false,instantTravel:false})
+for(const quiet of [true,false])for(const instantTravel of [true,false]){
+ const saved={...moved,quiet,instantTravel}
+ assert.deepEqual(upgradeMotion(JSON.parse(JSON.stringify(saved))),saved)
+}
 console.log('PASS night queue: alert tags resolve, nights 1, 3 and 6 play to the end, saves migrate')
 
 // Corner slip: pushing straight into the last few pixels of a corner slides
@@ -196,3 +202,7 @@ console.log('PASS night queue: alert tags resolve, nights 1, 3 and 6 play to the
  assert(Math.abs(q[0]-200)<0.01,'no sideways drift along a solid edge')
  console.log('PASS corner slip')
 }
+
+// Run the game loop with its own window and clock, isolated from simulation tests.
+import {execFileSync} from 'node:child_process'
+execFileSync(process.execPath,['tests/controls.mjs'],{stdio:'inherit'})

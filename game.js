@@ -4,7 +4,7 @@ import {createUI,theme} from './ui.js'
 import * as world from './world.js'
 import {play,volume} from './sound.js'
 import {cases} from './cases.js'
-import {schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate} from './model.js'
+import {schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate,upgradeMotion} from './model.js'
 import {createShift,update,useTool,toolsFor,tag,respond,answer,submitCase,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT} from './shift.js'
 import {clients,tools,controls,campaigns,stageNames} from './threats.js'
 import {playIntro} from './intro.js'
@@ -16,9 +16,9 @@ const ui=createUI(canvas,live),ctx=ui.ctx
 
 // ---------- Save ----------
 const KEY='lantern.v2'
-function fresh(){return {v:2,night:1,story:0,rep:0,controls:[],trust:clients.map(()=>70),seen:{},reviews:0,cal:[0,0],exams:[],focusBonus:0,intro:false,sound:true,volume:55,quiet:matchMedia('(prefers-reduced-motion: reduce)').matches,history:[]}}
+function fresh(){return {v:2,night:1,story:0,rep:0,controls:[],trust:clients.map(()=>70),seen:{},reviews:0,cal:[0,0],exams:[],focusBonus:0,intro:false,sound:true,volume:55,quiet:false,instantTravel:false,history:[]}}
 function load(){
- try{const v2=JSON.parse(localStorage.getItem(KEY)||'null');if(v2&&validSave2(v2,cards.length))return v2}catch{}
+ try{const v2=JSON.parse(localStorage.getItem(KEY)||'null');if(v2&&validSave2(v2,cards.length))return upgradeMotion(v2)}catch{}
  try{const v1=JSON.parse(localStorage.getItem('lantern.v1')||'null');if(v1)return migrate(v1,fresh())}catch{}
  return fresh()
 }
@@ -77,7 +77,7 @@ function padLayout(portrait,padH){
  return {r,cx,cy,size,left:ui.W-size-24,top:cy-size/2}
 }
 function steering(pad,ax,ay,aw,ah){
- const all=[...ui.pointers.values()]
+ const all=[...ui.pointers.values()].filter(p=>!p.ignored)
  const inRoom=(x,y)=>x>=ax&&x<=ax+aw&&y>=ay&&y<=ay+ah
  if(pad){
   const {cx,cy,r}=pad
@@ -97,7 +97,7 @@ function steering(pad,ax,ay,aw,ah){
   }
  }
  // Drag on the room: an analog stick centred where the finger went down.
- const drag=all.find(p=>p.moved&&!p.pad&&inRoom(p.sx,p.sy))
+ const drag=all.find(p=>(p.type==='touch'||p.type==='pen')&&p.moved&&!p.pad&&inRoom(p.sx,p.sy))
  if(drag){
   drag.joy=true
   const dx=drag.x-drag.sx,dy=drag.y-drag.sy
@@ -108,6 +108,34 @@ function steering(pad,ax,ay,aw,ah){
  const f=ui.fling
  if(f&&!f.pad&&f.ms<280&&Math.hypot(f.dx,f.dy)>30&&inRoom(f.sx,f.sy)){ui.fling=null;world.flick(f.dx,f.dy);return null}
  return heldDir()
+}
+
+// Mouse presses preview a station walk without activating it. Only a tap
+// on release can interact. A drag always targets floor, including over props.
+function mouseWalk(labels,ax,ay,scale,dir){
+ const p=[...ui.pointers.values()].find(p=>p.type==='mouse')||ui.mouseDrag
+ if(!p||p.pad||p.ignored)return
+ if(dir){p.ignored=true;return}
+ if(p.station==null){
+  const u=(p.sx-ax)/scale,v=(p.sy-ay)/scale
+  const label=labels.findIndex(({bx,by,tw,h})=>p.sx>=bx-3&&p.sx<=bx+tw+3&&p.sy>=by-3&&p.sy<=by+h+5)
+  if(label<0&&(u<0||u>432||v<0||v>288))return
+  p.station=label<0?world.stationAtPoint(u,v):label
+  if(!p.moved&&p.station>=0)world.walk(p.station,null)
+ }
+ if(!p.moved&&p.station>=0)return
+ // Re-evaluate in world coordinates each frame as the camera can move.
+ // Keep following the current path when the destination has not changed.
+ const u=(p.x-ax)/scale,v=(p.y-ay)/scale
+ if(u!==p.u||v!==p.v){world.move(u,v);p.u=u;p.v=v}
+}
+
+// A second finger can request an interaction while the thumb still holds
+// the pad. Retire that gesture so the next frame cannot cancel the walk.
+function useStation(i=world.closest()){
+ if(i==null)return
+ for(const p of ui.pointers.values())if(p.joy||p.type==='mouse')p.ignored=true
+ world.walk(i)
 }
 
 function drawPad({r,cx,cy,left,top,size},dir,portrait){
@@ -130,7 +158,7 @@ function drawPad({r,cx,cy,left,top,size},dir,portrait){
   ctx.restore()
  }
  ui.rect(cx-5,cy-5,10,10,theme.line,5)
- if(ui.button('act',left,top,size,size,'Use',{kind:'primary',align:'center',size:17}))world.interactNearest()
+ if(ui.button('act',left,top,size,size,'Use',{kind:'primary',align:'center',size:17}))useStation()
  ctx.globalAlpha=1
 }
 function topBar(left,right){
@@ -162,17 +190,27 @@ function drawHub(now){
   ax=camX
  }else camX=null
  camAt=now
+ ui.font(13,700)
+ const labels=world.hud().map(l=>{
+  const x=ax+l.x*scale,y=ay+l.y*scale,tw=ctx.measureText(l.text).width+18,h=26
+  return {...l,x,y,tw,h,bx:Math.max(4,Math.min(ui.W-tw-4,x-tw/2)),by:y-h-6}
+ })
  const dir=modals.length?null:steering(pad,ax,ay,aw,ah)
- if(modals.length)world.stop()
- else if(dir)world.step(...dir)
- const stage=world.render(now)
+ if(modals.length||ui.cancelWalk)world.stop()
+ if(!modals.length){
+  mouseWalk(labels,ax,ay,scale,dir)
+  if(dir){
+   if(ui.tap?.type==='mouse')ui.tap=null
+   world.step(...dir)
+  }
+ }
+ const stage=world.render(now,s.instantTravel)
  ctx.imageSmoothingEnabled=false;ctx.drawImage(stage,ax,ay,aw,ah);ctx.imageSmoothingEnabled=true
  if(modals.length)ui.inert=true
  const [px,py]=world.position(),playerX=ax+px*scale,feet=ay+py*scale
  // Station labels drawn in the canvas.
- world.hud().forEach((l,i)=>{
-  const x=ax+l.x*scale,y=ay+l.y*scale
-  ui.font(13,700);const tw=ctx.measureText(l.text).width+18,h=26,bx=Math.max(4,Math.min(ui.W-tw-4,x-tw/2)),by=y-h-6
+ labels.forEach((l,i)=>{
+  const {x,y,bx,by,tw,h}=l
   // Compare in screen pixels. Labels stay the same size on small phones.
   const gap=Math.max(Math.abs(playerX-x)-tw/2-9*scale,by-feet,feet-32*scale-y)
   ctx.globalAlpha=Math.max(.22,Math.min(1,.58+gap/22))
@@ -180,15 +218,15 @@ function drawHub(now){
   ctx.fillStyle=l.objective?theme.ink:l.near?theme.mint:'#f1f6ff';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(l.text,bx+tw/2,by+h/2+1);ctx.textAlign='left';ctx.textBaseline='top'
   ctx.beginPath();ctx.moveTo(x-5,by+h);ctx.lineTo(x+5,by+h);ctx.lineTo(x,by+h+6);ctx.fillStyle=l.objective?theme.gold:'#b9c8dd';ctx.fill()
   ctx.globalAlpha=1
-  if(ui.hit('st'+i,bx-3,by-3,tw+6,h+8))world.walk(i)
+  if(ui.hit('st'+i,bx-3,by-3,tw+6,h+8))useStation(i)
  })
  // Hint line.
  const hy=ay+ah+8,d=due().length
  ui.text(s.night===1&&!s.history.length?'Walk to Priya for your briefing, then to the console to start your first shift.':'Console: start the shift. Whiteboard: deploy controls. Desk: drills'+(d?' ('+d+' due)':'')+'.',left+10,hy,right-left-20,{size:14,color:theme.muted,align:'center'})
  if(pad)drawPad(pad,dir,portrait)
  const t=ui.tap
- if(t&&ui.hit('room',ax,ay,aw,ah,{focusable:false}))world.tap((t.x-ax)/scale,(t.y-ay)/scale)
- if(!modals.length&&(ui.key==='e'||ui.key==='E'||(ui.key==='Enter'&&!ui.focus))){ui.key=null;world.interactNearest()}
+ if(t&&ui.hit('room',ax,ay,aw,ah,{focusable:false}))world.tap((t.x-ax)/scale,(t.y-ay)/scale,useStation)
+ if(!modals.length&&(ui.key==='e'||ui.key==='E'||(ui.key==='Enter'&&!ui.focus))){ui.key=null;useStation()}
 }
 
 const rank=()=>{const t=s.history.reduce((a,h)=>a+h.rep,0);return ['Analyst I','Analyst II','Senior analyst','Lead analyst','Shift lead'][[40,120,260,480].filter(x=>t>=x).length]}
@@ -340,16 +378,29 @@ function report(name,list,results){
 }
 let updMsg='Version '+version(BUILD),log=null
 function menu(){
+ // Retry an offline change log next time the menu opens, not every frame.
+ if(!log){log=[];changeLog().then(l=>log=l).catch(()=>log=null)}
  open('Menu',(x,y,w)=>{
   if(mode==='shift'){const [r,ny]=P.btn('resume','Resume shift',x,y,w,{kind:'primary'});y=ny;if(r)close()
    const [l,ny2]=P.btn('leave','End the shift now',x,y,w);y=ny2;if(l){close();sh.t=SHIFT}}
-  const toggle=(id,t,k)=>{const [on,ny]=P.btn(id,t+(s[k]?': on':': off'),x,y,w);y=ny;if(on){s[k]=!s[k];if(k==='sound')volume(s.sound,s.volume);if(k==='quiet')world.setWorld(0,2,s.quiet,'Priya Raman',null,'Start shift'),world.setLabels(stationNames);save()}}
-  toggle('snd','Sound','sound');toggle('rm','Reduce motion','quiet')
+  const toggle=(id,t,k)=>{
+   const [on,ny]=P.btn(id,t+(s[k]?': on':': off'),x,y,w);y=ny
+   if(!on)return
+   s[k]=!s[k]
+   if(k==='sound')volume(s.sound,s.volume)
+   if(k==='quiet')world.setReducedMotion(s.quiet)
+   save()
+  }
+  toggle('snd','Sound','sound')
   const bw=(w-8)/2
   y=P.small('Effects volume: '+(s.volume??55)+'%',x,y,w)
   if(ui.button('vd',x,y,bw,44,'Quieter',{align:'center'})){s.volume=Math.max(0,(s.volume??55)-10);volume(s.sound,s.volume);cue('tap');save()}
   if(ui.button('vu',x+bw+8,y,bw,44,'Louder',{align:'center'})){s.volume=Math.min(100,(s.volume??55)+10);volume(s.sound,s.volume);cue('tap');save()}
   y+=52
+  toggle('rm','Reduce motion','quiet')
+  y=P.small('Calms camera effects, rain and flashes. The office stays animated.',x,y,w)
+  toggle('instant','Instant travel','instantTravel')
+  y=P.small('Skip the walk when you select a destination or station.',x,y,w)
   let [on,ny]=P.btn('intro','Replay intro',x,y,w);y=ny;if(on){modals.length=0;intro()}
   ;[on,ny]=P.btn('exp','Export save file',x,y,w);y=ny;if(on)exportSave()
   ;[on,ny]=P.btn('imp','Import save file',x,y,w);y=ny;if(on)importSave()
@@ -361,7 +412,7 @@ function menu(){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
-  if(!log){log=[];changeLog().then(l=>log=l).catch(()=>log=null)}
+  y=P.small('v14 · We reset Reduce motion to off once. Instant travel is now a separate option and starts off too.',x,y,w,theme.soft)
   if(!log||!log.length)y=P.small(log?'Loading…':'Couldn’t load the change log.',x,y,w)
   else for(const [date,url,text] of log){ui.font(13,400);ctx.fillStyle=theme.muted;ctx.textBaseline='top';ctx.fillText(date,x,y+ui.oy);const ny=ui.text(text,x+92,y,w-92,{size:13,color:theme.mint});if(ui.hit('log'+url,x+92,y,w-92,ny-y,{focusable:false}))window.open(url,'_blank','noopener');y=ny+6}
   return y
@@ -377,6 +428,7 @@ function importSave(){const f=document.createElement('input');f.type='file';f.ac
 let shake=-1e9,mode='hub',sh=null,sel=null,tab='queue',result=null,seenLog=0,toasts=[],lastNow=performance.now()
 function startShift(){
  const c=storyCase()
+ for(const id of ['clients','queue','detail'])ui.resetScroll(id)
  sh=createShift({night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?s.story:null,focusBonus:s.focusBonus})
  mode='shift';sel=null;tab='queue';result=null;seenLog=0;toasts=[];cue('finish')
  if(!s.history.length)open('How the console works',(x,y,w)=>{
@@ -438,12 +490,15 @@ function drawShift(now){
 function panel(x,y,w,h,title){ui.rect(x,y,w,h,theme.panel,12);ui.text(title,x+14,y+12,w-28,{size:13,weight:700,color:theme.muted});return y+38}
 function drawQueue(x,y,w,h,now){
  const top=panel(x,y,w,h,'Queue')
+ // Expiry can shrink a scrolled queue between frames.
+ const rows=sh.queue.map(a=>{
+  const title=a.type==='alert'?a.tpl.title:a.type==='ask'?clients[a.client].host.split(' ')[0]+' has a question':'Case · '+sh.caseRow.title
+  return {a,title,ih:ui.textHeight(title,w-44,15,600)+40}
+ })
  ui.scroll('queue',x+8,top,w-16,h-(top-y)-8,yy=>{
   if(!sh.queue.length)return ui.text(sh.done?'Shift over. Finish the featured case to clock out.':'Quiet for now. New alerts appear here.',x+8,yy,w-16,{size:14,color:theme.muted})
-  for(const a of sh.queue){
-   const title=a.type==='alert'?a.tpl.title:a.type==='ask'?clients[a.client].host.split(' ')[0]+' has a question':'Case · '+sh.caseRow.title
+  for(const {a,title,ih} of rows){
    const sub=clients[a.client].short+' · '+(a.type==='alert'?'Alert':a.type==='ask'?'Question':'Featured case')
-   const ih=ui.textHeight(title,w-40,15,600)+40
    const selected=sel===a.id
    if(ui.button('q'+a.id,x+8,yy,w-16,ih,'',{selected})){sel=a.id;result=null;tab='alert';ui.resetScroll('detail')}
    ui.rect(x+8,yy,4,ih,kindColor(a),2)
@@ -453,7 +508,7 @@ function drawQueue(x,y,w,h,now){
    yy+=ih+8
   }
   return yy
- })
+ },{contentHeight:rows.reduce((height,row)=>height+row.ih+8,0)})
 }
 function drawDetail(x,y,w,h,now){
  const top=panel(x,y,w,h,'Alert'),a=sh.queue.find(q=>q.id===sel)
@@ -511,39 +566,73 @@ function drawDetail(x,y,w,h,now){
    if(on){const camp=a.camp,r=respond(sh,a,i);cue(r.kind==='fix'?'done':'held')
     result={title:t.title,good:r.kind==='fix',partial:r.kind==='weak',head:r.kind==='fix'?(camp?(camp.beaten?camp.actor+' gave up.':camp.actor+' pushed back.'):'Handled.'):r.kind==='weak'?'Partly handled.':'That made it worse.',text:r.outcome,more:r.kind!=='fix'?'Best call: '+t.fix[0]+'.':null}}})
   return yy
- })
+ },{key:result||[a?.id,a?.step].join('-')})
 }
-// The map: clients around Lantern, each attacker creeping inward along its
-// own line as it moves through the stages.
+// The map keeps short client names and stable campaign numbers. Put the
+// longer text in normal flowing rows so names never spill into the queue.
 function drawMap(x,y,w,h,now){
  const top=panel(x,y,w,h,'Clients')
- const mh=Math.max(220,Math.min(h-(top-y)-130,w*1.1)),cx=x+w/2,cy=top+mh/2,rx=w/2-30,ry=mh/2-26
- ctx.fillStyle='#ffffff08';for(let gx=x+12;gx<x+w-8;gx+=16)for(let gy=top;gy<top+mh;gy+=16)ctx.fillRect(gx,gy,1,1)
- const at=(i,f)=>{const a=-Math.PI/2+i*2*Math.PI/5;return [cx+Math.cos(a)*rx*f,cy+Math.sin(a)*ry*f]}
- ctx.strokeStyle='#2a3549';ctx.lineWidth=1
- clients.forEach((_,i)=>{const [px,py]=at(i,.52);ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(px,py);ctx.stroke()})
- ui.rect(cx-32,cy-14,64,28,'#1b2435',8);ui.text('Lantern',cx-32,cy-8,64,{size:12,weight:700,color:theme.gold,align:'center'})
- // Attack lines from the edge to the client.
- for(const k of sh.campaigns){
-  const i=k.client,same=sh.campaigns.filter(c=>c.client===i),n=same.indexOf(k),off=(n-(same.length-1)/2)*.16
-  const a=-Math.PI/2+i*2*Math.PI/5+off,ex=cx+Math.cos(a)*rx,ey=cy+Math.sin(a)*ry,[px,py]=at(i,.52)
-  const f=k.hit?1:k.stage/5,mx=ex+(px-ex)*f,my=ey+(py-ey)*f
-  ctx.setLineDash([3,4]);ctx.strokeStyle=k.beaten?'#2d5557':'#7a3b3b';ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(px,py);ctx.stroke();ctx.setLineDash([])
-  if(!k.beaten&&!k.hit&&!s.quiet){const t=(now/1400+n*.3)%1;ctx.fillStyle='#ff8f7d';ctx.fillRect(ex+(mx-ex)*t-1.5,ey+(my-ey)*t-1.5,3,3)}
-  ctx.save();ctx.translate(mx,my);ctx.rotate(Math.PI/4);ctx.fillStyle=k.beaten?'#2d5557':k.hit?theme.red:'#e0605a';ctx.fillRect(-6,-6,12,12);ctx.restore()
-  const lx=ex+(ex<cx?-4:4)
-  ui.font(11,700);ctx.fillStyle=k.beaten?'#5f8f8a':theme.red;ctx.textAlign=ex<cx-8?'right':ex>cx+8?'left':'center';ctx.textBaseline='middle'
-  ctx.fillText(k.actor,lx,ey+(ey<cy?-10:10));ctx.textAlign='left';ctx.textBaseline='top'
+ ui.text(sh.campaigns.length+' campaigns',x+80,y+12,w-94,{size:12,align:'right',color:theme.muted})
+ // Reserve whole three-line rows when possible. Longer names can wrap.
+ const viewport=h-(top-y)-8,minMap=180
+ const rows=Math.min(sh.campaigns.length,Math.floor((viewport-minMap-8)/66))
+ const compact=rows<1
+ const mh=compact?minMap:Math.min(300,viewport-8-rows*66)
+ const mw=Math.min(420,w-16),cx=x+w/2
+ const nodes=[[0,.29],[.33,.36],[.24,.70],[-.24,.70],[-.33,.36]]
+ const chip=Math.min(94,Math.floor(mw/3)-4)
+ function network(origin){
+  const cy=origin+mh/2
+  ui.rect(x+8,origin,w-16,mh,'#101725',8)
+  ctx.fillStyle='#ffffff17'
+  for(let gx=x+16;gx<x+w-10;gx+=16)for(let gy=origin+8;gy<origin+mh;gy+=16)ctx.fillRect(gx,gy+ui.oy,1,1)
+  const line=(a,b,c,d,color)=>{
+   ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(a,b+ui.oy);ctx.lineTo(c,d+ui.oy);ctx.stroke()
+  }
+  for(const [dx,dy] of nodes)line(cx,cy,cx+dx*mw,origin+dy*mh,theme.line)
+  ui.rect(cx-30,cy-12,60,24,'#312b26',12)
+  ui.text('Lantern',cx-30,cy-8,60,{size:12,weight:700,color:theme.gold,align:'center'})
+  clients.forEach((c,i)=>{
+   const [dx,dy]=nodes[i],px=cx+dx*mw,py=origin+dy*mh
+   const integ=sh.integrity[i],col=integ>70?theme.mint:integ>40?theme.amber:theme.red
+   const flash=sh.flash?.[i]&&now-sh.flash[i]<900&&!s.quiet
+   ui.rect(px-chip/2,py-14,chip,28,flash?'#5a1f1f':theme.raised,6)
+   ui.font(chip<80?11:12,600);ctx.fillStyle=theme.text;ctx.textBaseline='middle';ctx.textAlign='center'
+   ctx.fillText(c.short,px,py-3+ui.oy,chip-6);ctx.textAlign='left';ctx.textBaseline='top'
+   ui.bar(px-chip/2+6,py+7,chip-12,3,integ/100,col)
+   const incoming=sh.campaigns.filter(k=>k.client===i)
+   incoming.forEach((k,j)=>{
+    const ax=px+(j-(incoming.length-1)/2)*28
+    const start=origin+(dy<.5?13:mh-13),end=py+(dy<.5?-14:14)
+    const edge=end+(dy<.5?-11:11),ay=start+(edge-start)*(k.hit?1:k.stage/5)
+    const color=k.beaten?theme.mint:theme.red
+    ctx.setLineDash([3,3]);line(ax,start,ax,end,k.beaten?'#377668':'#985253');ctx.setLineDash([])
+    if(!k.beaten&&!k.hit&&!s.quiet)ui.rect(ax-1.5,ay+(end-ay)*((now/1400+j*.3)%1)-1.5,3,3,color,1)
+    badge(sh.campaigns.indexOf(k),ax,ay,color)
+   })
+  })
  }
- clients.forEach((c,i)=>{
-  const [px,py]=at(i,.52),integ=sh.integrity[i],col=integ>70?theme.mint:integ>40?theme.amber:theme.red
-  const flash=sh.flash?.[i]&&now-sh.flash[i]<900&&!s.quiet
-  ctx.beginPath();ctx.arc(px,py,15,0,7);ctx.fillStyle=flash?'#5a1f1f':'#141b29';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=col;ctx.stroke()
-  ui.text(c.short,px-50,py+18,100,{size:12,weight:700,color:theme.text,align:'center'})
-  ui.bar(px-24,py+35,48,4,integ/100,col)
- })
- let ly=top+mh+8
- for(const k of sh.campaigns){ly=ui.text(k.actor+' ('+k.type.toLowerCase()+') → '+clients[k.client].short+': '+(k.beaten?'gave up':k.hit?'hit':stageNames[k.stage]),x+14,ly,w-28,{size:13,color:k.beaten?theme.mint:k.hit?theme.red:theme.soft})+3}
+ function badge(i,px,py,color){
+  ui.rect(px-9,py-9,18,18,color,9)
+  ui.text(String(i+1),px-9,py-8,18,{size:11,weight:700,color:theme.ink,align:'center'})
+ }
+ // Keep the map fixed unless the remaining space cannot fit even one row.
+ if(!compact)network(top)
+ const listTop=compact?top:top+mh+8
+ ui.scroll('clients',x+8,listTop,w-16,y+h-listTop-8,yy=>{
+  if(compact){network(0);yy=mh+8}
+  sh.campaigns.forEach((k,i)=>{
+   const status=k.beaten?'Stopped':k.hit?'Hit':stageNames[k.stage]
+   const color=k.beaten?theme.mint:theme.red
+   const left=x+38,space=w-58
+   if(i)ui.rect(x+14,yy,w-34,1,theme.edge,0)
+   badge(i,x+22,yy+15,color)
+   yy=ui.text(k.actor,left,yy+5,space,{size:14,weight:700,color:theme.text})
+   yy=ui.text(clients[k.client].name,left,yy,space,{size:13})
+   yy=ui.text(k.type+' · '+status,left,yy+1,space,{size:12,color:k.beaten||k.hit?color:theme.muted})+5
+  })
+  return yy
+ },{key:compact,inputTop:top})
 }
 
 // ---------- Main loop ----------
