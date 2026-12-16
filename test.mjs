@@ -104,3 +104,36 @@ assert(!walkable(68,152))
 assert(!walkable(314,156))
 assert(!walkable(92,206,false,2))
 console.log('PASS',routes,'routes across office, parking lot and dock, including all task positions')
+
+// Night queue: every alert, noise and control names a real card, and a shift plays to the end.
+import * as S from './shift.js'
+import {alerts,noise,controls as ctrlList,campaigns} from './threats.js'
+import {validSave2,migrate} from './model.js'
+for(const [k,a] of Object.entries({...alerts,...noise})){
+ assert(cards.some(c=>c[1]===a.tag),'alert '+k+' tag '+a.tag)
+ for(const r of ['fix','weak','bad'])if(a[r])assert.equal(a[r].length,2,'alert '+k+' '+r)
+}
+for(const c of ctrlList)assert(cards.some(x=>x[1]===c.tag),'control '+c.id)
+for(const c of campaigns)for(const k of c.stages)assert(alerts[k],'campaign alert '+k)
+function play(skill,night){
+ const sh=S.createShift({night,cards,seed:night*13+skill*100,caseRow:{row:cases[night],client:1},story:night})
+ const r=S.rng(7);let steps=0
+ while(!sh.done&&steps++<5000){S.update(sh,.5)
+  if(sh.queue.length&&r()<.1){const a=sh.queue[0]
+   if(a.type==='alert'){S.tag(sh,a,skill?S.label(cards[a.card]):a.choices.find(x=>x!==S.label(cards[a.card])));const i=a.responses.findIndex(x=>x[0]==='fix');S.respond(sh,a,skill?i:(i+1)%3)}
+   else if(a.type==='ask')S.answer(sh,a,skill?cards[a.card][4]:a.choices.find(x=>x!==cards[a.card][4]))
+   else{a.picked=skill?cases[night][3].split(';'):[];S.submitCase(sh,a)}}}
+ assert(sh.done,'shift ends');return S.summary(sh)
+}
+for(const night of [1,3,6]){
+ const good=play(1,night),bad=play(0,night)
+ assert(good.rep>bad.rep,'skill earns more reputation on night '+night)
+ assert.equal(good.caseDone,'right');assert.equal(bad.caseDone,'wrong')
+ assert(good.campaigns.every(c=>!c.hit),'a perfect night stops every attack')
+}
+const base={v:2,night:1,story:0,rep:0,controls:[],trust:[70,70,70,70,70],seen:{},reviews:0,cal:[0,0],exams:[],focusBonus:0,history:[],volume:55}
+assert(validSave2(base,cards.length))
+assert(!validSave2({...base,trust:[70]},cards.length))
+const moved=migrate({seen:{3:{due:1,ivl:2}},reviews:4,story:12,trust:[1,2,3,4,5,6]},base)
+assert(validSave2(moved,cards.length));assert.deepEqual(moved.trust,[2,3,4,5,6]);assert.equal(moved.story,12)
+console.log('PASS night queue: alert tags resolve, nights 1, 3 and 6 play to the end, saves migrate')

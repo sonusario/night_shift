@@ -3,7 +3,6 @@
 // clouds) → room (static per site, windows left transparent) → room life
 // (monitors, panels) → people sorted by depth.
 import {route,walkable,stationsFor,stationAt,parkedCars} from './navigation.js'
-const canvas=document.querySelector('#world'),view=canvas.getContext('2d')
 const layer=()=>{const c=document.createElement('canvas');c.width=432;c.height=288;return c}
 const stage=layer()
 let g=stage.getContext('2d')
@@ -411,19 +410,11 @@ let x=212,y=208,path=[],done,quiet=false,focus=0
 let started=0,highlight=-1,lastFrame=0,stridePhase=0
 const walker={x:300,y:208,path:[],until:0,phase:0,last:0}
 const spots=[[212,208],[212,184],[312,176],[364,256],[64,272],[140,200],[300,200],[260,264],[120,264]]
-const pins=document.createElement('div')
-pins.id='stations'
-canvas.after(pins)
-let stations=[]
+let stations=[],labelText=[],onStation=()=>{}
 const shortcuts=['Talk','Records','LanternOS','Mastery','Reviews']
-const buttons=stationsFor(false).map((_,i)=>{
- const button=document.createElement('button')
- button.onclick=()=>window.interact(i)
- button.onfocus=()=>highlight=i
- button.onblur=()=>highlight=-1
- return button
-})
-
+// The game owns input and draws station labels; it registers what a
+// station does when the player arrives.
+export function setStationHandler(fn){onStation=fn}
 export function reset(){
  x=212;y=208;path=[];done=null
  Object.assign(walker,{x:300,y:200,path:[],until:performance.now()+2500})
@@ -435,22 +426,14 @@ export function setWorld(id,point,reduced,who,ext,action){
    site=id;outdoor=ext;guide=who;reset();paintSky();paintRoom();painted=true
    stations=stationsFor(outdoor)
    highlight=-1
-   pins.replaceChildren(...buttons.slice(0,stations.length))
-   stations.forEach(({pin:[u,v]},i)=>{
-     buttons[i].style.left=u/432*100+'%'
-     buttons[i].style.top=v/288*100+'%'
-   })
  }
  focus=point;quiet=reduced
- stations.forEach((_,i)=>{
-   const b=buttons[i]
-   const idleLabel=outdoor?(outdoor==='Parking lot'?'USB drive':'Clipboard'):shortcuts[i]
-   const label=i===point?action:i===0?who.split(' ')[0]:idleLabel
-   b.textContent=label
-   b.classList.toggle('objective',point===i)
-   b.setAttribute('aria-label',(point===i?'Objective · ':'')+label)
+ labelText=stations.map((_,i)=>{
+   const idle=outdoor?(outdoor==='Parking lot'?'USB drive':'Clipboard'):shortcuts[i]
+   return i===point?action:i===0?who.split(' ')[0]:idle
  })
 }
+export function setLabels(list){labelText=list}
 
 function move(u,v,callback){
  path=route([x,y],[u,v],outdoor,site)
@@ -459,6 +442,7 @@ function move(u,v,callback){
 }
 export function walk(i,cb){if(stations[i])move(...stations[i].stand,cb)}
 export function closest(){
+ if(!stations.length)return null
  return stations.map(({stand:[a,b]},i)=>[Math.hypot(a-x,b-y),i]).sort((a,b)=>a[0]-b[0])[0][1]
 }
 export function step(dx,dy){
@@ -470,23 +454,22 @@ export function step(dx,dy){
    path.push([u,v])
  }
 }
-function hit(e){
- const r=canvas.getBoundingClientRect()
- const u=(e.clientX-r.left)*432/r.width,v=(e.clientY-r.top)*288/r.height
+// Taps arrive in stage coordinates (0..432, 0..288).
+export function tap(u,v){
  const index=stationAt(stations,u,v)
- return {u,v,index}
-}
-canvas.onclick=e=>{
- const {u,v,index}=hit(e)
- if(index>=0)window.interact(index)
+ if(index>=0)walk(index,()=>onStation(index))
  else move(u,v)
+ return index
 }
-canvas.onpointermove=e=>{
- if(e.pointerType!=='mouse')return
- highlight=hit(e).index
- canvas.style.cursor=highlight<0?'crosshair':'pointer'
+export function hover(u,v){highlight=u==null?-1:stationAt(stations,u,v);return highlight}
+export function interactNearest(){const i=closest();if(i!=null)walk(i,()=>onStation(i))}
+export const moving=()=>path.length>0
+// Station labels for the game to draw: stage position, text, state.
+export function hud(){
+ const near=closest()
+ return stations.map(({stand:[a,c],pin:[u,v]},i)=>({x:u,y:v,text:labelText[i]||'',objective:i===focus,
+  near:highlight===i||(i===near&&Math.hypot(a-x,c-y)<16),behind:Math.abs(x-u)<45&&y>=v-22&&y<v+29}))
 }
-canvas.onpointerleave=()=>highlight=-1
 
 // Someone else on shift strolls between spots and pauses at each.
 function stroll(now){
@@ -503,10 +486,8 @@ function stroll(now){
  walker.until=now+walker.path.length*70+2500+hash(Math.floor(now/53))*4000
 }
 
-function tick(now){
- requestAnimationFrame(tick)
- if(!painted||document.hidden||now-lastFrame<30)return
- lastFrame=now
+export function render(now){
+ if(!painted)return stage
  // Advance one checked tile per 25ms, independent of the display refresh rate.
  const count=quiet?path.length:Math.min(path.length,Math.max(0,Math.floor((now-started)/25)))
  if(count){
@@ -531,16 +512,9 @@ function tick(now){
  actors.push([walker.y,()=>person(walker.x,walker.y,who,walker.path.length>0,blinkAt(2),walker.phase)])
  actors.push([y+.5,()=>{person(x,y,0,moving&&!quiet,blinkAt(3),stridePhase);for(let i=0;i<4;i++)line(x-4+i,y-39+i,9-i*2,light)}])
  actors.sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]())
- const near=closest()
- stations.forEach(({stand:[a,c],pin:[u,v]},i)=>{
-   const b=buttons[i]
-   b.classList.toggle('behind',Math.abs(x-u)<45&&y>=v-22&&y<v+29)
-   b.classList.toggle('near',highlight===i||(i===near&&Math.hypot(a-x,c-y)<16))
- })
- view.drawImage(stage,0,0)
  if(!path.length && done){const cb=done;done=null;cb()}
+ return stage
 }
-requestAnimationFrame(tick)
 
 // Lets the intro draw cast members with the same sprites.
 export function sprite(ctx,px,py,n,walking=false,phase=0,blink=false){const old=g;g=ctx;person(px,py,n,walking,blink,phase);g=old}

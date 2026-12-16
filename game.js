@@ -1,0 +1,500 @@
+// Night Shift: the whole game is drawn on one canvas. The office is the hub
+// between shifts; a shift is the live alert queue (shift.js).
+import {createUI,theme} from './ui.js'
+import * as world from './world.js'
+import {play,volume} from './sound.js'
+import {cases} from './cases.js'
+import {schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate} from './model.js'
+import {createShift,update,useTool,toolsFor,tag,respond,answer,submitCase,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT} from './shift.js'
+import {clients,tools,controls,campaigns,stageNames} from './threats.js'
+import {playIntro} from './intro.js'
+import {BUILD,version,checkUpdate,reloadApp,changeLog,REPO_URL,HUB_URL} from './about.js'
+
+const data=await fetch('./content.json').then(r=>r.json()),{cards,scenes,objectives}=data
+const canvas=document.getElementById('game'),live=document.getElementById('live')
+const ui=createUI(canvas,live),ctx=ui.ctx
+
+// ---------- Save ----------
+const KEY='lantern.v2'
+function fresh(){return {v:2,night:1,story:0,rep:0,controls:[],trust:clients.map(()=>70),seen:{},reviews:0,cal:[0,0],exams:[],focusBonus:0,intro:false,sound:true,volume:55,quiet:matchMedia('(prefers-reduced-motion: reduce)').matches,history:[]}}
+function load(){
+ try{const v2=JSON.parse(localStorage.getItem(KEY)||'null');if(v2&&validSave2(v2,cards.length))return v2}catch{}
+ try{const v1=JSON.parse(localStorage.getItem('lantern.v1')||'null');if(v1)return migrate(v1,fresh())}catch{}
+ return fresh()
+}
+let s=load()
+const save=()=>localStorage.setItem(KEY,JSON.stringify(s))
+save()
+const cue=name=>play(name,s.sound,s.volume??55)
+const pct=n=>Math.round(n)+'%',mean=a=>a.reduce((x,y)=>x+y,0)/(a.length||1)
+const due=()=>cards.map((_,i)=>i).filter(i=>s.seen[i]?.due<=Date.now())
+function grade(id,g){s.seen[id]=schedule(s.seen[id],g);s.reviews++}
+
+// ---------- Modal panels ----------
+// A panel is {title, draw(x,y,w) → bottom y, closable}. The top one gets input.
+const modals=[]
+let panelSeq=0
+function open(title,draw,opts={}){const m={title,draw,id:'p'+(panelSeq++),closable:true,...opts};modals.push(m);cue('open');return m}
+function close(){const m=modals.pop();m?.onClose?.()}
+function replace(title,draw,opts){modals.pop();return open(title,draw,opts)}
+function drawModal(){
+ const m=modals.at(-1);if(!m)return
+ ctx.fillStyle='#040812cc';ctx.fillRect(0,0,ui.W,ui.H)
+ const w=Math.min(ui.W-16,620),h=Math.min(ui.H-16,760),x=(ui.W-w)/2,y=(ui.H-h)/2
+ ui.rect(x,y,w,h,theme.panel,14);ui.stroke(x,y,w,h,theme.edge,14)
+ ui.text(m.title,x+18,y+16,w-90,{size:17,weight:700,color:theme.text})
+ if(m.closable&&ui.button('close',x+w-54,y+8,44,36,'✕',{kind:'quiet',align:'center',key:'Escape'}))return close()
+ ctx.fillStyle=theme.edge;ctx.fillRect(x,y+52,w,1)
+ ui.scroll(m.id,x+18,y+60,w-36,h-70,top=>m.draw(x+18,top,w-36)+16)
+ ui.say(m.title)
+}
+// Helpers for panel bodies.
+const P={
+ h:(t,x,y,w)=>ui.text(t,x,y,w,{size:20,weight:700,color:theme.text,lh:1.25})+8,
+ p:(t,x,y,w,o={})=>ui.text(t,x,y,w,{size:15,...o})+10,
+ small:(t,x,y,w,color=theme.muted)=>ui.text(t,x,y,w,{size:13,color})+8,
+ btn:(id,t,x,y,w,o={})=>{const h=ui.buttonHeight(t,w,15,o.sub);const on=ui.button(id,x,y,w,h,t,o);return [on,y+h+8]}
+}
+
+// ---------- Hub (the office) ----------
+const stationNames=['Priya','Records','Start shift','Controls','Drills']
+world.setWorld(0,2,s.quiet,'Priya Raman',null,'Start shift')
+world.setLabels(stationNames)
+world.setStationHandler(i=>[briefing,records,shiftIntro,controlsPanel,drills][i]())
+let lastStep=0
+function heldDir(){
+ const k=ui.keysDown
+ if(k.has('w')||k.has('arrowup'))return [0,-1]
+ if(k.has('s')||k.has('arrowdown'))return [0,1]
+ if(k.has('a')||k.has('arrowleft'))return [-1,0]
+ if(k.has('d')||k.has('arrowright'))return [1,0]
+ return null
+}
+function topBar(left,right){
+ ui.rect(0,0,ui.W,48,'#101521',0);ctx.fillStyle=theme.edge;ctx.fillRect(0,48,ui.W,1)
+ ui.text(left,14,14,ui.W*.55,{size:16,weight:700,color:theme.text})
+ return right
+}
+function drawHub(now){
+ const portrait=ui.H>ui.W*1.1,touch=ui.touch
+ topBar('Night '+s.night+' · '+rank())
+ ui.font(14,600);ctx.fillStyle=theme.gold;ctx.textAlign='right';ctx.fillText(s.rep+' reputation',ui.W-64,17);ctx.textAlign='left'
+ if(ui.button('menu',ui.W-52,6,44,36,'☰',{kind:'quiet',align:'center',key:'m'}))menu()
+ const padH=touch&&portrait?190:0,hintH=52
+ const aw0=ui.W,ah0=ui.H-49-hintH-padH,scale=Math.min(aw0/432,ah0/288),aw=432*scale,ah=288*scale,ax=(ui.W-aw)/2,ay=49+(ah0-ah)/2
+ const stage=world.render(now)
+ ctx.imageSmoothingEnabled=false;ctx.drawImage(stage,ax,ay,aw,ah);ctx.imageSmoothingEnabled=true
+ // Walking: keys, the on-screen pad, or dragging on the room.
+ let dir=modals.length?null:heldDir()
+ const p=ui.pointer
+ if(!modals.length&&p&&p.sx>=ax&&p.sx<=ax+aw&&p.sy>=ay&&p.sy<=ay+ah&&p.moved&&!p.pad){p.joy=true;const dx=p.x-p.sx,dy=p.y-p.sy;if(Math.hypot(dx,dy)>14)dir=Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)]}
+ // Station labels drawn in the canvas.
+ world.hud().forEach((l,i)=>{
+  const x=ax+l.x*scale,y=ay+l.y*scale
+  ui.font(13,700);const tw=ctx.measureText(l.text).width+18,h=26,bx=x-tw/2,by=y-h-6
+  ctx.globalAlpha=l.behind?.35:1
+  ui.rect(bx,by,tw,h,l.objective?theme.gold:'#101627ee',6);ui.stroke(bx,by,tw,h,l.near?theme.mint:l.objective?'#ffe1a2':'#92a8c1',6)
+  ctx.fillStyle=l.objective?theme.ink:l.near?theme.mint:'#f1f6ff';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(l.text,x,by+h/2+1);ctx.textAlign='left';ctx.textBaseline='top'
+  ctx.beginPath();ctx.moveTo(x-5,by+h);ctx.lineTo(x+5,by+h);ctx.lineTo(x,by+h+6);ctx.fillStyle=l.objective?theme.gold:'#b9c8dd';ctx.fill()
+  ctx.globalAlpha=1
+  if(ui.hit('st'+i,bx-4,by-6,tw+8,h+12))world.walk(i,()=>[briefing,records,shiftIntro,controlsPanel,drills][i]())
+ })
+ const t=ui.tap
+ if(t&&ui.hit('room',ax,ay,aw,ah,{focusable:false}))world.tap((t.x-ax)/scale,(t.y-ay)/scale)
+ // Hint line.
+ const hy=ay+ah+8,d=due().length
+ ui.text(s.night===1&&!s.history.length?'Walk to Priya for your briefing, then to the console to start your first shift.':'Console: start the shift. Whiteboard: deploy controls. Desk: drills'+(d?' ('+d+' due)':'')+'.',14,hy,ui.W-28,{size:14,color:theme.muted,align:'center'})
+ // Touch pad.
+ if(touch){
+  const r=portrait?62:52,cx=portrait?24+r*1.5:18+r*1.5,cy=portrait?ui.H-padH/2:ui.H-r*1.5-14
+  ctx.globalAlpha=portrait?1:.75
+  const dirs=[[0,-1,'▲'],[0,1,'▼'],[-1,0,'◀'],[1,0,'▶']]
+  for(const [dx,dy,ch] of dirs){const bx=cx+dx*r-r/2,by=cy+dy*r-r/2
+   const held=p&&p.sx>=bx&&p.sx<=bx+r&&p.sy>=by&&p.sy<=by+r
+   if(held&&!modals.length){p.pad=true;p.joy=true;dir=[dx,dy]}
+   ui.rect(bx,by,r,r,held?'#26354a':'#1b2435e0',10);ui.stroke(bx,by,r,r,theme.line,10)
+   ui.font(18,700);ctx.fillStyle=theme.soft;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(ch,bx+r/2,by+r/2);ctx.textAlign='left';ctx.textBaseline='top'}
+  const ar=portrait?84:72,axx=ui.W-ar-24,ayy=cy-ar/2
+  if(ui.button('act',axx,ayy,ar,ar,'Use',{kind:'primary',align:'center',size:17}))world.interactNearest()
+  ctx.globalAlpha=1
+ }
+ if(dir&&now-lastStep>70){world.step(...dir);lastStep=now}
+ if(!modals.length&&(ui.key==='e'||ui.key==='E'||(ui.key==='Enter'&&!ui.focus))){ui.key=null;world.interactNearest()}
+}
+
+const rank=()=>{const t=s.history.reduce((a,h)=>a+h.rep,0);return ['Analyst I','Analyst II','Senior analyst','Lead analyst','Shift lead'][[40,120,260,480].filter(x=>t>=x).length]}
+// ---------- Hub panels ----------
+const clientOf=i=>{const k=['Harbor','Copperline','Brightwater','Paperkite','Ridgeway'].indexOf(scenes[i].site);return k<0?(s.night%5):k}
+function storyCase(){if(s.story>=40)return null;const sc=scenes[s.story];return {row:cases[s.story],client:clientOf(s.story),id:sc.id,title:sc.title,summary:sc.summary}}
+function outlook(){return Math.min(5,1+Math.floor((s.night+1)/2))}
+function briefing(){
+ const c=storyCase()
+ open('Priya · shift briefing',(x,y,w)=>{
+  y=P.h(s.night===1&&!s.history.length?'Welcome to nights.':'Night '+s.night+'.',x,y,w)
+  if(s.night===1&&!s.history.length){
+   y=P.p('“We watch five clients overnight. Alerts land in the queue at the console. Each one is either an attacker moving toward a client, or noise.',x,y,w)
+   y=P.p('Read the evidence. Pull logs or trace the source if you need more, which costs focus. Tag what it is, then make the call. Get it right and the attacker loses ground. Get it wrong, or let it sit, and they move closer to hitting the client.',x,y,w)
+   y=P.p('Clients will message you questions too. Answer them fast. Each night there is also one bigger case to work through.”',x,y,w)
+  }else y=P.p('“Expect '+outlook()+' attacker group'+(outlook()>1?'s':'')+' tonight. Whatever you get wrong comes back in drills.”',x,y,w)
+  if(c){y+=4;y=P.small('Tonight’s case · '+c.id+' · '+clients[c.client].name,x,y,w,theme.gold);y=P.p(c.title+'. '+c.summary+'.',x,y,w)}
+  else y=P.p('The campaign cases are done. Free shifts keep the attackers coming.',x,y,w)
+  const [on,ny]=P.btn('go','Got it',x,y+6,w,{kind:'primary'});if(on)close();return ny
+ })
+}
+function shiftIntro(){
+ open('LanternOS · SOC console',(x,y,w)=>{
+  y=P.h('Start night '+s.night+'?',x,y,w)
+  y=P.p('The shift runs from 22:00 to 06:00, about six minutes. You start with '+(6+s.focusBonus)+' focus'+(s.focusBonus?' ('+s.focusBonus+' from drills)':'')+'. Each drill card you work before a shift adds one, up to six.',x,y,w)
+  if(s.controls.length)y=P.small('Deployed: '+s.controls.map(id=>controls.find(c=>c.id===id).name).join(', '),x,y,w,theme.mint)
+  const [on,ny]=P.btn('start','Start shift',x,y+6,w,{kind:'primary',key:'Enter'});if(on){close();startShift()}return ny
+ })
+}
+function controlsPanel(){
+ open('Whiteboard · controls',(x,y,w)=>{
+  y=P.p('Deploy controls with reputation. They change what attackers can do on every shift. To deploy one you have to explain it to Priya.',x,y,w)
+  y=P.small('Reputation: '+s.rep,x,y,w,theme.gold)
+  for(const c of controls){
+   const owned=s.controls.includes(c.id)
+   y=ui.text(c.name,x,y,w,{size:16,weight:700,color:owned?theme.mint:theme.text})+2
+   y=P.small(c.effect,x,y,w,theme.soft)
+   if(owned)y=P.small('Deployed',x,y-4,w,theme.mint)
+   else{const [on,ny]=P.btn('dep'+c.id,'Deploy · '+c.cost+' reputation',x,y-2,Math.min(w,260),{disabled:s.rep<c.cost});if(on)deploy(c);y=ny}
+   y+=6
+  }
+  return y
+ })
+}
+function deploy(c){
+ const id=data.cards.findIndex(k=>k[1]===c.tag),choices=answerChoices(cards,id)
+ let picked=null
+ open('Priya · '+c.name,(x,y,w)=>{
+  y=P.p('“Before we roll this out, tell me what it is.”',x,y,w)
+  y=ui.text(cards[id][3],x,y,w,{size:18,weight:700,color:theme.text})+12
+  choices.forEach((ch,i)=>{
+   const right=ch===cards[id][4],sel=picked!=null
+   const [on,ny]=P.btn('c'+i,(i+1)+'. '+ch,x,y,w,{key:String(i+1),selected:sel&&right,disabled:sel&&!right&&picked!==ch});y=ny
+   if(on&&!sel){picked=ch;grade(id,right?2:0);if(right){s.rep-=c.cost;s.controls.push(c.id);cue('done')}else cue('held');save()}
+  })
+  if(picked!=null){
+   y=P.p(picked===cards[id][4]?'Deployed. '+c.effect:'“Not quite. It’s '+cards[id][4]+'. Read up and try again later, no charge.”',x,y+4,w,{color:picked===cards[id][4]?theme.mint:theme.red})
+   const [on,ny]=P.btn('ok','Back to the whiteboard',x,y,w,{kind:'primary'});if(on)close();y=ny
+  }
+  return y
+ })
+}
+
+// Card rounds: self-graded drills, or multiple choice for practice exams.
+function round(title,ids,{mode='self',timed=false,onDone}={}){
+ let k=0,shown=false,picked=null,results=[],end=timed?Date.now()+90*60000:null,sel=new Set()
+ const next=()=>{k++;shown=false;picked=null;sel=new Set();ui.resetScroll(m.id);if(k>=ids.length||end&&Date.now()>end){close();onDone?.(results)}}
+ let choices=null
+ const m=open(title,(x,y,w)=>{
+  if(k>=ids.length)return y
+  const id=ids[k]
+  let head=(k+1)+' of '+ids.length;if(end){const t=Math.max(0,Math.ceil((end-Date.now())/1000));head+=' · '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0');if(!t){next();return y}}
+  y=P.small(head,x,y,w)
+  ui.bar(x,y,w,4,k/ids.length,theme.mint);y+=14
+  if(id<0){ // performance task from a case
+   const [app,ev,goal,yes,no,why]=cases[-1-id]
+   const acts=choices||(choices=shuffle([...yes.split(';'),...no.split(';')]))
+   y=P.small(app,x,y,w,theme.mint);y=ui.text(goal,x,y,w,{size:18,weight:700,color:theme.text})+8;y=P.p(ev,x,y,w)
+   acts.forEach((a,i)=>{const [on,ny]=P.btn('t'+i,(sel.has(a)?'☑ ':'☐ ')+a,x,y,w,{selected:sel.has(a)});y=ny;if(on)sel.has(a)?sel.delete(a):sel.add(a)})
+   const [on,ny]=P.btn('sub','Submit',x,y+4,w,{kind:'primary',disabled:!sel.size});y=ny
+   if(on){const ok=yes.split(';').every(a=>sel.has(a))&&!no.split(';').some(a=>sel.has(a));results.push({id,ok,x:[...sel].join(', ')});choices=null;next()}
+   return y
+  }
+  const [o,concept,,q,a]=cards[id]
+  y=P.small('Objective '+o+' · '+objectives[o],x,y,w)
+  y=ui.text(q,x,y,w,{size:19,weight:700,color:theme.text,lh:1.3})+14
+  if(mode==='self'){
+   if(!shown){const [on,ny]=P.btn('rev','Show answer',x,y,w,{kind:'primary',key:' '});if(on){shown=true;cue('turn')}return ny}
+   y=ui.text(a,x,y,w,{size:20,weight:700,color:theme.mint})+4;y=P.small(concept,x,y,w)
+   y=P.p('How well did you remember it?',x,y,w)
+   const bw=(w-24)/4;['Again','Hard','Good','Easy'].forEach((g,i)=>{
+    const d=schedule(s.seen[id],i).interval,sub=i===0?'10 min':d<1?Math.round(d*24)+' h':Math.round(d*10)/10+' d'
+    if(ui.button('g'+i,x+i*(bw+8),y,bw,56,g,{sub,align:'center',key:String(i+1),selected:i===2})){grade(id,i);s.focusBonus=Math.min(6,s.focusBonus+1);save();results.push({id,ok:i>=2});next()}
+   });return y+64
+  }
+  const opts=choices||(choices=answerChoices(cards,id))
+  opts.forEach((c,i)=>{const [on,ny]=P.btn('o'+i,(i+1)+'. '+c,x,y,w,{key:String(i+1)});y=ny
+   if(on){results.push({id,ok:c===a,x:c});choices=null;next()}})
+  const [sk,ny]=P.btn('skip','Skip',x,y+4,Math.min(w,160),{kind:'quiet'});if(sk){results.push({id,ok:false,x:'Skipped'});choices=null;next()}
+  return ny
+ })
+}
+function drills(){
+ open('Review desk · drills',(x,y,w)=>{
+  const d=due(),unseen=cards.map((_,i)=>i).filter(i=>!s.seen[i]?.last)
+  y=P.h(d.length+' due',x,y,w)
+  y=P.p('Rate yourself honestly. Every card you work adds one focus to your next shift, whatever you rate it, up to six. Focus bonus now: '+s.focusBonus+'.',x,y,w)
+  y=P.small((cards.length-unseen.length)+' of '+cards.length+' concepts seen · '+s.reviews+' reviews',x,y,w)
+  const go=(id,t,list)=>{const [on,ny]=P.btn(id,t,x,y,w,{kind:id==='due'?'primary':''});y=ny;if(on)round('Drill',list.slice(0,10),{onDone:r=>done(r)})}
+  const done=r=>open('Drill done',(x,y,w)=>{y=P.h(r.length+' cards',x,y,w);y=P.p(r.filter(z=>z.ok).length+' remembered. Focus bonus for the next shift: '+s.focusBonus+'.',x,y,w);const [on,ny]=P.btn('ok','Done',x,y,w,{kind:'primary'});if(on)close();return ny})
+  if(d.length)go('due','Work due cards',shuffle(d))
+  if(unseen.length)go('new','Learn new concepts',shuffle(unseen))
+  go('weak','Weakest concepts',shuffle(cards.map((_,i)=>i)).sort((a,b)=>mastery(s.seen[a])-mastery(s.seen[b])))
+  go('ports','Ports',shuffle(cards.map((_,i)=>i).filter(i=>cards[i][1].endsWith(' port'))))
+  return y
+ })
+}
+const domains=['General security concepts','Threats and mitigations','Security architecture','Security operations','Program management'],weights=[12,22,18,28,20]
+function records(){
+ open('Records · mastery and practice',(x,y,w)=>{
+  const objIDs=Object.keys(objectives),score=o=>mean(cards.map((_,i)=>i).filter(i=>cards[i][0]===o).map(i=>mastery(s.seen[i])))
+  const sc=domains.map((_,j)=>mean(objIDs.filter(o=>+o[0]===j+1).map(score))),ready=sc.reduce((a,v,j)=>a+v*weights[j]/100,0)
+  y=P.h(pct(ready)+' readiness',x,y,w)
+  y=P.small('Weighted by exam domain, from recall, shifts and repetition. Not a prediction of your exam score.',x,y,w)
+  domains.forEach((d,j)=>{y=ui.text(d+' · '+pct(sc[j]),x,y,w,{size:14,color:theme.soft})+4;ui.bar(x,y,w,6,sc[j]/100,theme.mint);y+=16})
+  y+=8;y=ui.text('Practice exams',x,y,w,{size:17,weight:700,color:theme.text})+8
+  const exam=(id,t,list,timed)=>{const [on,ny]=P.btn(id,t,x,y,w);y=ny;if(on)round(t,list,{mode:'choice',timed,onDone:r=>report(t,list,r)})}
+  exam('quick','Quick quiz · 10',shuffle(cards.map((_,i)=>i)).sort((a,b)=>mastery(s.seen[a])-mastery(s.seen[b])).slice(0,10))
+  exam('full','Full exam · 90 questions, 90 minutes',fullExam(cards),true)
+  domains.forEach((d,j)=>exam('d'+j,d+' · 25',domainPool(cards,j).slice(0,25)))
+  if(s.exams.length){y=P.small('Recent: '+s.exams.slice(-4).reverse().map(e=>e.name+' '+e.score+'/'+e.total).join(' · '),x,y+4,w)}
+  return y
+ })
+}
+function report(name,list,results){
+ const score=results.filter(r=>r.ok).length
+ s.exams.push({name,score,total:list.length});s.exams=s.exams.slice(-20)
+ for(const r of results)if(r.id>=0)grade(r.id,r.ok?2:0)
+ save()
+ open('Practice report',(x,y,w)=>{
+  y=P.h(score+' / '+list.length+' · '+pct(100*score/list.length),x,y,w)
+  y=P.small('Missed items are scheduled for drills.',x,y,w)
+  for(const r of results.filter(r=>!r.ok)){
+   const q=r.id<0?cases[-1-r.id][2]:cards[r.id][3],a=r.id<0?cases[-1-r.id][3].split(';').join(' · '):cards[r.id][4]
+   y=ui.text(q,x,y,w,{size:14,weight:600,color:theme.text})+2;y=P.small('You: '+r.x,x,y,w);y=ui.text(a,x,y-4,w,{size:14,color:theme.mint})+10
+  }
+  const [on,ny]=P.btn('ok','Done',x,y,w,{kind:'primary'});if(on)close();return ny
+ })
+}
+let updMsg='Version '+version(BUILD),log=null
+function menu(){
+ open('Menu',(x,y,w)=>{
+  if(mode==='shift'){const [r,ny]=P.btn('resume','Resume shift',x,y,w,{kind:'primary'});y=ny;if(r)close()
+   const [l,ny2]=P.btn('leave','End the shift now',x,y,w);y=ny2;if(l){close();sh.t=SHIFT}}
+  const toggle=(id,t,k)=>{const [on,ny]=P.btn(id,t+(s[k]?': on':': off'),x,y,w);y=ny;if(on){s[k]=!s[k];if(k==='sound')volume(s.sound,s.volume);if(k==='quiet')world.setWorld(0,2,s.quiet,'Priya Raman',null,'Start shift'),world.setLabels(stationNames);save()}}
+  toggle('snd','Sound','sound');toggle('rm','Reduce motion','quiet')
+  const bw=(w-8)/2
+  y=P.small('Effects volume: '+(s.volume??55)+'%',x,y,w)
+  if(ui.button('vd',x,y,bw,44,'Quieter',{align:'center'})){s.volume=Math.max(0,(s.volume??55)-10);volume(s.sound,s.volume);cue('tap');save()}
+  if(ui.button('vu',x+bw+8,y,bw,44,'Louder',{align:'center'})){s.volume=Math.min(100,(s.volume??55)+10);volume(s.sound,s.volume);cue('tap');save()}
+  y+=52
+  let [on,ny]=P.btn('intro','Replay intro',x,y,w);y=ny;if(on){modals.length=0;intro()}
+  ;[on,ny]=P.btn('exp','Export save file',x,y,w);y=ny;if(on)exportSave()
+  ;[on,ny]=P.btn('imp','Import save file',x,y,w);y=ny;if(on)importSave()
+  y+=8;y=ui.text('About Night Shift',x,y,w,{size:17,weight:700,color:theme.text})+6
+  y=P.p('An independent Security+ SY0-701 study game. Progress is saved in this browser only.',x,y,w)
+  ;[on,ny]=P.btn('repo','Source on GitHub ↗',x,y,w);y=ny;if(on)window.open(REPO_URL,'_blank','noopener')
+  ;[on,ny]=P.btn('hub','More projects ↗',x,y,w);y=ny;if(on)window.open(HUB_URL,'_blank','noopener')
+  if(ui.button('chk',x,y,bw,48,'Check for update',{align:'center'})){updMsg='Checking…';checkUpdate().then(r=>updMsg=r.state==='new'?'Version '+r.version+' is ready. Reload to start using it.':r.state==='current'?'Up to date · version '+r.version+'.':r.state==='file'?'Opened from a file: Reload picks up any changes.':'Couldn’t reach the site. Try again when online.')}
+  if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
+  y+=56;y=P.small(updMsg,x,y,w,theme.soft)
+  y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  if(!log){log=[];changeLog().then(l=>log=l).catch(()=>log=null)}
+  if(!log||!log.length)y=P.small(log?'Loading…':'Couldn’t load the change log.',x,y,w)
+  else for(const [date,url,text] of log){ui.font(13,400);ctx.fillStyle=theme.muted;ctx.textBaseline='top';ctx.fillText(date,x,y+ui.oy);const ny=ui.text(text,x+92,y,w-92,{size:13,color:theme.mint});if(ui.hit('log'+url,x+92,y,w-92,ny-y,{focusable:false}))window.open(url,'_blank','noopener');y=ny+6}
+  return y
+ })
+}
+function exportSave(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.download='night-shift-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function importSave(){const f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=async()=>{
+ try{let t=JSON.parse(await f.files[0].text());if(t.v===1)t=migrate(t,fresh());if(!validSave2(t,cards.length))throw Error()
+  open('Replace progress?',(x,y,w)=>{y=P.p('This replaces the progress saved in this browser.',x,y,w);const [on,ny]=P.btn('yes','Replace',x,y,w,{kind:'primary'});if(on){localStorage.setItem(KEY,JSON.stringify(t));location.reload()};const [no,n2]=P.btn('no','Cancel',x,ny,w);if(no)close();return n2})
+ }catch{open('Import failed',(x,y,w)=>P.p('That file is not a valid Night Shift save.',x,y,w))}};f.click()}
+
+// ---------- Shift ----------
+let shake=-1e9,mode='hub',sh=null,sel=null,tab='queue',result=null,seenLog=0,toasts=[],lastNow=performance.now()
+function startShift(){
+ const c=storyCase()
+ sh=createShift({night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?s.story:null,focusBonus:s.focusBonus})
+ mode='shift';sel=null;tab='queue';result=null;seenLog=0;toasts=[];cue('finish')
+ if(!s.history.length)open('How the console works',(x,y,w)=>{
+  y=P.p('1. Pick an alert from the queue.',x,y,w);y=P.p('2. Read the evidence. Tools reveal more for one focus each.',x,y,w)
+  y=P.p('3. Tag what it is. A wrong tag costs a focus and the card comes back in drills.',x,y,w)
+  y=P.p('4. Make the call. Right calls push the attacker back. Wrong calls or waiting too long let them advance.',x,y,w)
+  y=P.p('The map shows each attacker’s progress toward impact. The clock is paused while this panel is open.',x,y,w,{color:theme.muted})
+  const [on,ny]=P.btn('go','Clock in',x,y,w,{kind:'primary',key:'Enter'});if(on)close();return ny
+ })
+}
+const kindColor=a=>a.type==='case'?theme.gold:a.type==='ask'?theme.mint:'#7fa8ff'
+function finishShift(){
+ const sum=summary(sh)
+ for(const [id,g] of sh.reviews)grade(id,g)
+ clients.forEach((_,i)=>s.trust[i]=Math.max(0,Math.min(100,s.trust[i]+sum.trust[i])))
+ s.rep+=sum.rep;if(sum.caseDone)s.story=Math.min(40,s.story+1)
+ s.history.push({night:s.night,rep:sum.rep,handled:sum.handled,right:sum.right,stopped:sum.stopped,impacts:sum.impacts,case:sum.caseDone});s.history=s.history.slice(-60)
+ s.night++;s.focusBonus=0;s.cal[0]+=sum.tagsRight;s.cal[1]+=sum.tags;save()
+ mode='hub';cue('finish')
+ open('Shift report · night '+(s.night-1),(x,y,w)=>{
+  y=P.h(sum.impacts?sum.impacts+' client'+(sum.impacts>1?'s':'')+' hit':'No client was hit',x,y,w)
+  y=P.p(sum.handled+' alerts handled, '+sum.accuracy+'% right. Tags '+sum.tagAccuracy+'% right. '+sum.answered+' of '+sum.asked+' client questions answered. '+sum.expired+' items expired.',x,y,w)
+  y=P.small('+'+sum.rep+' reputation · '+s.rep+' total',x,y,w,theme.gold)
+  for(const c of sum.campaigns)y=P.small(c.actor+' at '+clients[c.client].short+': '+(c.beaten?'gave up':c.hit?'hit the client':'reached '+stageNames[c.stage].toLowerCase()),x,y,w,c.beaten?theme.mint:c.hit?theme.red:theme.soft)
+  if(sum.caseDone)y=P.small('Featured case '+(sum.caseDone==='right'?'closed correctly.':'closed with mistakes. The rationale is in the queue history.'),x,y,w,sum.caseDone==='right'?theme.mint:theme.amber)
+  y=P.small(sh.reviews.length+' concepts graded tonight. Wrong tags and answers come back in drills.',x,y,w)
+  const [on,ny]=P.btn('ok','Back to the office',x,y+4,w,{kind:'primary',key:'Enter'});if(on)close();return ny
+ },{onClose:()=>{sh=null}})
+}
+function drawShift(now){
+ const dt=Math.min(.25,(now-lastNow)/1000)
+ if(!modals.length&&!document.hidden&&!sh.done)update(sh,dt)
+ if(sh.done&&!modals.length&&!sh.queue.some(a=>a.type==='case'))return finishShift()
+ for(;seenLog<sh.log.length;seenLog++){const l=sh.log[seenLog];toasts.push({...l,until:now+4000});cue(l.tone==='bad'?'held':l.tone==='good'?'done':'tap')
+  if(l.tone==='bad'&&l.client!=null){(sh.flash||(sh.flash={}))[l.client]=now;shake=now}}
+ if(!s.quiet&&now-shake<350){const k=(1-(now-shake)/350)*5;ctx.translate((Math.random()-.5)*k,(Math.random()-.5)*k)}
+ // Top bar: clock, focus, reputation, menu.
+ topBar('')
+ ui.font(20,700,ui.mono);ctx.fillStyle=theme.text;ctx.textBaseline='top';ctx.fillText(clockAt(sh.t),14,12)
+ ui.font(14,600);ctx.fillStyle=theme.mint;ctx.fillText('Focus '+Math.floor(sh.focus),100,16);ctx.fillStyle=theme.gold;ctx.fillText('Rep +'+sh.rep,186,16)
+ if(sh.streak>=3){ctx.fillStyle=theme.text;ctx.fillText('Streak '+sh.streak+' · ×'+mult(sh),262,16)}
+ const bx=sh.streak>=3?390:270;ui.bar(bx,21,Math.max(30,ui.W-bx-70),5,sh.t/SHIFT,'#4b5d80')
+ if(ui.button('menu',ui.W-52,6,44,36,'❚❚',{kind:'quiet',align:'center',key:'Escape'}))menu()
+ const wide=ui.W>=760,top=56
+ if(wide){
+  const mw=Math.min(340,Math.max(250,ui.W*.27)),qw=Math.min(340,Math.max(250,ui.W*.27))
+  drawMap(8,top,mw-8,ui.H-top-8,now);drawQueue(mw+8,top,qw-8,ui.H-top-8,now);drawDetail(mw+qw+8,top,ui.W-mw-qw-16,ui.H-top-8,now)
+ }else{
+  const tabs=[['queue','Queue ('+sh.queue.length+')'],['alert','Alert'],['map','Map']],tw=(ui.W-16)/3
+  tabs.forEach(([k,t],i)=>{if(ui.button('tab'+k,8+i*tw,top,tw-6,40,t,{align:'center',selected:tab===k,size:14}))tab=k})
+  if(ui.swipe){const i=tabs.findIndex(t=>t[0]===tab);tab=tabs[Math.max(0,Math.min(2,i+(ui.swipe==='left'?1:-1)))][0]}
+  const y=top+48,h=ui.H-y-8
+  if(tab==='queue')drawQueue(8,y,ui.W-16,h,now);else if(tab==='alert')drawDetail(8,y,ui.W-16,h,now);else drawMap(8,y,ui.W-16,h,now)
+ }
+ toasts=toasts.filter(t=>t.until>now)
+ toasts.slice(-2).forEach((t,i,a)=>{const w=Math.min(ui.W-24,520),h=ui.textHeight(t.text,w-24,14)+16,x=(ui.W-w)/2,y=ui.H-16-(a.length-i)*(h+8)
+  ui.rect(x,y,w,h,'#0b1021f0');ui.stroke(x,y,w,h,t.tone==='bad'?theme.red:t.tone==='good'?theme.mint:t.tone==='warn'?theme.amber:theme.line);ui.text(t.text,x+12,y+8,w-24,{size:14,color:theme.text})})
+}
+function panel(x,y,w,h,title){ui.rect(x,y,w,h,theme.panel,12);ui.text(title,x+14,y+12,w-28,{size:13,weight:700,color:theme.muted});return y+38}
+function drawQueue(x,y,w,h,now){
+ const top=panel(x,y,w,h,'Queue')
+ ui.scroll('queue',x+8,top,w-16,h-(top-y)-8,yy=>{
+  if(!sh.queue.length)return ui.text(sh.done?'Shift over. Finish the featured case to clock out.':'Quiet for now. New alerts appear here.',x+8,yy,w-16,{size:14,color:theme.muted})
+  for(const a of sh.queue){
+   const title=a.type==='alert'?a.tpl.title:a.type==='ask'?clients[a.client].host.split(' ')[0]+' has a question':'Case · '+sh.caseRow.title
+   const sub=clients[a.client].short+' · '+(a.type==='alert'?'Alert':a.type==='ask'?'Question':'Featured case')
+   const ih=ui.textHeight(title,w-40,15,600)+40
+   const selected=sel===a.id
+   if(ui.button('q'+a.id,x+8,yy,w-16,ih,'',{selected})){sel=a.id;result=null;tab='alert';ui.resetScroll('detail')}
+   ui.rect(x+8,yy,4,ih,kindColor(a),2)
+   ui.text(title,x+22,yy+8,w-44,{size:15,weight:600,color:theme.text})
+   ui.text(sub,x+22,yy+ih-26,w-44,{size:12,color:theme.muted})
+   const left=1-(sh.t-a.born)/a.ttl;ui.bar(x+22,yy+ih-8,w-44,3,left,left<.3?theme.red:theme.amber,'#ffffff12')
+   yy+=ih+8
+  }
+  return yy
+ })
+}
+function drawDetail(x,y,w,h,now){
+ const top=panel(x,y,w,h,'Alert'),a=sh.queue.find(q=>q.id===sel)
+ ui.scroll('detail',x+14,top,w-28,h-(top-y)-10,yy=>{
+  const X=x+14,W=w-28
+  if(result){
+   yy=ui.text(result.title,X,yy,W,{size:19,weight:700,color:theme.text})+8
+   yy=ui.text(result.head,X,yy,W,{size:16,weight:700,color:result.good?theme.mint:result.partial?theme.amber:theme.red})+6
+   yy=P.p(result.text,X,yy,W)
+   if(result.more)yy=P.small(result.more,X,yy,W)
+   const [on,ny]=P.btn('nextq','Next in queue',X,yy+4,W,{kind:'primary',key:'Enter'});if(on){result=null;const n=sh.queue[0];sel=n?.id??null;if(!n)tab='queue'}
+   return ny
+  }
+  if(!a)return ui.text(sh.queue.length?'Pick an item from the queue.':'Nothing selected.',X,yy,W,{size:14,color:theme.muted})
+  const left=1-(sh.t-a.born)/a.ttl
+  if(a.type==='ask'){
+   const [o,,,q,ans]=cards[a.card],host=clients[a.client].host
+   yy=P.small(host+' · '+clients[a.client].name,X,yy,W,theme.mint);ui.bar(X,yy,W,4,left,left<.3?theme.red:theme.amber);yy+=12
+   yy=ui.text('“Quick one: '+q+'”',X,yy,W,{size:18,weight:700,color:theme.text,lh:1.3})+12
+   a.choices.forEach((c,i)=>{const [on,ny]=P.btn('a'+i,(i+1)+'. '+c,X,yy,W,{key:String(i+1)});yy=ny
+    if(on){const ok=answer(sh,a,c);cue(ok?'done':'held');result={title:host.split(' ')[0]+'’s question',good:ok,head:ok?'Right. '+host.split(' ')[0]+' thanks you.':'Not quite.',text:'Answer: '+ans+'.',more:'Objective '+o+' · '+objectives[o]}}})
+   return yy
+  }
+  if(a.type==='case'){
+   const c=sh.caseRow,[app,ev,goal,yes,no,why]=c.row,acts=a.acts||(a.acts=caseActions(sh))
+   yy=P.small('Featured case · '+c.id+' · '+clients[c.client].name,X,yy,W,theme.gold);ui.bar(X,yy,W,4,left,theme.gold);yy+=12
+   yy=ui.text(c.title,X,yy,W,{size:20,weight:700,color:theme.text})+6
+   yy=ui.text(ev,X,yy,W,{size:14,family:ui.mono,color:'#9df9eb',lh:1.5})+10
+   yy=P.p(app+' · '+goal+' Pick every action that belongs and none that don’t.',X,yy,W)
+   acts.forEach((t,i)=>{const on=a.picked.includes(t);const [hit,ny]=P.btn('k'+i,(on?'☑ ':'☐ ')+t,X,yy,W,{selected:on});yy=ny;if(hit)a.picked=on?a.picked.filter(z=>z!==t):[...a.picked,t]})
+   const [go,ny]=P.btn('sub','Submit the change',X,yy+4,W,{kind:'primary',disabled:!a.picked.length});yy=ny
+   if(go){const ok=submitCase(sh,a);cue(ok?'done':'held');result={title:c.title,good:ok,head:ok?'Case closed correctly.':'Closed with mistakes.',text:why,more:'Needed: '+yes.split(';').join(' · ')}}
+   return yy
+  }
+  const t=a.tpl
+  yy=P.small(clients[a.client].name,X,yy,W,theme.soft);ui.bar(X,yy,W,4,left,left<.3?theme.red:theme.amber);yy+=12
+  yy=ui.text(t.title,X,yy,W,{size:20,weight:700,color:theme.text})+8
+  const ev=[...t.lines,...a.revealed.map(k=>'› '+tools[k].toLowerCase()+': '+t.hidden[k])]
+  const eh=ev.reduce((n,l)=>n+ui.textHeight(l,W-24,13,400,ui.mono,1.45)+4,0)+16
+  ui.rect(X,yy,W,eh,'#0b1021');let ly=yy+8
+  ev.forEach((l,i)=>{ly=ui.text(l,X+12,ly,W-24,{size:13,family:ui.mono,color:i<t.lines.length?'#9df9eb':theme.gold,lh:1.45})+4});yy+=eh+10
+  const ts=toolsFor(a).filter(k=>!a.revealed.includes(k))
+  if(ts.length){const bw=(W-8*(ts.length-1))/ts.length;ts.forEach((k,i)=>{const free=k==='hash'&&sh.owned.has('edr')
+   if(ui.button('tool'+k,X+i*(bw+8),yy,bw,48,tools[k],{sub:free?'free':'1 focus',disabled:!free&&sh.focus<1,size:14}))if(useTool(sh,a,k))cue('turn')});yy+=56}
+  if(a.step==='tag'){
+   yy=ui.text('Tag it. What is this?',X,yy,W,{size:16,weight:700,color:theme.text})+8
+   a.choices.forEach((c,i)=>{const [on,ny]=P.btn('t'+i,(i+1)+'. '+c,X,yy,W,{key:String(i+1)});yy=ny;if(on){const ok=tag(sh,a,c);cue(ok?'turn':'held')}})
+   return yy
+  }
+  const right=label(cards[a.card])
+  yy=ui.text(a.tagRight?'Tagged: '+right+'.':'You tagged '+a.tagged+'. It’s '+right+'.',X,yy,W,{size:15,weight:700,color:a.tagRight?theme.mint:theme.amber})+4
+  yy=P.small('Runbook: '+cards[a.card][3],X,yy,W,theme.soft)
+  yy=ui.text('Make the call',X,yy+2,W,{size:16,weight:700,color:theme.text})+8
+  a.responses.forEach(([k,txt,out],i)=>{const [on,ny]=P.btn('r'+i,(i+1)+'. '+txt,X,yy,W,{key:String(i+1)});yy=ny
+   if(on){const camp=a.camp,r=respond(sh,a,i);cue(r.kind==='fix'?'done':'held')
+    result={title:t.title,good:r.kind==='fix',partial:r.kind==='weak',head:r.kind==='fix'?(camp?(camp.beaten?camp.actor+' gave up.':camp.actor+' pushed back.'):'Handled.'):r.kind==='weak'?'Partly handled.':'That made it worse.',text:r.outcome,more:r.kind!=='fix'?'Best call: '+t.fix[0]+'.':null}}})
+  return yy
+ })
+}
+// The map: clients around Lantern, each attacker creeping inward along its
+// own line as it moves through the stages.
+function drawMap(x,y,w,h,now){
+ const top=panel(x,y,w,h,'Clients')
+ const mh=Math.max(220,Math.min(h-(top-y)-130,w*1.1)),cx=x+w/2,cy=top+mh/2,rx=w/2-30,ry=mh/2-26
+ ctx.fillStyle='#ffffff08';for(let gx=x+12;gx<x+w-8;gx+=16)for(let gy=top;gy<top+mh;gy+=16)ctx.fillRect(gx,gy,1,1)
+ const at=(i,f)=>{const a=-Math.PI/2+i*2*Math.PI/5;return [cx+Math.cos(a)*rx*f,cy+Math.sin(a)*ry*f]}
+ ctx.strokeStyle='#2a3549';ctx.lineWidth=1
+ clients.forEach((_,i)=>{const [px,py]=at(i,.52);ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(px,py);ctx.stroke()})
+ ui.rect(cx-32,cy-14,64,28,'#1b2435',8);ui.text('Lantern',cx-32,cy-8,64,{size:12,weight:700,color:theme.gold,align:'center'})
+ // Attack lines from the edge to the client.
+ for(const k of sh.campaigns){
+  const i=k.client,same=sh.campaigns.filter(c=>c.client===i),n=same.indexOf(k),off=(n-(same.length-1)/2)*.16
+  const a=-Math.PI/2+i*2*Math.PI/5+off,ex=cx+Math.cos(a)*rx,ey=cy+Math.sin(a)*ry,[px,py]=at(i,.52)
+  const f=k.hit?1:k.stage/5,mx=ex+(px-ex)*f,my=ey+(py-ey)*f
+  ctx.setLineDash([3,4]);ctx.strokeStyle=k.beaten?'#2d5557':'#7a3b3b';ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(px,py);ctx.stroke();ctx.setLineDash([])
+  if(!k.beaten&&!k.hit&&!s.quiet){const t=(now/1400+n*.3)%1;ctx.fillStyle='#ff8f7d';ctx.fillRect(ex+(mx-ex)*t-1.5,ey+(my-ey)*t-1.5,3,3)}
+  ctx.save();ctx.translate(mx,my);ctx.rotate(Math.PI/4);ctx.fillStyle=k.beaten?'#2d5557':k.hit?theme.red:'#e0605a';ctx.fillRect(-6,-6,12,12);ctx.restore()
+  const lx=ex+(ex<cx?-4:4)
+  ui.font(11,700);ctx.fillStyle=k.beaten?'#5f8f8a':theme.red;ctx.textAlign=ex<cx-8?'right':ex>cx+8?'left':'center';ctx.textBaseline='middle'
+  ctx.fillText(k.actor,lx,ey+(ey<cy?-10:10));ctx.textAlign='left';ctx.textBaseline='top'
+ }
+ clients.forEach((c,i)=>{
+  const [px,py]=at(i,.52),integ=sh.integrity[i],col=integ>70?theme.mint:integ>40?theme.amber:theme.red
+  const flash=sh.flash?.[i]&&now-sh.flash[i]<900&&!s.quiet
+  ctx.beginPath();ctx.arc(px,py,15,0,7);ctx.fillStyle=flash?'#5a1f1f':'#141b29';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=col;ctx.stroke()
+  ui.text(c.short,px-50,py+18,100,{size:12,weight:700,color:theme.text,align:'center'})
+  ui.bar(px-24,py+35,48,4,integ/100,col)
+ })
+ let ly=top+mh+8
+ for(const k of sh.campaigns){ly=ui.text(k.actor+' ('+k.type.toLowerCase()+') → '+clients[k.client].short+': '+(k.beaten?'gave up':k.hit?'hit':stageNames[k.stage]),x+14,ly,w-28,{size:13,color:k.beaten?theme.mint:k.hit?theme.red:theme.soft})+3}
+}
+
+// ---------- Main loop ----------
+let introPlaying=false
+function intro(){introPlaying=true;playIntro({reduced:s.quiet,cue:()=>cue('finish')}).then(()=>{introPlaying=false;s.intro=true;save();if(s.night===1&&!s.history.length&&!modals.length)briefing()})}
+function frame(now){
+ requestAnimationFrame(frame)
+ if(introPlaying){lastNow=now;ui.key=null;ui.tap=null;return}
+ ui.begin()
+ ui.inert=modals.length>0
+ if(mode==='shift'&&sh)drawShift(now);else drawHub(now)
+ ui.inert=false
+ drawModal()
+ if(!modals.length&&mode==='hub')ui.say('Night '+s.night+'. Lantern Security office. Stations: '+stationNames.join(', ')+'. Use the arrow keys to walk and E to use the nearest station, or Tab to the station labels.')
+ else if(!modals.length&&mode==='shift'){const a=sh?.queue.find(q=>q.id===sel);ui.say(a?(a.type==='alert'?a.tpl.title+'. '+a.tpl.lines.join('. '):'Selected item'):'Shift console. '+(sh?.queue.length||0)+' items in the queue.')}
+ ui.end()
+ lastNow=now
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='shift'&&!modals.length)menu()})
+if(!s.intro)intro();else if(s.night===1&&!s.history.length)briefing()
+requestAnimationFrame(frame)
+window.__ns={get s(){return s},get sh(){return sh},get mode(){return mode},modals}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn)

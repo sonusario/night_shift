@@ -81,16 +81,18 @@ function soc(t,enter){
 export function playIntro({reduced=false,cue=()=>{}}={}){
  return new Promise(resolve=>{
   const shell=document.createElement('div');shell.id='intro';shell.setAttribute('role','dialog');shell.setAttribute('aria-label','Opening scene')
-  shell.innerHTML='<canvas width="432" height="288" aria-hidden="true"></canvas><p class="caption" aria-live="polite"></p><button class="flat">Skip intro</button>'
+  // Everything, captions and Skip included, is drawn in the canvas. The live
+  // region only mirrors the caption for screen readers.
+  shell.innerHTML='<canvas width="864" height="576"></canvas><p class="caption sr" aria-live="polite"></p>'
   document.body.append(shell)
-  const canvas=shell.querySelector('canvas'),ctx=canvas.getContext('2d'),caption=shell.querySelector('.caption')
+  const canvas=shell.querySelector('canvas'),ctx=canvas.getContext('2d'),caption=shell.querySelector('.caption');ctx.scale(2,2);ctx.imageSmoothingEnabled=false
   const back=street();let start=performance.now(),offset=0,last='',raf,ended=false,titled=false,socLayer
   const drops=Array.from({length:70},(_,i)=>[(i*53)%W,(i*97)%H])
   function end(){if(ended)return;ended=true;cancelAnimationFrame(raf);document.removeEventListener('keydown',key);shell.classList.add('out');setTimeout(()=>{shell.remove();resolve()},reduced?0:450)}
   function next(){const t=performance.now()-start+offset,n=shots.find(s=>s>t+50);if(n==null||n>=shots[4])return end();offset+=n-t}
   function key(e){if(e.key==='Escape'){e.preventDefault();end()}else if(e.key===' '||e.key==='Enter'){e.preventDefault();next()}}
   document.addEventListener('keydown',key)
-  canvas.onclick=next;shell.querySelector('button').onclick=end
+  canvas.onclick=e=>{const r=canvas.getBoundingClientRect(),u=(e.clientX-r.left)/r.width*W,v=(e.clientY-r.top)/r.height*H;if(u>W-70&&v<BAR)end();else next()}
   function frame(now){
    raf=requestAnimationFrame(frame)
    const t=now-start+offset
@@ -128,6 +130,8 @@ export function playIntro({reduced=false,cue=()=>{}}={}){
    if(t>shots[4]){g.globalAlpha=Math.min(1,(t-shots[4])/900);box(0,0,W,H,'#000');g.globalAlpha=1}
    const line=[...captions].reverse().find(([at])=>t>=at)?.[1]||''
    if(line!==last){last=line;caption.textContent=line}
+   g.textBaseline='middle';g.textAlign='center';g.font='10px system-ui,sans-serif';g.fillStyle='#dfe6f5';g.fillText(line,W/2,H-BAR/2,W-20)
+   g.textAlign='right';g.font='8px system-ui,sans-serif';g.fillStyle='#a3afc3';g.fillText('Skip ›',W-10,BAR/2);g.textAlign='left';g.textBaseline='alphabetic'
   }
   raf=requestAnimationFrame(frame)
  })
