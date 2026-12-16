@@ -62,7 +62,8 @@ world.setWorld(0,2,s.quiet,'Priya Raman',null,'Start shift')
 world.setLabels(stationNames)
 world.setStationHandler(i=>[briefing,records,shiftIntro,controlsPanel,drills][i]())
 function heldDir(){
- const k=ui.keysDown
+ // Keys pressed and released between frames still count for one frame.
+ const k={has:x=>ui.keysDown.has(x)||ui.keysTapped.has(x)}
  const dx=Number(k.has('d')||k.has('arrowright'))-Number(k.has('a')||k.has('arrowleft'))
  const dy=Number(k.has('s')||k.has('arrowdown'))-Number(k.has('w')||k.has('arrowup'))
  return dx||dy?[dx,dy]:null
@@ -76,27 +77,36 @@ function padLayout(portrait,padH){
  return {r,cx,cy,size,left:ui.W-size-24,top:cy-size/2}
 }
 function steering(pad,ax,ay,aw,ah){
- const p=ui.pointer
+ const all=[...ui.pointers.values()]
+ const inRoom=(x,y)=>x>=ax&&x<=ax+aw&&y>=ay&&y<=ay+ah
  if(pad){
-  const {cx,cy,r,left,top,size}=pad
+  const {cx,cy,r}=pad
   const onPad=(x,y)=>Math.abs(x-cx)<=1.5*r&&Math.abs(y-cy)<=1.5*r
-  // Capture the pad on press but follow the *current* thumb position.
+  // Capture the pad on press but follow the *current* thumb position, so
+  // sliding round the pad changes direction (diagonals included) without
+  // lifting. Another finger can tap Use or a station at the same time.
   // Also catch presses that began and ended between animation frames.
   const tap=ui.tap&&onPad(ui.tap.x,ui.tap.y)?ui.tap:null
-  if(tap||p&&onPad(p.sx,p.sy)){
+  const held=all.find(p=>p.pad||onPad(p.sx,p.sy))
+  if(tap||held){
    if(tap)ui.tap=null
-   else p.joy=true
-   const {x,y}=tap||p,dx=x-cx,dy=y-cy
+   else held.joy=held.pad=true
+   const {x,y}=held||tap,dx=x-cx,dy=y-cy
    if(Math.hypot(dx,dy)<.38*r)return [0,0]
    return directions[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8]
   }
-  if(p&&p.sx>=left&&p.sx<=left+size&&p.sy>=top&&p.sy<=top+size)return null
  }
- if(p?.moved&&p.sx>=ax&&p.sx<=ax+aw&&p.sy>=ay&&p.sy<=ay+ah){
-  p.joy=true
-  const dx=p.x-p.sx,dy=p.y-p.sy
+ // Drag on the room: an analog stick centred where the finger went down.
+ const drag=all.find(p=>p.moved&&!p.pad&&inRoom(p.sx,p.sy))
+ if(drag){
+  drag.joy=true
+  const dx=drag.x-drag.sx,dy=drag.y-drag.sy
   return Math.hypot(dx,dy)>12?[dx,dy]:[0,0]
  }
+ // A quick swipe across the room, in any direction, sends the player
+ // walking that way until something is in the way.
+ const f=ui.fling
+ if(f&&!f.pad&&f.ms<280&&Math.hypot(f.dx,f.dy)>30&&inRoom(f.sx,f.sy)){ui.fling=null;world.flick(f.dx,f.dy);return null}
  return heldDir()
 }
 
@@ -128,6 +138,7 @@ function topBar(left,right){
  ui.text(left,14,14,ui.W*.55,{size:16,weight:700,color:theme.text})
  return right
 }
+let camX=null,camAt=null
 function drawHub(now){
  const touch=ui.touch,portrait=ui.H>ui.W*1.1||ui.H>=500&&ui.H>=ui.W*.8
  topBar('Night '+s.night+' · '+rank())
@@ -139,9 +150,18 @@ function drawHub(now){
  // tappable even on a short screen where the pad would cover the left aisle.
  const left=pad&&!portrait?pad.cx+1.5*pad.r+6:0
  const right=pad&&!portrait?pad.left-6:ui.W
- const available=ui.H-49-hintH-padH,scale=Math.min((right-left)/432,available/288)
- const aw=432*scale,ah=288*scale
- const ax=Math.max(left,Math.min((ui.W-aw)/2,right-aw)),ay=49+(available-ah)/2
+ const available=ui.H-49-hintH-padH,fit=Math.min((right-left)/432,available/288)
+ // On a tall phone the whole room only fits at a small size. Zoom in and
+ // let the view follow the player sideways instead.
+ const scale=portrait&&touch?Math.min(available/288,fit*1.45):fit
+ const aw=432*scale,ah=288*scale,ay=49+(available-ah)/2
+ let ax=Math.max(left,Math.min((ui.W-aw)/2,right-aw))
+ if(aw>right-left+1){
+  const target=Math.max(right-aw,Math.min(left,(left+right)/2-world.position()[0]*scale))
+  camX=camX==null||s.quiet?target:camX+(target-camX)*Math.min(1,(now-(camAt??now))/120)
+  ax=camX
+ }else camX=null
+ camAt=now
  const dir=modals.length?null:steering(pad,ax,ay,aw,ah)
  if(modals.length)world.stop()
  else if(dir)world.step(...dir)
@@ -152,12 +172,12 @@ function drawHub(now){
  // Station labels drawn in the canvas.
  world.hud().forEach((l,i)=>{
   const x=ax+l.x*scale,y=ay+l.y*scale
-  ui.font(13,700);const tw=ctx.measureText(l.text).width+18,h=26,bx=x-tw/2,by=y-h-6
+  ui.font(13,700);const tw=ctx.measureText(l.text).width+18,h=26,bx=Math.max(4,Math.min(ui.W-tw-4,x-tw/2)),by=y-h-6
   // Compare in screen pixels. Labels stay the same size on small phones.
   const gap=Math.max(Math.abs(playerX-x)-tw/2-9*scale,by-feet,feet-32*scale-y)
   ctx.globalAlpha=Math.max(.22,Math.min(1,.58+gap/22))
   ui.rect(bx,by,tw,h,l.objective?theme.gold:'#101627ee',6);ui.stroke(bx,by,tw,h,l.near?theme.mint:l.objective?'#ffe1a2':'#92a8c1',6)
-  ctx.fillStyle=l.objective?theme.ink:l.near?theme.mint:'#f1f6ff';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(l.text,x,by+h/2+1);ctx.textAlign='left';ctx.textBaseline='top'
+  ctx.fillStyle=l.objective?theme.ink:l.near?theme.mint:'#f1f6ff';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(l.text,bx+tw/2,by+h/2+1);ctx.textAlign='left';ctx.textBaseline='top'
   ctx.beginPath();ctx.moveTo(x-5,by+h);ctx.lineTo(x+5,by+h);ctx.lineTo(x,by+h+6);ctx.fillStyle=l.objective?theme.gold:'#b9c8dd';ctx.fill()
   ctx.globalAlpha=1
   if(ui.hit('st'+i,bx-3,by-3,tw+6,h+8))world.walk(i)

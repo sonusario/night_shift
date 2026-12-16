@@ -182,3 +182,17 @@ assert(!validSave2({...base,trust:[70]},cards.length))
 const moved=migrate({seen:{3:{due:1,ivl:2}},reviews:4,story:12,trust:[1,2,3,4,5,6]},base)
 assert(validSave2(moved,cards.length));assert.deepEqual(moved.trust,[2,3,4,5,6]);assert.equal(moved.story,12)
 console.log('PASS night queue: alert tags resolve, nights 1, 3 and 6 play to the end, saves migrate')
+
+// Corner slip: pushing straight into the last few pixels of a corner slides
+// round it instead of stopping dead on the edge.
+{
+ const {steer:slip,canWalk:can,desks:d,CORNER}=await import('./navigation.js')
+ const [x]=d.consoles,start=[x-7+3,139]
+ assert(!can(start,[start[0],start[1]+6]),'straight down is blocked')
+ let p=start;for(let i=0;i<12;i++)p=slip(p,[0,1],2.5)
+ assert(p[1]>start[1]+10&&start[0]-p[0]<=CORNER,'slipped round the desk corner')
+ // A wall with no gap nearby still stops the player.
+ let q=[200,166];for(let i=0;i<12;i++)q=slip(q,[0,-1],2.5)
+ assert(Math.abs(q[0]-200)<0.01,'no sideways drift along a solid edge')
+ console.log('PASS corner slip')
+}
