@@ -58,7 +58,7 @@ console.log('PASS',scenes.length,'cases,',cards.length,'prompts,',Object.keys(la
 const world=read('world.js')
 for(const name of ['walk','setWorld','reset','step','closest'])assert(world.includes('export function '+name+'('))
 
-import {route,walkable,stationsFor,stationAt,exteriorFor,parkedCars} from './navigation.js'
+import {route,walkable,canWalk,steer,follow,stationsFor,stationAt,stationDistance,exteriorFor,parkedCars} from './navigation.js'
 const lot=exteriorFor('S03',0),dock=exteriorFor('S10',0)
 assert.equal(lot,'Parking lot')
 assert.equal(dock,'Loading dock')
@@ -74,7 +74,10 @@ for(const {id} of scenes)for(let stage=0;stage<5;stage++){
 for(const outside of [lot,dock]){
  assert.equal(stationAt(stationsFor(outside),67,140),0)
  assert.equal(stationAt(stationsFor(outside),316,144),1)
- for(const x of parkedCars)assert(!walkable(x,232,outside))
+ for(const x of parkedCars){
+  assert(walkable(x,232,outside),'May walk behind the roof')
+  assert(!walkable(x,250,outside),'Cannot walk through a car')
+ }
  // Parked vehicles can block the former desk positions, but they cannot open an app.
  for(const [x,y] of [[96,244],[332,212],[212,152]])assert(walkable(x,y,outside),'Unoccupied pavement should be open')
  for(const [x,y] of [[64,240],[364,220],[212,152],[212,92]]){
@@ -83,13 +86,18 @@ for(const outside of [lot,dock]){
 }
 let routes=0
 for(let site=0;site<6;site++)for(const outside of [null,lot,dock]){
- const points=[[212,208],...stationsFor(outside).map(s=>s.stand)]
+ const behind=outside?parkedCars.map(x=>[x,235]):[[212,130],[68,136],[313,142],[364,210],[64,235],[305,274]]
+ const points=[[212,208],...stationsFor(outside).map(s=>s.stand),...behind]
  for(const start of points)for(const end of points){
    assert(walkable(...start,outside,site))
    let prev=start
    for(const [x,y] of route(start,end,outside,site)){
-     assert(Math.max(Math.abs(x-prev[0]),Math.abs(y-prev[1]))===4)
-     for(const a of [x,prev[0]])for(const b of [y,prev[1]])assert(walkable(a,b,outside,site))
+     assert(canWalk(prev,[x,y],outside,site))
+     const steps=Math.ceil(Math.hypot(x-prev[0],y-prev[1])*2)
+     assert(steps>0)
+     for(let k=1;k<steps;k++){
+       assert(walkable(prev[0]+(x-prev[0])*k/steps,prev[1]+(y-prev[1])*k/steps,outside,site))
+     }
      prev=[x,y]
    }
    assert.deepEqual(prev,end)
@@ -98,12 +106,49 @@ for(let site=0;site<6;site++)for(const outside of [null,lot,dock]){
 }
 assert(!walkable(212,152))
 assert(!walkable(364,220))
-assert(!walkable(220,232,true))
+assert(!walkable(220,252,true))
 assert(!walkable(60,244))
 assert(!walkable(68,152))
+assert(!walkable(82,169))
 assert(!walkable(314,156))
 assert(!walkable(92,206,false,2))
-console.log('PASS',routes,'routes across office, parking lot and dock, including all task positions')
+assert.equal(stationAt(stationsFor(null),212,127),-1,'Can tap behind the console bank')
+assert.equal(stationAt(stationsFor(null),350,187),-1,'Floor behind the shift desk')
+assert.equal(stationAt(stationsFor(null),350,196),2,'Monitor opens shift console')
+for(const [x,y,expected] of [[351,186,2],[54,213,4],[210,127,3]]){
+ const distances=stationsFor(null).map(s=>stationDistance(s,x,y))
+ assert.equal(distances.indexOf(Math.min(...distances)),expected,'Use the station in front of the player')
+}
+assert.deepEqual(route([163.125,192.5],[262.6,241.75]),[[262.6,241.75]],'Straight, unquantized walk')
+assert.deepEqual(route([96,221],[54,246]).at(-1),[54,236],'Tap on furniture ends on its edge')
+assert.deepEqual(route([212,208],[212,208]),[])
+assert.deepEqual(route([212,208],[212,400]),[[212,278]])
+assert.deepEqual(route([70,200],[70,272]),[[115,236],[115,259],[70,272]],'Take the shorter side around the desk')
+assert(!canWalk([114,235],[116,239]),'Diagonal clips a corner despite two clear endpoints')
+assert.deepEqual(route([114,235],[116,239]),[[115,236],[116,239]])
+assert.deepEqual(steer([114,235],[1,2],Math.sqrt(5)),[115,236],'Slide along the rear edge')
+assert.deepEqual(steer([412,166],[1,-1],100),[412,140],'Cannot squeeze through the rack at the boundary')
+assert.deepEqual(steer([212,208],[0,-1],180),[212,164],'No tunneling at large distances')
+const close=(a,b)=>assert(Math.abs(a-b)<1e-7,a+' differs from '+b)
+for(const hz of [30,60,90,120,144]){
+ let edge=[212,208]
+ for(let i=0;i<2*hz;i++)edge=steer(edge,[1,0],160/hz)
+ assert.deepEqual(edge,[412,208],'Holding at the boundary must not creep through it')
+ assert(steer(edge,[-1,0],160/hz)[0]<412)
+ for(const dir of [[1,0],[0,1],[1,1],[-1,-1],[.3,-.7]]){
+  let pos=[212,228]
+  for(let i=0;i<hz;i++)pos=steer(pos,dir,40/hz)
+  close(Math.hypot(pos[0]-212,pos[1]-228),40)
+ }
+ const walker={x:70,y:200,path:route([70,200],[70,272])}
+ for(let i=0;i<hz;i++)close(follow(walker,90/hz),90/hz)
+ const remainder=90-Math.hypot(45,36)-23
+ close(walker.x,115-45*remainder/Math.hypot(45,13))
+ close(walker.y,259+13*remainder/Math.hypot(45,13))
+ follow(walker,Infinity)
+ assert.deepEqual(walker,{x:70,y:272,path:[]})
+}
+console.log('PASS',routes,'routes across office, parking lot and dock, swept collisions and constant-speed motion')
 
 // Night queue: every alert, noise and control names a real card, and a shift plays to the end.
 import * as S from './shift.js'

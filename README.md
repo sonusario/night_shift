@@ -16,7 +16,11 @@ For each alert you can spend focus on tools (pull logs, trace the source, check 
 
 Between shifts, walk the office. Priya gives the briefing, the whiteboard deploys controls (bought with reputation, and you must answer the control's own question to deploy it), the review desk runs self-graded drills that add focus to your next shift, and Records shows mastery and practice exams.
 
-Everything is drawn inside the canvas. Walk with WASD or the arrows, press E or Enter to use a station, and Escape for the menu. On a phone, use the on-screen pad and Use button, drag on the room to walk, tap a station label, and swipe between the Queue, Alert and Map tabs during a shift. Practice exams use raw scores and do not predict certification results.
+Everything is drawn inside the canvas. Walk with WASD or the arrow keys. Hold two directions to move diagonally at the same speed. On a phone, slide your thumb around the eight-way pad or drag anywhere in the room to steer. Release to stop.
+
+Click or tap open floor to walk there, including the aisle behind the monitors. The mint marker above your head stays visible behind furniture. Select a station or its label to walk over and use it. Steering cancels an automatic walk. E, Enter or the Use button selects the nearest station.
+
+Press M or tap the menu icon to open the menu in the office. During a shift, Escape opens the menu and swiping switches between Queue, Alert and Map. Practice exams use raw scores and do not predict certification results.
 
 ## Storage and updates
 
@@ -28,9 +32,9 @@ Progress lives under lantern.v2 in localStorage. Study progress from a lantern.v
 - ui.js is the small in-canvas UI kit: buttons, wrapped text, scrolling, tap, drag and swipe, keyboard focus.
 - shift.js is the night simulation (campaigns, queue, focus, tools, tags, responses, streaks). It has no drawing code.
 - threats.js holds the clients, alert templates, noise, attacker campaigns and controls. Each alert's tag is a card concept.
-- navigation.js defines active stations, walking paths and collisions for the office, parking lot and loading dock.
+- navigation.js defines the furniture footprints and station targets. It checks an entire movement segment for collisions and finds the shortest clear path around corners for a tap.
 - sound.js synthesizes the effects on device. Adjust their volume in the menu.
-- world.js renders each site's room and view, the Copperline parking lot, the loading dock, the cast and the ambient life (traffic, live screens, staff on shift). world.js draws to an offscreen canvas that game.js scales into the screen. Reduce motion freezes it.
+- world.js draws the cast and furniture in depth order on an offscreen canvas that game.js scales into the screen. Reduce motion freezes ambient animation and makes automatic walks instant. Direct controls still work.
 - about.js holds the About panel: links, the live change log, Check for update and Reload.
 - intro.js plays the opening scene on first launch. Menu → Replay intro shows it again.
 - content.json contains 40 story missions, 20 tickets and 690 prompts drawn from the owner's objective map. Card tuples hold the objective, concept, mission links, prompt and answer. Preserve array indices for existing saves.

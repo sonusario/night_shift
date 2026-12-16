@@ -1,9 +1,8 @@
 // Night Shift pixel stage, rendered at a fixed game resolution.
-// Layers per frame: sky (static per site) → sky life (traffic, lights,
-// clouds) → room (static per site, windows left transparent) → room life
-// (monitors, panels) → people sorted by depth.
-import {route,walkable,stationsFor,stationAt,parkedCars} from './navigation.js'
-const layer=()=>{const c=document.createElement('canvas');c.width=432;c.height=288;return c}
+// Sky and floor stay in the background. Furniture shares the same
+// back-to-front draw order as people, using the base of each object.
+import {route,walkable,steer,follow,stationsFor,stationAt,stationDistance,parkedCars,desks,plants,chairs,operatorSeat,lampPosts} from './navigation.js'
+const layer=(w=432,h=288)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c}
 const stage=layer()
 let g=stage.getContext('2d')
 // Cast sprites. 0 is the player; 1–5 are Lantern staff; 6–10 are client
@@ -26,7 +25,20 @@ function desk(x,y,w,top='#966057'){
  for(let i=5;i<w-8;i+=11)line(x+i,y+5+rand(6),6,'#00000030')
  for(let i=6;i<w-6;i+=15)box(x+i,y+16,2,8,'#52506a')
 }
-let screens=[]
+let screens=[],props=[]
+// Cache each prop once, including its randomized details. Animated monitor
+// pixels belong to the same layer as the desk that carries them.
+function prop(depth,x,y,w,h,paint){
+ const image=layer(w,h),old=g,first=screens.length
+ g=image.getContext('2d');g.translate(-x,-y)
+ paint()
+ g=old
+ const end=screens.length
+ props.push([depth,t=>{
+  g.drawImage(image,x,y)
+  for(let i=first;i<end;i++)screen(screens[i],i,t)
+ }])
+}
 function pc(x,y,alt=false){
  const c=alt?'#e592ff':light
  box(x+8,y-5,5,6,ink);box(x+5,y,11,2,ink);box(x,y-17,21,15,ink);box(x+2,y-15,17,10,'#174564')
@@ -167,7 +179,7 @@ const floors=[['#343754','#383956','#24283e','#474467'],['#3a4a56','#3e4e5a','#2
 const rooms=['SOC floor','Front office','Branch back office','Control room','Office','Records office']
 export const roomName=i=>rooms[i]
 function paintRoom(){
- g=room.getContext('2d');g.clearRect(0,0,432,288);seed=585+site;screens=[]
+ g=room.getContext('2d');g.clearRect(0,0,432,288);seed=585+site;screens=[];props=[]
  const accent=[light,'#81edaa',gold,'#5cc6ff','#e498ff','#ffc696'][site],[f1,f2,grout,edge]=floors[site]
  if(outdoor){exterior();return}
  for(let i=0;i<432;i+=72){box(i,0,5,110,ink);box(i+5,0,2,110,'#424064');box(i+8,0,2,100,'#ffffff11')}
@@ -175,20 +187,21 @@ function paintRoom(){
  for(let y=123;y<294;y+=15)for(let x=0;x<432;x+=24){box(x,y,24,15,grout);box(x+1,y+1,23,14,rand(3)?f1:f2);line(x+1,y+1,23,edge)}
  for(let x of [0,420]){box(x,0,12,288,ink);box(x+2,0,7,288,'#363555');box(x+4,116,3,145,accent)}
  for(let x of [43,184,388]){box(x,0,2,29,ink);box(x-13,27,28,5,ink);box(x-11,31,24,3,'#ffdd99');glow(x,35,32,'#ffc75c55')}
- tall();pot(26,135)
+ tall();floorPiece();board()
  const top=['#966057','#d8dde4','#7b5b46','#6d747d','#b98a5c','#6e4a3c'][site]
- desk(143,135,145,top);pc(152,140);pc(176,140,true);pc(224,140);pc(248,140);lamp(278,142)
- chair(234,169)
- desk(35,151,76,top);pc(79,156);lamp(46,157);front()
- pot(23,182)
- floorPiece()
- desk(332,204,73,top);pc(341,209);pc(365,209,true);lamp(396,211);chair(365,236)
- pot(406,251);pot(318,228)
- desk(29,230,79,top);pc(39,235,true);pc(63,235);lamp(97,236);chair(61,262)
- for(let x of [19,303,396])pot(x,283)
+ function furnish([x,y,w],details){
+  prop(y+26,x-36,y-48,w+72,80,()=>{desk(x,y,w,top);details()})
+ }
+ furnish(desks.consoles,()=>{pc(152,140);pc(176,140,true);pc(224,140);pc(248,140);lamp(278,142)})
+ furnish(desks.reception,()=>{pc(79,156);lamp(46,157);front()})
+ furnish(desks.station,()=>{pc(341,209);pc(365,209,true);lamp(396,211)})
+ furnish(desks.reviews,()=>{pc(39,235,true);pc(63,235);lamp(97,236);reviewDesk()})
+ prop(162,299,122,34,40,cabinet)
+ if(site===2)prop(213,25,201,94,13,barrier)
+ for(const [x,y] of chairs)props.push([y+5,()=>chair(x,y)])
+ for(const [x,y] of plants)prop(y+2,x-16,y-38,32,42,()=>pot(x,y))
  for(let x of [145,260]){box(x,271,28,10,ink);box(x+1,272,26,3,accent);glow(x+14,269,19,'#5dfff644')}
  box(0,282,432,6,ink);box(187,274,57,14,'#1a2138');for(let y=276;y<288;y+=4)line(188,y,55,'#515e7c')
- board();cabinet();reviewDesk()
 }
 // The tall piece by the window: racks at Lantern, something else elsewhere.
 function tall(){
@@ -205,10 +218,12 @@ function tall(){
 function front(){
  if(site===0){box(58,155,13,7,white);line(59,157,9,'#7284bb')}
  if(site===1){box(40,134,22,12,ink);box(41,135,20,10,'#e9eef3');box(48,137,6,6,'#e2525a');box(50,136,2,8,'#e2525a');box(48,138,6,2,'#e2525a');box(88,154,8,8,white)}
- if(site===2)for(let x of [27,48,69,90,111]){box(x,201,4,12,'#f6c287');box(x-2,211,8,2,ink);if(x!==111)box(x+4,203,17,2,'#bb5e58')}
  if(site===3){for(let x of [40,52])box(x,138,10,5,'#ffcb3c'),line(x-1,142,12,ink);box(90,153,10,8,'#c9d0d8')}
  if(site===4){box(56,148,6,10,'#e8e8e8');box(57,145,4,3,'#6b4a2c');box(88,152,10,6,'#ffcb68')}
  if(site===5){box(86,146,14,13,ink);box(87,147,12,11,'#8d6a4a');for(let k=0;k<3;k++)box(88+k*4,145,3,9,['#f2ead8','#9fc3e8','#f4c27a'][k])}
+}
+function barrier(){
+ for(let x of [27,48,69,90,111]){box(x,201,4,12,'#f6c287');box(x-2,211,8,2,ink);if(x!==111)box(x+4,203,17,2,'#bb5e58')}
 }
 function floorPiece(){
  if(site===0||site===4){const c=site?['#3b2c4a','#6a4a7a','#4a3458']:['#161d36','#385066','#23374e']
@@ -261,10 +276,7 @@ function reviewDesk(){
 }
 // Moving parts of the room.
 function roomLife(t){
- screens.forEach((s,i)=>screen(s,i,t))
  if(outdoor){
-  if(Math.floor(t/500)%2){for(const x of [187,231]){box(x,252,4,5,'#ffb43c');glow(x+2,254,8,'#ffb43c66')}}
-  for(let k=0;k<3;k++){const p=(t/1400+k/3)%1;g.globalAlpha=.35*(1-p);box(232+p*10,270-p*18,4+p*6,3+p*4,'#9aa3b8');g.globalAlpha=1}
   for(const x of [123,350]){const a=t/260+x;box(x+Math.cos(a)*7,86+Math.sin(a*1.3)*5,1,1,'#fff4c8')}
   if(hash(Math.floor(t/140))>.93)box(400,76,20,90,'#00000044')
   return
@@ -303,16 +315,20 @@ function exterior(){
    box(x-19,278,38,5,ink);box(x-18,277,36,3,'#dcb45c')
    for(const dx of [-13,10])box(x+dx,277,4,3,'#474057')
  }
- parkedCars.forEach(car)
- for(const x of [20,123,350,409]){
+ parkedCars.forEach((x,i)=>prop(275,x-30,220,60,58,()=>car(x,i)))
+ props.push([275,t=>{
+   if(Math.floor(t/500)%2){for(const x of [187,231]){box(x,252,4,5,'#ffb43c');glow(x+2,254,8,'#ffb43c66')}}
+   for(let k=0;k<3;k++){const p=(t/1400+k/3)%1;g.globalAlpha=.35*(1-p);box(232+p*10,270-p*18,4+p*6,3+p*4,'#9aa3b8');g.globalAlpha=1}
+ }])
+ for(const x of lampPosts)prop(158,x-55,45,110,164,()=>{
    const warm=x<210
    box(x-4,151,11,7,ink);box(x,76,3,78,ink);box(x+2,78,1,71,'#68728e')
    box(x-9,73,21,7,ink);line(x-8,73,19,'#7c8ab1')
    box(x-7,78,17,3,warm?'#ffe49e':'#baefff')
    glow(x,81,36,warm?'#ffa04088':'#58bfff88')
    glow(x,153,55,warm?'#ffb75138':'#5accff38')
- }
- if(parking)foundDrive()
+ })
+ if(parking)prop(153,280,120,60,48,foundDrive)
 }
 function car(x,i){
  const [paint,edge]=[['#317b77','#6cb6ad'],['#aa4648','#fa8470'],['#37476b','#7890bc']][i]
@@ -373,8 +389,10 @@ function branchFront(){
    for(let i=0;i<20;i++)box(x+rand(42),109+rand(9),5,5,['#1a4246','#246058','#31816c'][rand(3)])
    box(x-1,124,48,4,'#60637a')
  }
- box(385,82,3,72,ink);box(372,66,29,35,white);box(374,68,25,31,'#2866af')
- box(380,73,4,21,white);box(384,73,8,4,white);box(390,76,4,8,white);box(384,83,8,4,white)
+ prop(154,372,66,29,88,()=>{
+  box(385,82,3,72,ink);box(372,66,29,35,white);box(374,68,25,31,'#2866af')
+  box(380,73,4,21,white);box(384,73,8,4,white);box(390,76,4,8,white);box(384,83,8,4,white)
+ })
 }
 function foundDrive(){
  // Walt has marked the find with a cone. Keep the connector visible on mobile.
@@ -391,13 +409,15 @@ function loadingBay(){
  for(let x=0;x<432;x+=22){box(x,81,3,42,'#111627');box(x,80,3,2,'#8191ad')}
  for(let y of [86,94,102,110,118])line(0,y,432,'#71758c')
  for(let x=4;x<432;x+=5)box(x,87,1,31,'#4b5067')
- for(let x of [47,92,147,260,385]){box(x,127,6,18,'#ffb747');box(x,132,6,4,ink);box(x-2,145,10,3,ink)}
+ for(let x of [47,92,147,260,385])props.push([148,()=>{box(x,127,6,18,'#ffb747');box(x,132,6,4,ink);box(x-2,145,10,3,ink)}])
  // Dock shutters and hazard stripes.
  box(162,61,105,76,ink);box(166,65,97,67,'#59647b')
  for(let y=71;y<=130;y+=6)line(166,y,97,'#303b53')
  for(let x=164;x<264;x+=12)box(x,132,6,4,gold)
  line(175,64,78,white)
- // Delivery pallet and clipboard.
+ prop(160,296,118,40,42,pallet)
+}
+function pallet(){
  box(296,152,40,6,'#7a5a3a');for(let x=298;x<334;x+=8)box(x,157,4,3,'#5a3e26')
  for(let [x,y,w,h] of [[298,136,16,16],[314,136,18,16],[302,122,22,14]]){box(x,y,w,h,'#3a2a1a');box(x+1,y+1,w-2,h-2,'#c89a62');line(x+1,y+h/2,w-2,'#a77c48')}
  box(306,119,16,19,'#985535');box(308,121,12,15,white)
@@ -406,18 +426,20 @@ function loadingBay(){
 }
 
 // Actors and motion.
-let x=212,y=208,path=[],done,quiet=false,focus=0
-let started=0,highlight=-1,lastFrame=0,stridePhase=0
-const walker={x:300,y:208,path:[],until:0,phase:0,last:0}
+const player={x:212,y:208,path:[],phase:0},walker={x:300,y:200,path:[],phase:0,until:0}
+const speed=160
+let done,steering,quiet=false,focus=0,highlight=-1,lastFrame=null
 const spots=[[212,208],[212,184],[312,176],[364,256],[64,272],[140,200],[300,200],[260,264],[120,264]]
 let stations=[],labelText=[],onStation=()=>{}
 const shortcuts=['Talk','Records','LanternOS','Mastery','Reviews']
 // The game owns input and draws station labels; it registers what a
 // station does when the player arrives.
 export function setStationHandler(fn){onStation=fn}
+export function stop(){player.path.length=0;steering=null;done=null}
 export function reset(){
- x=212;y=208;path=[];done=null
- Object.assign(walker,{x:300,y:200,path:[],until:performance.now()+2500})
+ stop();lastFrame=null
+ Object.assign(player,{x:212,y:208,phase:0})
+ Object.assign(walker,{x:300,y:200,path:[],phase:0,until:performance.now()+2500})
 }
 
 let painted=false
@@ -435,84 +457,97 @@ export function setWorld(id,point,reduced,who,ext,action){
 }
 export function setLabels(list){labelText=list}
 
+export const position=()=>[player.x,player.y]
 function move(u,v,callback){
- path=route([x,y],[u,v],outdoor,site)
- started=performance.now()
- done=callback
+ stop()
+ player.path=route(position(),[u,v],outdoor,site)
+ const [a,b]=player.path.at(-1)??position()
+ // A nearest-floor fallback must not activate an unreachable station.
+ if(a===u&&b===v)done=callback
 }
-export function walk(i,cb){if(stations[i])move(...stations[i].stand,cb)}
+export function walk(i,cb=()=>onStation(i)){if(stations[i])move(...stations[i].stand,cb)}
 export function closest(){
  if(!stations.length)return null
- return stations.map(({stand:[a,b]},i)=>[Math.hypot(a-x,b-y),i]).sort((a,b)=>a[0]-b[0])[0][1]
+ const {x,y}=player
+ return stations.map((s,i)=>[stationDistance(s,x,y),i]).sort((a,b)=>a[0]-b[0])[0][1]
 }
+// A held direction takes over from any automatic walk immediately. Each
+// sample is consumed by one render, so releasing never queues extra steps.
 export function step(dx,dy){
- started=performance.now()-25
- path=[];done=null
- for(let i=1;i<=3;i++){
-   const u=x+4*dx*i,v=y+4*dy*i
-   if(!walkable(u,v,outdoor,site))break
-   path.push([u,v])
- }
+ stop()
+ steering=[dx,dy]
+}
+function advance(dt){
+ if(!steering)return follow(player,quiet?Infinity:speed*dt)
+ const [x,y]=steer(position(),steering,speed*dt,outdoor,site)
+ const moved=Math.hypot(player.x-x,player.y-y)
+ player.x=x;player.y=y;steering=null
+ return moved
 }
 // Taps arrive in stage coordinates (0..432, 0..288).
 export function tap(u,v){
  const index=stationAt(stations,u,v)
- if(index>=0)walk(index,()=>onStation(index))
+ if(index>=0)walk(index)
  else move(u,v)
  return index
 }
 export function hover(u,v){highlight=u==null?-1:stationAt(stations,u,v);return highlight}
-export function interactNearest(){const i=closest();if(i!=null)walk(i,()=>onStation(i))}
-export const moving=()=>path.length>0
+export function interactNearest(){const i=closest();if(i!=null)walk(i)}
+export const moving=()=>player.path.length>0||!!steering
 // Station labels for the game to draw: stage position, text, state.
 export function hud(){
- const near=closest()
- return stations.map(({stand:[a,c],pin:[u,v]},i)=>({x:u,y:v,text:labelText[i]||'',objective:i===focus,
-  near:highlight===i||(i===near&&Math.hypot(a-x,c-y)<16),behind:Math.abs(x-u)<45&&y>=v-22&&y<v+29}))
+ const near=closest(),{x,y}=player
+ return stations.map(({pin:[u,v]},i)=>({x:u,y:v,text:labelText[i]||'',objective:i===focus,
+  near:highlight===i||(i===near&&stationDistance(stations[i],x,y)<16)}))
 }
 
 // Someone else on shift strolls between spots and pauses at each.
-function stroll(now){
+function stroll(now,dt){
  if(quiet)return
  if(walker.path.length){
-  const n=Math.min(walker.path.length,Math.floor((now-walker.last)/70))
-  if(n){[walker.x,walker.y]=walker.path[n-1];walker.path.splice(0,n);walker.last+=n*70;walker.phase+=n}
+  walker.phase+=follow(walker,56*dt)/4
+  if(!walker.path.length)walker.until=now+2500+hash(Math.floor(now/53))*4000
   return
  }
  if(now<walker.until)return
  const options=(outdoor?[[140,200],[252,192],[392,192],[40,208],[128,264],[276,268]]:spots).filter(([a,b])=>walkable(a,b,outdoor,site)&&Math.hypot(a-walker.x,b-walker.y)>30)
- const [u,v]=options[Math.floor(hash(Math.floor(now/97))*options.length)]
- walker.path=route([walker.x,walker.y],[u,v],outdoor,site);walker.last=now
- walker.until=now+walker.path.length*70+2500+hash(Math.floor(now/53))*4000
+ const target=options[Math.floor(hash(Math.floor(now/97))*options.length)]
+ walker.path=route([walker.x,walker.y],target,outdoor,site)
 }
 
 export function render(now){
  if(!painted)return stage
- // Advance one checked tile per 25ms, independent of the display refresh rate.
- const count=quiet?path.length:Math.min(path.length,Math.max(0,Math.floor((now-started)/25)))
- if(count){
-   ;[x,y]=path[count-1]
-   path.splice(0,count)
-   stridePhase+=count
-   started+=count*25
- }
- stroll(now)
- const t=quiet?0:now,moving=path.length>0
+ // Cap the catch-up after a background tab or a paused game.
+ const dt=lastFrame==null?0:Math.max(0,Math.min(.05,(now-lastFrame)/1000))
+ lastFrame=now
+ const moved=advance(dt)
+ player.phase+=moved/4
+ stroll(now,dt)
+ const t=quiet?0:now,x=Math.round(player.x),y=Math.round(player.y)
  g=stage.getContext('2d')
  g.drawImage(sky,0,0)
  if(!quiet)skyLife(t)
  g.drawImage(room,0,0)
  roomLife(t)
- const blinkAt=(k)=>!quiet&&(t+k*977)%4300<130
- const actors=[]
+ if(player.path.length){
+  const [u,v]=player.path.at(-1).map(Math.round)
+  for(const sign of [-1,1]){
+   line(u-3,v+3*sign,7,light)
+   box(u+5*sign,v-1,1,3,light)
+  }
+ }
+ const blinkAt=k=>!quiet&&(t+k*977)%4300<130
+ const actors=props.slice()
  const host=roles[guide]??2
- actors.push([151,()=>{person(67,151-(!quiet&&Math.floor(t/1400)%2?1:0),host,false,blinkAt(1));if(!outdoor)box(54,151,26,4,['#966057','#d8dde4','#7b5b46','#6d747d','#b98a5c','#6e4a3c'][site])}])
- if(!outdoor)actors.push([166,()=>seated(179,166,seatedBy[site],t)])
+ actors.push([151,()=>person(67,151-(!quiet&&Math.floor(t/1400)%2?1:0),host,false,blinkAt(1))])
+ if(!outdoor)actors.push([operatorSeat[1]+5,()=>seated(...operatorSeat,seatedBy[site],t)])
  const who=outdoor?19:site===0&&host===1?2:walkerBy[site]
- actors.push([walker.y,()=>person(walker.x,walker.y,who,walker.path.length>0,blinkAt(2),walker.phase)])
- actors.push([y+.5,()=>{person(x,y,0,moving&&!quiet,blinkAt(3),stridePhase);for(let i=0;i<4;i++)line(x-4+i,y-39+i,9-i*2,light)}])
- actors.sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]())
- if(!path.length && done){const cb=done;done=null;cb()}
+ actors.push([walker.y,()=>person(Math.round(walker.x),Math.round(walker.y),who,!quiet&&walker.path.length>0,blinkAt(2),walker.phase)])
+ actors.push([player.y,()=>person(x,y,0,moved>0&&!quiet,blinkAt(3),player.phase)])
+ actors.sort((a,b)=>a[0]-b[0]).forEach(([,draw])=>draw(t))
+ // Keep the player easy to follow even behind a tall prop or another staffer.
+ for(let i=0;i<4;i++)line(x-4+i,y-39+i,9-i*2,light)
+ if(!player.path.length&&done){const cb=done;done=null;cb()}
  return stage
 }
 

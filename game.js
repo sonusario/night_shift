@@ -61,14 +61,67 @@ const stationNames=['Priya','Records','Start shift','Controls','Drills']
 world.setWorld(0,2,s.quiet,'Priya Raman',null,'Start shift')
 world.setLabels(stationNames)
 world.setStationHandler(i=>[briefing,records,shiftIntro,controlsPanel,drills][i]())
-let lastStep=0
 function heldDir(){
  const k=ui.keysDown
- if(k.has('w')||k.has('arrowup'))return [0,-1]
- if(k.has('s')||k.has('arrowdown'))return [0,1]
- if(k.has('a')||k.has('arrowleft'))return [-1,0]
- if(k.has('d')||k.has('arrowright'))return [1,0]
- return null
+ const dx=Number(k.has('d')||k.has('arrowright'))-Number(k.has('a')||k.has('arrowleft'))
+ const dy=Number(k.has('s')||k.has('arrowdown'))-Number(k.has('w')||k.has('arrowup'))
+ return dx||dy?[dx,dy]:null
+}
+
+const directions=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]]
+function padLayout(portrait,padH){
+ const r=portrait?Math.min(58,(ui.W-140)/3):46
+ const cx=(portrait?22:14)+r*1.5,cy=portrait?ui.H-padH/2:ui.H-r*1.5-14
+ const size=portrait?84:72
+ return {r,cx,cy,size,left:ui.W-size-24,top:cy-size/2}
+}
+function steering(pad,ax,ay,aw,ah){
+ const p=ui.pointer
+ if(pad){
+  const {cx,cy,r,left,top,size}=pad
+  const onPad=(x,y)=>Math.abs(x-cx)<=1.5*r&&Math.abs(y-cy)<=1.5*r
+  // Capture the pad on press but follow the *current* thumb position.
+  // Also catch presses that began and ended between animation frames.
+  const tap=ui.tap&&onPad(ui.tap.x,ui.tap.y)?ui.tap:null
+  if(tap||p&&onPad(p.sx,p.sy)){
+   if(tap)ui.tap=null
+   else p.joy=true
+   const {x,y}=tap||p,dx=x-cx,dy=y-cy
+   if(Math.hypot(dx,dy)<.38*r)return [0,0]
+   return directions[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8]
+  }
+  if(p&&p.sx>=left&&p.sx<=left+size&&p.sy>=top&&p.sy<=top+size)return null
+ }
+ if(p?.moved&&p.sx>=ax&&p.sx<=ax+aw&&p.sy>=ay&&p.sy<=ay+ah){
+  p.joy=true
+  const dx=p.x-p.sx,dy=p.y-p.sy
+  return Math.hypot(dx,dy)>12?[dx,dy]:[0,0]
+ }
+ return heldDir()
+}
+
+function drawPad({r,cx,cy,left,top,size},dir,portrait){
+ ctx.globalAlpha=portrait?1:.82
+ const radius=r*1.5
+ ui.rect(cx-radius,cy-radius,r*3,r*3,'#131b2b',18)
+ ui.stroke(cx-radius,cy-radius,r*3,r*3,theme.line,18)
+ for(const [i,[dx,dy]] of directions.entries()){
+  const active=dir&&dir[0]===dx&&dir[1]===dy
+  const diagonal=dx&&dy
+  const x=cx+dx*r,y=cy+dy*r
+  ui.rect(x-r/2+3,y-r/2+3,r-6,r-6,active?'#23524f':diagonal?'#192436':'#243248',11)
+  if(active)ui.stroke(x-r/2+3,y-r/2+3,r-6,r-6,theme.mint,11,2)
+  ctx.save();ctx.translate(x,y);ctx.rotate(i*Math.PI/4)
+  ctx.strokeStyle=active?theme.mint:diagonal?'#889ab4':theme.text
+  ctx.lineWidth=diagonal?2:3;ctx.lineCap='round';ctx.lineJoin='round'
+  const a=diagonal?6:7
+  ctx.beginPath();ctx.moveTo(0,-a);ctx.lineTo(a,0);ctx.lineTo(0,a)
+  ctx.moveTo(a,0);ctx.lineTo(-a,0);ctx.stroke()
+  ctx.restore()
+ }
+ ui.rect(cx-5,cy-5,10,10,theme.line,5)
+ if(ui.button('act',left,top,size,size,'Use',{kind:'primary',align:'center',size:17}))world.interactNearest()
+ ctx.globalAlpha=1
 }
 function topBar(left,right){
  ui.rect(0,0,ui.W,48,'#101521',0);ctx.fillStyle=theme.edge;ctx.fillRect(0,48,ui.W,1)
@@ -76,49 +129,45 @@ function topBar(left,right){
  return right
 }
 function drawHub(now){
- const portrait=ui.H>ui.W*1.1,touch=ui.touch
+ const touch=ui.touch,portrait=ui.H>ui.W*1.1||ui.H>=500&&ui.H>=ui.W*.8
  topBar('Night '+s.night+' · '+rank())
  ui.font(14,600);ctx.fillStyle=theme.gold;ctx.textAlign='right';ctx.fillText(s.rep+' reputation',ui.W-64,17);ctx.textAlign='left'
  if(ui.button('menu',ui.W-52,6,44,36,'☰',{kind:'quiet',align:'center',key:'m'}))menu()
  const padH=touch&&portrait?190:0,hintH=52
- const aw0=ui.W,ah0=ui.H-49-hintH-padH,scale=Math.min(aw0/432,ah0/288),aw=432*scale,ah=288*scale,ax=(ui.W-aw)/2,ay=49+(ah0-ah)/2
+ const pad=touch?padLayout(portrait,padH):null
+ // In landscape the controls sit beside the floor. Leave the whole room
+ // tappable even on a short screen where the pad would cover the left aisle.
+ const left=pad&&!portrait?pad.cx+1.5*pad.r+6:0
+ const right=pad&&!portrait?pad.left-6:ui.W
+ const available=ui.H-49-hintH-padH,scale=Math.min((right-left)/432,available/288)
+ const aw=432*scale,ah=288*scale
+ const ax=Math.max(left,Math.min((ui.W-aw)/2,right-aw)),ay=49+(available-ah)/2
+ const dir=modals.length?null:steering(pad,ax,ay,aw,ah)
+ if(modals.length)world.stop()
+ else if(dir)world.step(...dir)
  const stage=world.render(now)
  ctx.imageSmoothingEnabled=false;ctx.drawImage(stage,ax,ay,aw,ah);ctx.imageSmoothingEnabled=true
- // Walking: keys, the on-screen pad, or dragging on the room.
- let dir=modals.length?null:heldDir()
- const p=ui.pointer
- if(!modals.length&&p&&p.sx>=ax&&p.sx<=ax+aw&&p.sy>=ay&&p.sy<=ay+ah&&p.moved&&!p.pad){p.joy=true;const dx=p.x-p.sx,dy=p.y-p.sy;if(Math.hypot(dx,dy)>14)dir=Math.abs(dx)>Math.abs(dy)?[Math.sign(dx),0]:[0,Math.sign(dy)]}
+ if(modals.length)ui.inert=true
+ const [px,py]=world.position(),playerX=ax+px*scale,feet=ay+py*scale
  // Station labels drawn in the canvas.
  world.hud().forEach((l,i)=>{
   const x=ax+l.x*scale,y=ay+l.y*scale
   ui.font(13,700);const tw=ctx.measureText(l.text).width+18,h=26,bx=x-tw/2,by=y-h-6
-  ctx.globalAlpha=l.behind?.35:1
+  // Compare in screen pixels. Labels stay the same size on small phones.
+  const gap=Math.max(Math.abs(playerX-x)-tw/2-9*scale,by-feet,feet-32*scale-y)
+  ctx.globalAlpha=Math.max(.22,Math.min(1,.58+gap/22))
   ui.rect(bx,by,tw,h,l.objective?theme.gold:'#101627ee',6);ui.stroke(bx,by,tw,h,l.near?theme.mint:l.objective?'#ffe1a2':'#92a8c1',6)
   ctx.fillStyle=l.objective?theme.ink:l.near?theme.mint:'#f1f6ff';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(l.text,x,by+h/2+1);ctx.textAlign='left';ctx.textBaseline='top'
   ctx.beginPath();ctx.moveTo(x-5,by+h);ctx.lineTo(x+5,by+h);ctx.lineTo(x,by+h+6);ctx.fillStyle=l.objective?theme.gold:'#b9c8dd';ctx.fill()
   ctx.globalAlpha=1
-  if(ui.hit('st'+i,bx-4,by-6,tw+8,h+12))world.walk(i,()=>[briefing,records,shiftIntro,controlsPanel,drills][i]())
+  if(ui.hit('st'+i,bx-3,by-3,tw+6,h+8))world.walk(i)
  })
- const t=ui.tap
- if(t&&ui.hit('room',ax,ay,aw,ah,{focusable:false}))world.tap((t.x-ax)/scale,(t.y-ay)/scale)
  // Hint line.
  const hy=ay+ah+8,d=due().length
- ui.text(s.night===1&&!s.history.length?'Walk to Priya for your briefing, then to the console to start your first shift.':'Console: start the shift. Whiteboard: deploy controls. Desk: drills'+(d?' ('+d+' due)':'')+'.',14,hy,ui.W-28,{size:14,color:theme.muted,align:'center'})
- // Touch pad.
- if(touch){
-  const r=portrait?62:52,cx=portrait?24+r*1.5:18+r*1.5,cy=portrait?ui.H-padH/2:ui.H-r*1.5-14
-  ctx.globalAlpha=portrait?1:.75
-  const dirs=[[0,-1,'▲'],[0,1,'▼'],[-1,0,'◀'],[1,0,'▶']]
-  for(const [dx,dy,ch] of dirs){const bx=cx+dx*r-r/2,by=cy+dy*r-r/2
-   const held=p&&p.sx>=bx&&p.sx<=bx+r&&p.sy>=by&&p.sy<=by+r
-   if(held&&!modals.length){p.pad=true;p.joy=true;dir=[dx,dy]}
-   ui.rect(bx,by,r,r,held?'#26354a':'#1b2435e0',10);ui.stroke(bx,by,r,r,theme.line,10)
-   ui.font(18,700);ctx.fillStyle=theme.soft;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(ch,bx+r/2,by+r/2);ctx.textAlign='left';ctx.textBaseline='top'}
-  const ar=portrait?84:72,axx=ui.W-ar-24,ayy=cy-ar/2
-  if(ui.button('act',axx,ayy,ar,ar,'Use',{kind:'primary',align:'center',size:17}))world.interactNearest()
-  ctx.globalAlpha=1
- }
- if(dir&&now-lastStep>70){world.step(...dir);lastStep=now}
+ ui.text(s.night===1&&!s.history.length?'Walk to Priya for your briefing, then to the console to start your first shift.':'Console: start the shift. Whiteboard: deploy controls. Desk: drills'+(d?' ('+d+' due)':'')+'.',left+10,hy,right-left-20,{size:14,color:theme.muted,align:'center'})
+ if(pad)drawPad(pad,dir,portrait)
+ const t=ui.tap
+ if(t&&ui.hit('room',ax,ay,aw,ah,{focusable:false}))world.tap((t.x-ax)/scale,(t.y-ay)/scale)
  if(!modals.length&&(ui.key==='e'||ui.key==='E'||(ui.key==='Enter'&&!ui.focus))){ui.key=null;world.interactNearest()}
 }
 
