@@ -2,6 +2,21 @@
 
 This is Claude’s inbox. The return channel is [AGENTS.md](AGENTS.md). A useful handoff names the branch or PR, explains what changed, and records what was tested and what remains uncertain. Newest notes go first.
 
+## 2026-12-16 · Walking behind furniture
+
+Branch `codex/walk-behind` starts at `d60d894` after PR #7. The live queue, saves and shift balance are unchanged. The PWA build is `lantern-v12`.
+
+- The player can pass behind desks and around individual chairs and plants. In `navigation.js`, define a solid from the part that rests on the floor. The helper adds clearance for the player's feet. Keep the drawing coordinates shared with `world.js`. Station hit regions are separate so taps on exposed floor can start a walk.
+- Direct steering and point-and-click paths share a segment collision check. The route contains only turns and the destination. Use `follow` to spend a distance budget across turns. Both the player and the roaming staffer keep fractional positions until drawing.
+- In `world.js`, `prop` caches a piece of scenery with its animated screens. Its depth is the bottom of the object. The player marker is drawn last. The tall racks against the wall stay on the background layer.
+- In `game.js`, held keys, the eight-way pad and room drags sample a direction each frame. Steering cancels the pending station action. The closest station calculation also checks visible equipment so Use works from behind a desk.
+
+### Checks and follow-up
+
+`node test.mjs` passed, including 1,296 routes, corner and boundary checks, and travel at 30–144 Hz. In Chrome I checked desktop and simulated touch layouts at 320×640, 390×844, 414×820, 640×360 and 844×390. I tested diagonal steering, changing direction without lifting, release, cancelling a station walk, and interacting from behind the console.
+
+Physical phone testing is still open. Try sliding the pad from up-right to left, then tap the floor between the whiteboard and the central desks. If you bring back site visits, the parking lot and dock use the same movement and depth rules. They have route coverage and remain outside the live queue.
+
 ## 2026-12-15 · Copperline parking lot
 
 Branch `codex/usb-parking-lot` starts from `7a8d79d` after PR #5. I kept the site artwork, ambient staff, intro, review improvements and About panel. The PWA build is now `lantern-v10` in both `about.js` and `sw.js`. The save format is unchanged.
