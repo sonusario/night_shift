@@ -56,3 +56,38 @@ export function validSave(t,cardCount){
    range(t.reviews,1e8)&&t.seen&&typeof t.seen==='object'&&Object.entries(t.seen).every(([i,m])=>range(+i,cardCount)&&m&&Object.values(m).every(Number.isFinite))&&
    list(t.exams,x=>x&&text(x.name)&&range(x.total,91)&&range(x.score,x.total+1))&&goodExam(t.exam))
 }
+
+// Typed answers accept the full answer, the part before brackets, the bracketed
+// short form (FDE, CAB, mantrap) and small typos.
+const squash=x=>String(x).toLowerCase().replace(/e\.g\.,?/g,'').replace(/[^a-z0-9]/g,'')
+function near(a,b){
+ if(Math.abs(a.length-b.length)>2)return 99
+ let row=Array.from({length:b.length+1},(_,j)=>j)
+ for(let i=1;i<=a.length;i++){let prev=row[0];row[0]=i
+  for(let j=1;j<=b.length;j++){let t=row[j];row[j]=Math.min(row[j]+1,row[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=t}}
+ return row[b.length]
+}
+export function typedMatch(answer,guess){
+ const g=squash(guess)
+ if(!g)return false
+ const forms=[answer,answer.replace(/\s*\(.*?\)\s*/g,' '),...[...answer.matchAll(/\((.*?)\)/g)].map(m=>m[1])].map(squash).filter(Boolean)
+ return forms.some(f=>f===g||(f.length>=5&&near(f,g)<=(f.length>=10?2:1)))
+}
+// Choice distractors. Cards labelled "Group: item" (Category, Type, PKI…) draw
+// from their own group first so a sibling group can't offer a second right answer.
+export function distractors(cards,id,mix=shuffle){
+ const [o,concept,,,ans]=cards[id],clean=squash
+ const group=c=>(c[1].match(/^([^:]+): /)||[])[1]
+ const mine=group(cards[id]),port=concept.endsWith(' port')
+ const ids=cards.map((_,i)=>i).filter(j=>j!==id&&(!port||cards[j][1].endsWith(' port')))
+ const same=mix(ids.filter(j=>cards[j][0]===o&&mine&&group(cards[j])===mine))
+ const objective=mix(ids.filter(j=>cards[j][0]===o&&!(mine&&group(cards[j]))))
+ const domain=mix(ids.filter(j=>cards[j][0][0]===o[0]&&cards[j][0]!==o))
+ const out=[ans]
+ for(const j of [...same,...objective,...domain]){
+  const b=cards[j][4]
+  if(!out.some(x=>clean(x)===clean(b)))out.push(b)
+  if(out.length===4)break
+ }
+ return mix(out)
+}

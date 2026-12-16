@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {cases} from './cases.js'
 import {layouts,decisions} from './labs.js'
-import {pick,check,domainPool,fullExam,schedule,day,mastery} from './model.js'
+import {pick,check,domainPool,fullExam,schedule,day,mastery,typedMatch,distractors} from './model.js'
 const read=f=>fs.readFileSync(new URL('./'+f,import.meta.url),'utf8')
 const data=JSON.parse(read('content.json'))
 const {cards,scenes,objectives}=data
@@ -32,11 +32,26 @@ for(let k=0;k<30;k++){
 assert.equal(schedule(null,0,10).due,600010)
 assert.equal(schedule(null,2,10).due,day+10)
 assert(mastery(schedule(null,3))>mastery(schedule(null,0)))
+// Typed answers: full, short form, bracketed acronym, small typos. Not a different term.
+assert(typedMatch('Key exchange (e.g., Diffie-Hellman)','key exchange'))
+assert(typedMatch('Key exchange (e.g., Diffie-Hellman)','Diffie Hellman'))
+assert(typedMatch('Full-disk encryption (FDE)','FDE'))
+assert(typedMatch('Access control vestibule (mantrap)','mantrap'))
+assert(typedMatch('Hacktivist','hactivist'))
+assert(!typedMatch('Hacktivist','Insider threat'))
+assert(!typedMatch('80',''))
+assert(!typedMatch('80','8'))
+// Choice options: four distinct answers, one correct, siblings from the card's own group.
+const squash=x=>x.toLowerCase().replace(/[^a-z0-9]/g,'')
+cards.forEach((c,i)=>{const o=distractors(cards,i);assert.equal(new Set(o.map(squash)).size,o.length);assert(o.includes(c[4]))})
+const bollards=cards.findIndex(c=>c[3].startsWith('Bollards are which control category'))
+for(let k=0;k<50;k++)assert(distractors(cards,bollards).every(x=>['Technical','Managerial','Operational','Physical'].includes(x)))
 const manifest=JSON.parse(read('app.webmanifest'))
+assert.equal(manifest.id,'/night_shift/')
 for(const icon of manifest.icons)assert(read(icon.src))
 const files=read('sw.js').split('\n')[1].match(/'\.\/[^']+'/g)
 for(let f of files)assert(read(f.slice(3,-1)))
-for(const file of fs.readdirSync('.'))if(!file.startsWith(".")&&!['sw.js','README.md','test.mjs'].includes(file))assert(files.includes("'./"+file+"'"))
+for(const file of fs.readdirSync('.'))if(!file.startsWith(".")&&!['sw.js','README.md','test.mjs','LICENSE'].includes(file))assert(files.includes("'./"+file+"'"))
 console.log('PASS',scenes.length,'cases,',cards.length,'prompts,',Object.keys(layouts).length,'assignment boards,',Object.keys(decisions).length,'story decisions, all five exam domains, scheduling and PWA assets')
 const world=read('world.js')
 for(const name of ['walk','setWorld','reset','step','closest'])assert(world.includes('export function '+name+'('))
