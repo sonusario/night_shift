@@ -12,7 +12,7 @@ Walk with WASD, arrows or a tap. Press E near a station or tap the gold action l
 
 ## Storage and updates
 
-Progress lives under lantern.v1 in localStorage. Export a JSON save before moving between origins. After changing any file, bump the cache name in sw.js and the status check in app.js together. Add new static assets to the precache list. Host separate copies on separate origins if independent saves are needed.
+Progress lives under lantern.v1 in localStorage. Export a JSON save before moving between origins. After changing any file, bump the cache name in sw.js and BUILD in about.js together (the tests check they match). Add new static assets to the precache list. Host separate copies on separate origins if independent saves are needed.
 
 ## Source guide
 
@@ -20,6 +20,7 @@ Progress lives under lantern.v1 in localStorage. Export a JSON save before movin
 - navigation.js computes walkable paths and checks collisions for both maps.
 - sound.js synthesizes the effects on device. Adjust their volume in Settings.
 - world.js renders each site's room and view, the loading dock, the cast and the ambient life (traffic, live screens, staff on shift). Reduce motion freezes it.
+- about.js holds the About panel: links, the live change log, Check for update and Reload.
 - intro.js plays the opening scene on first launch. Settings → Replay intro shows it again.
 - content.json contains 40 story missions, 20 tickets and 690 prompts drawn from the owner's objective map. Card tuples hold the objective, concept, mission links, prompt and answer. Preserve array indices for existing saves.
 - cases.js contains the work orders, evidence, solutions and feedback in mission order.

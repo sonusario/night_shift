@@ -46,6 +46,8 @@ const squash=x=>x.toLowerCase().replace(/[^a-z0-9]/g,'')
 cards.forEach((c,i)=>{const o=distractors(cards,i);assert.equal(new Set(o.map(squash)).size,o.length);assert(o.includes(c[4]))})
 const bollards=cards.findIndex(c=>c[3].startsWith('Bollards are which control category'))
 for(let k=0;k<50;k++)assert(distractors(cards,bollards).every(x=>['Technical','Managerial','Operational','Physical'].includes(x)))
+const swName=/cacheName='([^']+)'/.exec(read('sw.js'))[1]
+assert.equal(/BUILD='([^']+)'/.exec(read('about.js'))[1],swName,'about.js BUILD must match sw.js cacheName')
 const manifest=JSON.parse(read('app.webmanifest'))
 assert.equal(manifest.id,'/night_shift/')
 for(const icon of manifest.icons)assert(read(icon.src))
