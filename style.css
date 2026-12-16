@@ -39,3 +39,11 @@ select{min-width:0;width:100%}.tile{grid-template-columns:repeat(2,minmax(0,1fr)
  #stations button:nth-child(4){top:23%!important}
 }
 #stations button.behind:not(:hover):not(:focus-visible){opacity:.28}
+
+/* Opening scene. */
+#intro{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:16px;transition:opacity .45s}
+#intro.out{opacity:0}
+#intro canvas{position:static;width:min(100%,150vh - 200px);height:auto;cursor:pointer;image-rendering:pixelated}
+#intro .caption{min-height:3em;max-width:640px;text-align:center;color:#dfe6f5;font-size:clamp(15px,2.2vw,19px);line-height:1.5}
+#intro button{position:absolute;right:18px;bottom:calc(14px + env(safe-area-inset-bottom));color:#a3afc3;font-weight:600}
+@media(prefers-reduced-motion:reduce){#intro{transition:none}}

@@ -1,7 +1,8 @@
 import {play,volume} from './sound.js'
 import {layouts,decisions} from './labs.js'
 import {cases} from './cases.js'
-import {walk,setWorld,reset,step,closest} from './world.js'
+import {walk,setWorld,reset,step,closest,hosts,roomName} from './world.js'
+import {playIntro} from './intro.js'
 import {validSave,domainPool,fullExam,shuffle,schedule,mastery,check,pick,day} from './model.js'
 const $=s=>document.querySelector(s), modal=$('dialog'), body=$('article')
 const data=await fetch('./content.json').then(r=>r.json()),{cards,scenes,acts,objectives}=data
@@ -32,7 +33,9 @@ function start(i){
  reset();save();close()
 }
 const scene=()=>scenes[run.i],task=()=>cases[run.i]
-const contact=()=>run.i===0||[2,9,36,48].includes(run.i)?'Walt Brennan':[24,25,26].includes(run.i)?'Inés Vargas':[29,31,39].includes(run.i)?'Marcus Hale':run.i===28?'Jules Okafor':'Priya Raman'
+// Priya runs the shift from Lantern. At a client site the client's own host meets you.
+const contact=()=>{const who=run.i===0||[2,9,36,48].includes(run.i)?'Walt Brennan':[24,25,26].includes(run.i)?'Inés Vargas':[29,31,39].includes(run.i)?'Marcus Hale':run.i===28?'Jules Okafor':'Priya Raman'
+ return who==='Priya Raman'&&run.site>0?hosts[run.site]:who}
 const target=()=>[0,1,2,3,4][run.stage]
 function labels(){return !run.i?['Meet Walt at reception','Collect your access badge','Set up your account','Sign the acceptable use policy','Finish the office tour']:['Meet '+contact().split(' ')[0], 'Inspect the case file','Open '+task()[0], 'Complete field checks','Send the handoff']}
 function draw(){
@@ -41,11 +44,11 @@ function draw(){
  $('#clock').innerHTML=icon('moon')+pad(Math.floor(m/60)%24)+':'+pad(m%60)
  $('#line').innerHTML='<small>Shift '+pad(s.log.length+1)+'</small><strong>'+(run.i<40?'Act '+(a.act+1)+' · '+acts[a.act]:'Side ticket · '+a.id)+'</strong><span class="space"></span><small class="extra">'+['Analyst I','Analyst II','Senior Analyst','Lead Analyst','Shift Lead'][Math.min(4,[6,15,24,33].filter(x=>s.story>=x).length)]+'</small>'
  const outside=[2,9,36,48].includes(run.i)&&n<2
- $('#where').innerHTML=icon('pin')+sites[run.site]+(outside?' · Loading dock':' · SOC')
+ $('#where').innerHTML=icon('pin')+sites[run.site]+' · '+(outside?'Loading dock':roomName(run.site))
  $('#keys').innerHTML='<span class="desktop"><kbd>W A S D</kbd> &nbsp; Move</span><span class="desktop"><kbd>E</kbd> &nbsp; Interact</span><span class="desktop hide">Click to walk</span><span class="mobile">Tap to move or interact</span><span class="space"></span><button aria-label="Expand game">'+icon('expand')+'</button>'
  $('#keys button').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(settings)
  let intro=first?'Welcome to Lantern Security. Get your badge and set up your workstation before your first shift.':t[1]
- $('#mission').innerHTML='<div class="brief"><small class="gold">'+icon('flag').replace('<svg','<svg style="width:15px;height:15px;vertical-align:middle"')+' '+(run.i<40?'Story mission':'Ticket')+' &nbsp; / &nbsp; '+a.id+'</small><h2>'+a.title+'</h2><p>'+intro+'</p></div><div class="row"><small>Objectives</small><span class="space"></span><small>'+n+' / 5</small></div><div class="tasks">'+labelsNow.map((v,i)=>'<div class="task '+(i<n?'checked':i===n?'active':'')+'"><span class="dot">'+(i<n?'✓':'')+'</span>'+v+'</div>').join('')+'</div><div class="space"></div><div class="note"><small class="mint">'+(n===0?'Shift lead · Priya':'Field notes')+'</small><p>'+(n===0?(first?'“Walt’s at the front desk. He’ll get you cleared for the floor.”':'“Follow the gold label to meet your contact. The case file is ready.”'):['','Open the yellow folder at the marked cabinet.',t[2],(run.pos-1)+' of '+(run.list.length-1)+' checks complete.','Choose a handoff and clock out.'][n])+'</p></div>'
+ $('#mission').innerHTML='<div class="brief"><small class="gold">'+icon('flag').replace('<svg','<svg style="width:15px;height:15px;vertical-align:middle"')+' '+(run.i<40?'Story mission':'Ticket')+' &nbsp; / &nbsp; '+a.id+'</small><h2>'+a.title+'</h2><p>'+intro+'</p></div><div class="row"><small>Objectives</small><span class="space"></span><small>'+n+' / 5</small></div><div class="tasks">'+labelsNow.map((v,i)=>'<div class="task '+(i<n?'checked':i===n?'active':'')+'"><span class="dot">'+(i<n?'✓':'')+'</span>'+v+'</div>').join('')+'</div><div class="space"></div><div class="note"><small class="mint">'+(n===0?'Shift lead · Priya':'Field notes')+'</small><p>'+(n===0?(first?'“Walt’s at the front desk. He’ll get you cleared for the floor.”':(run.site?'“'+contact().split(' ')[0]+' will meet you at the front desk. The case file is ready.”':'“Follow the gold label to meet your contact. The case file is ready.”')):['','Open the yellow folder at the marked cabinet.',t[2],(run.pos-1)+' of '+(run.list.length-1)+' checks complete.','Choose a handoff and clock out.'][n])+'</p></div>'
  btn(icon(['chat','review','pc','review','ticket'][n])+(n===0?'Talk to '+contact().split(' ')[0]:n===1?'Inspect file':n===2?'Use workstation':n===3?'Continue checks':'Clock out')+icon('arrow'),()=>window.interact(n),'primary',$('#mission'))
  $('nav').innerHTML=''
  ;[['map','Campaign',campaign],['ticket','Tickets',tickets],['pc','LanternOS',desktop],['review','Reviews',reviews],['chart','Mastery',map],['exam','Practice',practice]].forEach(([k,l,f])=>btn(icon(k)+l+(k==='review'?'<span class="count">'+due().length+'</span>':''),f,'',$('nav')))
@@ -271,6 +274,7 @@ function settings(){
  level()
  slider.oninput=()=>{s.volume=+slider.value;level();volume(s.sound,s.volume);save()}
  slider.onchange=()=>cue('open')
+ btn('Replay intro',()=>{modal.close();intro()})
  btn('Install on this device',async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null}else show('Installation','<h2>Install Night Shift</h2><p>Open this site in Chrome on Android and use the browser menu → Add to Home screen → Install. On iPhone or iPad use Safari → Share → Add to Home Screen. Desktop browsers may show an install icon in the address bar.</p><p id="swstatus">Checking offline support…</p>'),offlineStatus()})
  btn('Export save file',()=>{save();let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.download='night-shift-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)})
  btn('Import save file',()=>{let f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=async()=>{try{
@@ -282,7 +286,7 @@ function settings(){
 }
 async function offlineStatus(){
  const el=$('#swstatus');if(!el)return
- let ok=await caches.open('lantern-v6').then(c=>c.match('./content.json')).catch(()=>false)
+ let ok=await caches.open('lantern-v7').then(c=>c.match('./content.json')).catch(()=>false)
  el.textContent=ok?'Game assets cached for offline play.':'Offline cache not ready. Reload on HTTPS and check again.'
 }
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e})
@@ -290,6 +294,8 @@ function syncAudio(){volume(s.sound,s.volume??55);if(s.sound)cue('open')}
 $('#prefs').onclick=settings;$('#audio').onclick=()=>{s.sound=!s.sound;syncAudio();save();draw()}
 modal.oncancel=()=>draw()
 if(!run)start(s.story);else draw()
+if(!s.intro&&!s.log.length&&s.story===0)intro()
+function intro(){modal.open&&modal.close();playIntro({reduced:s.quiet,cue:()=>cue('finish')}).then(()=>{s.intro=true;save();draw()})}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(console.warn)
 
 // Specialized console interactions precede the case's final change request.

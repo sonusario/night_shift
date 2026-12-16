@@ -19,7 +19,8 @@ Progress lives under lantern.v1 in localStorage. Export a JSON save before movin
 - app.js handles the campaign, controls, console screens, exams, save files and events.
 - navigation.js computes walkable paths and checks collisions for both maps.
 - sound.js synthesizes the effects on device. Adjust their volume in Settings.
-- world.js renders the six site themes, outdoor scene and characters.
+- world.js renders each site's room and view, the loading dock, the cast and the ambient life (traffic, live screens, staff on shift). Reduce motion freezes it.
+- intro.js plays the opening scene on first launch. Settings → Replay intro shows it again.
 - content.json contains 40 story missions, 20 tickets and 690 prompts drawn from the owner's objective map. Card tuples hold the objective, concept, mission links, prompt and answer. Preserve array indices for existing saves.
 - cases.js contains the work orders, evidence, solutions and feedback in mission order.
 - labs.js adds 25 assignment boards and 15 decisions. The USB simulation lives in app.js.
