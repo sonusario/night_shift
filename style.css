@@ -47,3 +47,8 @@ select{min-width:0;width:100%}.tile{grid-template-columns:repeat(2,minmax(0,1fr)
 #intro .caption{min-height:3em;max-width:640px;text-align:center;color:#dfe6f5;font-size:clamp(15px,2.2vw,19px);line-height:1.5}
 #intro button{position:absolute;right:18px;bottom:calc(14px + env(safe-area-inset-bottom));color:#a3afc3;font-weight:600}
 @media(prefers-reduced-motion:reduce){#intro{transition:none}}
+
+/* About panel change log. */
+.changes{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:14px}
+.changes time{color:var(--muted);margin-right:8px;font-variant-numeric:tabular-nums}
+article a{color:var(--mint)}

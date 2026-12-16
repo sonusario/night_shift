@@ -3,11 +3,12 @@ import {layouts,decisions} from './labs.js'
 import {cases} from './cases.js'
 import {walk,setWorld,reset,step,closest,hosts,roomName} from './world.js'
 import {playIntro} from './intro.js'
+import {about,BUILD} from './about.js'
 import {validSave,domainPool,fullExam,shuffle,schedule,mastery,check,pick,day,typedMatch,distractors} from './model.js'
 const $=s=>document.querySelector(s), modal=$('dialog'), body=$('article')
 const data=await fetch('./content.json').then(r=>r.json()),{cards,scenes,acts,objectives}=data
 const ids=cards.map((_,i)=>i),clients=['Lantern','Harbor','Copperline','Brightwater','Paperkite','Ridgeway'],sites=['Lantern Security','Harbor Street Clinic','Copperline Credit Union','Brightwater Municipal Water','Paperkite','Ridgeway County Records']
-const paths={moon:'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11',sound:'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14',mute:'M3 9h4l5-4v14l-5-4H3z M16 9l6 6 M22 9l-6 6',gear:'M10 2h4l1 3 3 1 3-1 2 4-3 3 2 4-3 3-4-1-1 4h-4l-1-4-4 1-3-3 2-4-3-3 2-4 4 1 2-1z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3z M9 2v17 M15 5v17',ticket:'M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4z M15 6v2m0 3v2m0 3v2',review:'M4 6h15v14H4z M8 2h14v14 M8 11h7m-7 4h4',chart:'M3 20V10h4v10z M10 20V4h4v16z M17 20v-7h4v7z',exam:'M6 4h12v17H4V4h2 M8 2h7v4H8z M8 13l3 3 5-6',pc:'M2 4h20v13H2z M12 17v4 M7 21h10 M6 8l3 3-3 3m6-1h5',pin:'M19 10q0 5-7 12-7-7-7-12a7 7 0 1 1 14 0 M14 10a2 2 0 1 1-4 0a2 2 0 1 1 4 0',arrow:'M4 12h16m-7-7 7 7-7 7',close:'M6 6l12 12M6 18 18 6',expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',chat:'M3 3h18v14H9l-6 4z M7 10h1m4 0h1m4 0h1',flag:'M5 22V3h14l-3 5 3 5H5'}
+const paths={moon:'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11',sound:'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8 M19 5q7 7 0 14',mute:'M3 9h4l5-4v14l-5-4H3z M16 9l6 6 M22 9l-6 6',gear:'M10 2h4l1 3 3 1 3-1 2 4-3 3 2 4-3 3-4-1-1 4h-4l-1-4-4 1-3-3 2-4-3-3 2-4 4 1 2-1z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0',map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3z M9 2v17 M15 5v17',ticket:'M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4z M15 6v2m0 3v2m0 3v2',review:'M4 6h15v14H4z M8 2h14v14 M8 11h7m-7 4h4',chart:'M3 20V10h4v10z M10 20V4h4v16z M17 20v-7h4v7z',exam:'M6 4h12v17H4V4h2 M8 2h7v4H8z M8 13l3 3 5-6',pc:'M2 4h20v13H2z M12 17v4 M7 21h10 M6 8l3 3-3 3m6-1h5',pin:'M19 10q0 5-7 12-7-7-7-12a7 7 0 1 1 14 0 M14 10a2 2 0 1 1-4 0a2 2 0 1 1 4 0',arrow:'M4 12h16m-7-7 7 7-7 7',close:'M6 6l12 12M6 18 18 6',expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',chat:'M3 3h18v14H9l-6 4z M7 10h1m4 0h1m4 0h1',info:'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20 M12 11v6 M12 7.5v.5',flag:'M5 22V3h14l-3 5 3 5H5'}
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[k]+'"/></svg>'
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const pad=n=>String(n).padStart(2,'0'), pct=n=>Math.round(n)+'%',mean=a=>a.reduce((x,y)=>x+y,0)/(a.length||1)
@@ -265,6 +266,7 @@ function settings(){
  level()
  slider.oninput=()=>{s.volume=+slider.value;level();volume(s.sound,s.volume);save()}
  slider.onchange=()=>cue('open')
+ btn('About Night Shift',()=>{show('About','');about(body)})
  btn('Replay intro',()=>{modal.close();intro()})
  btn('Install on this device',async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null}else show('Installation','<h2>Install Night Shift</h2><p>Open this site in Chrome on Android and use the browser menu → Add to Home screen → Install. On iPhone or iPad use Safari → Share → Add to Home Screen. Desktop browsers may show an install icon in the address bar.</p><p id="swstatus">Checking offline support…</p>'),offlineStatus()})
  btn('Export save file',()=>{save();let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.download='night-shift-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)})
@@ -277,12 +279,12 @@ function settings(){
 }
 async function offlineStatus(){
  const el=$('#swstatus');if(!el)return
- let ok=await caches.open('lantern-v8').then(c=>c.match('./content.json')).catch(()=>false)
+ let ok=await caches.open(BUILD).then(c=>c.match('./content.json')).catch(()=>false)
  el.textContent=ok?'Game assets cached for offline play.':'Offline cache not ready. Reload on HTTPS and check again.'
 }
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e})
 function syncAudio(){volume(s.sound,s.volume??55);if(s.sound)cue('open')}
-$('#prefs').onclick=settings;$('#audio').onclick=()=>{s.sound=!s.sound;syncAudio();save();draw()}
+$('#info').onclick=()=>{show('About','');about(body)};$('#info').innerHTML=icon('info');$('#prefs').onclick=settings;$('#audio').onclick=()=>{s.sound=!s.sound;syncAudio();save();draw()}
 modal.oncancel=()=>draw()
 if(!run)start(s.story);else draw()
 if(!s.intro&&!s.log.length&&s.story===0)intro()
