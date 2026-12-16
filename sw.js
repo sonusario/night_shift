@@ -1,4 +1,4 @@
-const cacheName='lantern-v9'
+const cacheName='lantern-v10'
 const files=['./','./index.html','./app.js','./style.css','./world.js','./intro.js','./navigation.js','./sound.js','./cases.js','./labs.js','./model.js','./about.js','./content.json','./192.png','./512.png','./maskable.png','./app.webmanifest']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('lantern-')&&k!==cacheName).map(k=>caches.delete(k)))).then(()=>self.clients.claim())))

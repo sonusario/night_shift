@@ -1,3 +1,4 @@
+import {exteriorFor} from './navigation.js'
 import {play,volume} from './sound.js'
 import {layouts,decisions} from './labs.js'
 import {cases} from './cases.js'
@@ -33,30 +34,78 @@ function start(i){
  run={i,site:site<0?1+Math.floor(Math.random()*5):site,stage:0,list:pick(data,i,s.seen),pos:0,err:0,hint:false,time:0,choice:null}
  reset();save();close()
 }
-const scene=()=>scenes[run.i],task=()=>cases[run.i]
+const scene=()=>scenes[run.i]
+const exterior=()=>exteriorFor(scene().id,run.stage)
+const usbCase=()=>scene().id==='S03'
+// Keep the lab result out of the briefing, terminal and records until it exists.
+function task({i,stage,labDone}=run){
+ const base=cases[i]
+ if(scenes[i].id!=='S03'||labDone||stage>2)return base
+ const current=[...base]
+ current[1]=stage<2
+  ?'Walt spotted a USB drive by the curb outside Copperline. Document the find and check a copy in the lab.'
+  :'Walt sealed the drive as USB-07. A read-only copy is ready in the isolated lab.'
+ return current
+}
 // Priya runs the shift from Lantern. At a client site the client's own host meets you.
-const contact=()=>{const who=run.i===0||[2,9,36,48].includes(run.i)?'Walt Brennan':[24,25,26].includes(run.i)?'Inés Vargas':[29,31,39].includes(run.i)?'Marcus Hale':run.i===28?'Jules Okafor':'Priya Raman'
- return who==='Priya Raman'&&run.site>0?hosts[run.site]:who}
-const target=()=>[0,1,2,3,4][run.stage]
-function labels(){return !run.i?['Meet Walt at reception','Collect your access badge','Set up your account','Sign the acceptable use policy','Finish the office tour']:['Meet '+contact().split(' ')[0], 'Inspect the case file','Open '+task()[0], 'Complete field checks','Send the handoff']}
+function contact(){
+ if(!run.i||exteriorFor(scene().id,0))return 'Walt Brennan'
+ if([24,25,26].includes(run.i))return 'Inés Vargas'
+ if([29,31,39].includes(run.i))return 'Marcus Hale'
+ if(run.i===28)return 'Jules Okafor'
+ return hosts[run.site]||'Priya Raman'
+}
+const target=()=>run.stage
+function labels(){
+ if(!run.i)return ['Meet Walt at reception','Collect your access badge','Set up your account','Sign the acceptable use policy','Finish the office tour']
+ if(usbCase())return ['Meet Walt in the parking lot','Inspect the USB drive','Open the isolated lab inside','Complete field checks','Send the handoff']
+ return ['Meet '+contact().split(' ')[0], 'Inspect the case file','Open '+task()[0], 'Complete field checks','Send the handoff']
+}
+function fieldNote(){
+ if(run.stage===0){
+   if(!run.i)return '“Walt’s at the front desk. He’ll get you cleared for the floor.”'
+   if(exterior())return usbCase()?'“Meet Walt in the parking lot.”':'“Meet Walt at the loading dock.”'
+   if(run.site)return '“'+contact().split(' ')[0]+' will meet you at the front desk. The case file is ready.”'
+   return '“Follow the gold label to meet your contact. The case file is ready.”'
+ }
+ if(run.stage===1){
+   if(usbCase())return 'Look beside the orange cone. Log the drive and Walt will take it inside.'
+   if(exterior())return 'Check the clipboard on the pallet by the dock.'
+   return 'Open the yellow folder at the marked cabinet.'
+ }
+ if(run.stage===2)return task()[2]
+ if(run.stage===3)return (run.pos-1)+' of '+(run.list.length-1)+' checks complete.'
+ return 'Choose a handoff and clock out.'
+}
 function draw(){
  const a=scene(),n=run.stage,t=task(),first=!run.i,m=1320+run.time,labelsNow=labels()
  $('#audio').setAttribute('aria-pressed',s.sound);$('#audio').innerHTML=icon(s.sound?'sound':'mute');$('#prefs').innerHTML=icon('gear')
  $('#clock').innerHTML=icon('moon')+pad(Math.floor(m/60)%24)+':'+pad(m%60)
  $('#line').innerHTML='<small>Shift '+pad(s.log.length+1)+'</small><strong>'+(run.i<40?'Act '+(a.act+1)+' · '+acts[a.act]:'Side ticket · '+a.id)+'</strong><span class="space"></span><small class="extra">'+['Analyst I','Analyst II','Senior Analyst','Lead Analyst','Shift Lead'][Math.min(4,[6,15,24,33].filter(x=>s.story>=x).length)]+'</small>'
- const outside=[2,9,36,48].includes(run.i)&&n<2
- $('#where').innerHTML=icon('pin')+sites[run.site]+' · '+(outside?'Loading dock':roomName(run.site))
+ const outside=exterior()
+ const place=outside||roomName(run.site)
+ $('#where').innerHTML=icon('pin')+sites[run.site]+' · '+place
+ $('#world').setAttribute('aria-label',place+'. Tap to walk or use the labeled actions.')
  $('#keys').innerHTML='<span class="desktop"><kbd>W A S D</kbd> &nbsp; Move</span><span class="desktop"><kbd>E</kbd> &nbsp; Interact</span><span class="desktop hide">Click to walk</span><span class="mobile">Tap to move or interact</span><span class="space"></span><button aria-label="Expand game">'+icon('expand')+'</button>'
  $('#keys button').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(settings)
  let intro=first?'Welcome to Lantern Security. Get your badge and set up your workstation before your first shift.':t[1]
- $('#mission').innerHTML='<div class="brief"><small class="gold">'+icon('flag').replace('<svg','<svg style="width:15px;height:15px;vertical-align:middle"')+' '+(run.i<40?'Story mission':'Ticket')+' &nbsp; / &nbsp; '+a.id+'</small><h2>'+a.title+'</h2><p>'+intro+'</p></div><div class="row"><small>Objectives</small><span class="space"></span><small>'+n+' / 5</small></div><div class="tasks">'+labelsNow.map((v,i)=>'<div class="task '+(i<n?'checked':i===n?'active':'')+'"><span class="dot">'+(i<n?'✓':'')+'</span>'+v+'</div>').join('')+'</div><div class="space"></div><div class="note"><small class="mint">'+(n===0?'Shift lead · Priya':'Field notes')+'</small><p>'+(n===0?(first?'“Walt’s at the front desk. He’ll get you cleared for the floor.”':(run.site?'“'+contact().split(' ')[0]+' will meet you at the front desk. The case file is ready.”':'“Follow the gold label to meet your contact. The case file is ready.”')):['','Open the yellow folder at the marked cabinet.',t[2],(run.pos-1)+' of '+(run.list.length-1)+' checks complete.','Choose a handoff and clock out.'][n])+'</p></div>'
- btn(icon(['chat','review','pc','review','ticket'][n])+(n===0?'Talk to '+contact().split(' ')[0]:n===1?'Inspect file':n===2?'Use workstation':n===3?'Continue checks':'Clock out')+icon('arrow'),()=>window.interact(n),'primary',$('#mission'))
+ $('#mission').innerHTML='<div class="brief"><small class="gold">'+icon('flag').replace('<svg','<svg style="width:15px;height:15px;vertical-align:middle"')+' '+(run.i<40?'Story mission':'Ticket')+' &nbsp; / &nbsp; '+a.id+'</small><h2>'+a.title+'</h2><p>'+intro+'</p></div><div class="row"><small>Objectives</small><span class="space"></span><small>'+n+' / 5</small></div><div class="tasks">'+labelsNow.map((v,i)=>'<div class="task '+(i<n?'checked':i===n?'active':'')+'"><span class="dot">'+(i<n?'✓':'')+'</span>'+v+'</div>').join('')+'</div><div class="space"></div><div class="note"><small class="mint">'+(n===0?'Shift lead · Priya':'Field notes')+'</small><p>'+fieldNote()+'</p></div>'
+ const name=contact().split(' ')[0]
+ const actions=['Talk to '+name,usbCase()?'Inspect USB':'Inspect file',usbCase()?'Open lab':'Use workstation','Continue checks','Clock out']
+ const pins=['Talk · '+name,first?'Badge':'Case file','Use PC','Field checks','Handoff']
+ if(usbCase()){pins[1]=actions[1];pins[2]=actions[2]}
+ btn(icon(['chat','review','pc','review','ticket'][n])+actions[n]+icon('arrow'),()=>window.interact(n),'primary',$('#mission'))
  $('nav').innerHTML=''
  ;[['map','Campaign',campaign],['ticket','Tickets',tickets],['pc','LanternOS',desktop],['review','Reviews',reviews],['chart','Mastery',map],['exam','Practice',practice]].forEach(([k,l,f])=>btn(icon(k)+l+(k==='review'?'<span class="count">'+due().length+'</span>':''),f,'',$('nav')))
- setWorld(run.site,target(),s.quiet,contact(),outside,['Talk · '+contact().split(' ')[0],first?'Badge':'Case file','Use PC','Field checks','Handoff'][n])
+ setWorld(run.site,target(),s.quiet,contact(),outside,pins[n])
 }
 function advance(){run.stage++;run.time+=8;save();close()}
 window.interact=i=>{if(modal.open)return;let active=run;walk(i,()=>{if(modal.open||run!==active)return
+ if(i===1&&exterior()&&run.stage===0){
+   show(exterior(),'<h2>'+(usbCase()?'USB drive':'Clipboard')+'</h2><p>Check in with Walt before recording evidence.</p>')
+   primary('Talk to Walt',()=>{close();window.interact(0)})
+   return
+ }
  if(i===target())[dialogue,inspect,workstation,checks,handoff][i]()
  else [()=>show('Contact','<h2>'+contact()+'</h2><p>Follow the gold label to continue your assignment.</p>'),locker,desktop,map,reviews][i]()
 })}
@@ -71,14 +120,17 @@ function effect(){
  return log.choice===0?'Your earlier work on “'+scenes[prev].title+'” was verified. The team has a clean handoff.':'The deferred check from “'+scenes[prev].title+'” is still open. Allow another 15 minutes for verification.'
 }
 function dialogue(){
- show(([2,9,36,48].includes(run.i)?'Loading dock · ':'Reception · ')+sites[run.site],'<small class="mint">'+contact()+'</small><h2>'+scene().title+'</h2><p>'+(run.i===0?'“Welcome aboard. Before I issue a badge, I need to match your ID with the new hire record. What would you like to check?”':'“'+task()[1]+'”')+'</p><p class="gold">'+effect()+'</p>')
- btn(run.i===0?'Who gets access to this floor?':'What should I look for?',()=>{show(contact(),'<p>'+(run.i===0?'“Only cleared staff. Visitors need a sponsor and an escort. A badge identifies you, but your assigned role determines what you can access.”':task()[2])+'</p>');primary('Accept assignment',accept)})
+ show((exterior()||'Reception')+' · '+sites[run.site],'<small class="mint">'+contact()+'</small><h2>'+scene().title+'</h2><p>'+(run.i===0?'“Welcome aboard. Before I issue a badge, I need to match your ID with the new hire record. What would you like to check?”':usbCase()?'“I found a drive by the curb. I put a cone next to it. Can you log the find while I get an evidence bag?”':'“'+task()[1]+'”')+'</p><p class="gold">'+effect()+'</p>')
+ btn(run.i===0?'Who gets access to this floor?':'What should I look for?',()=>{show(contact(),'<p>'+(run.i===0?'“Only cleared staff. Visitors need a sponsor and an escort. A badge identifies you, but your assigned role determines what you can access.”':usbCase()?'“Look for the gold drive by the parking sign on the right. Read the label and leave the drive where it is.”':task()[2])+'</p>');primary('Accept assignment',accept)})
  primary(run.i===0?'Present staff ID':'Accept assignment',accept)
  function accept(){if(effect().includes('deferred'))run.time+=15;advance()}
 }
 function inspect(){
- show('Inspect · '+scene().id,'<small class="mint">'+sites[run.site]+' / Evidence</small><h2>'+(!run.i?'New hire record':task()[0])+'</h2><div class="panel">'+task()[1]+'</div><p>'+task()[2]+'</p>')
- primary(!run.i?'Verify identity':'Record evidence',()=>card(run.list[0],()=>{run.pos=1;advance()}))
+ const title=usbCase()?'USB drive · Q3 Salaries':!run.i?'New hire record':task()[0]
+ const evidence=usbCase()?'Gold USB drive marked “Q3 Salaries” · Curb beside the parking sign · Found by Walt Brennan':task()[1]
+ const instruction=usbCase()?'Log the location and hand custody to Walt. The team will examine a copy in the isolated lab inside the branch.':task()[2]
+ show('Inspect · '+scene().id,'<small class="mint">'+sites[run.site]+' / Evidence</small><h2>'+title+'</h2><div class="panel">'+evidence+'</div><p>'+instruction+'</p>')
+ primary(!run.i?'Verify identity':usbCase()?'Log USB-07':'Record evidence',()=>card(run.list[0],()=>{run.pos=1;advance()}))
 }
 function checks(){
  if(run.pos<run.list.length)return card(run.list[run.pos],()=>{run.pos++;save();checks()},run.pos+' / '+(run.list.length-1))
@@ -152,7 +204,7 @@ function campaign(){
  btn('Open side tickets',tickets)
 }
 function side(i){
- show(scenes[i].id,'<h2>'+scenes[i].title+'</h2><p>'+cases[i][1]+'</p><small>Your active story mission is saved. Starting replaces any unfinished side ticket or replay.</small>')
+ show(scenes[i].id,'<h2>'+scenes[i].title+'</h2><p>'+task({i,stage:0})[1]+'</p><small>Your active story mission is saved. Starting replaces any unfinished side ticket or replay.</small>')
  primary('Start assignment',()=>{if(run.i===s.story&&s.story<40)s.parked=run;start(i)})
 }
 function freeIndex(){return shuffle(scenes.slice(40).map((_,j)=>j+40)).sort((a,b)=>mean(scenes[a].objs.map(score))-mean(scenes[b].objs.map(score)))[0]}
@@ -294,7 +346,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catc
 // Specialized console interactions precede the case's final change request.
 function workstation(){
  if(run.labDone)return consoleTask(run.i)
- if(run.i===2)return lab()
+ if(usbCase())return lab()
  let plan=layouts[run.i]
  if(!plan)return consoleTask(run.i)
  const [title,goal,...rows]=plan, pairs=rows.map(x=>x.split('|')),values=shuffle(pairs.map(p=>p[1]))

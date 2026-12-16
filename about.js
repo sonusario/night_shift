@@ -1,6 +1,6 @@
 // About panel: repo and hub links, a change log with one line per merged pull
 // request, and Check for update / Reload. BUILD must match cacheName in sw.js.
-export const BUILD='lantern-v9'
+export const BUILD='lantern-v10'
 const REPO='sonusario/night_shift',PREFIX='lantern-'
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const link=(href,text)=>'<a href="'+href+'" target="_blank" rel="noopener">'+esc(text)+'</a>'
