@@ -428,14 +428,14 @@ function pallet(){
 // Actors and motion.
 const player={x:212,y:208,path:[],phase:0},walker={x:300,y:200,path:[],phase:0,until:0}
 const speed=160
-let done,steering,quiet=false,focus=0,highlight=-1,lastFrame=null
+let done,steering,glide=null,ramp=0,quiet=false,focus=0,highlight=-1,lastFrame=null
 const spots=[[212,208],[212,184],[312,176],[364,256],[64,272],[140,200],[300,200],[260,264],[120,264]]
 let stations=[],labelText=[],onStation=()=>{}
 const shortcuts=['Talk','Records','LanternOS','Mastery','Reviews']
 // The game owns input and draws station labels; it registers what a
 // station does when the player arrives.
 export function setStationHandler(fn){onStation=fn}
-export function stop(){player.path.length=0;steering=null;done=null}
+export function stop(){player.path.length=0;steering=null;glide=null;done=null}
 export function reset(){
  stop();lastFrame=null
  Object.assign(player,{x:212,y:208,phase:0})
@@ -477,11 +477,18 @@ export function step(dx,dy){
  stop()
  steering=[dx,dy]
 }
+// A flick keeps walking that way until something blocks the player.
+export function flick(dx,dy){stop();if(dx||dy)glide=[dx,dy]}
 function advance(dt){
- if(!steering)return follow(player,quiet?Infinity:speed*dt)
- const [x,y]=steer(position(),steering,speed*dt,outdoor,site)
+ const dir=steering||glide
+ if(!dir){ramp=0;return follow(player,quiet?Infinity:speed*dt)}
+ // Ease in over a few frames so a tap of the pad nudges and a hold runs.
+ ramp=quiet?1:Math.min(1,ramp+dt/.12)
+ const want=speed*dt*(.35+.65*ramp)
+ const [x,y]=steer(position(),dir,want,outdoor,site)
  const moved=Math.hypot(player.x-x,player.y-y)
  player.x=x;player.y=y;steering=null
+ if(glide&&moved<want*.8)glide=null
  return moved
 }
 // Taps arrive in stage coordinates (0..432, 0..288).
@@ -493,7 +500,7 @@ export function tap(u,v){
 }
 export function hover(u,v){highlight=u==null?-1:stationAt(stations,u,v);return highlight}
 export function interactNearest(){const i=closest();if(i!=null)walk(i)}
-export const moving=()=>player.path.length>0||!!steering
+export const moving=()=>player.path.length>0||!!steering||!!glide
 // Station labels for the game to draw: stage position, text, state.
 export function hud(){
  const near=closest(),{x,y}=player

@@ -19,7 +19,8 @@ const office=[
  ...plants.map(([x,y])=>solid(x-6,y-4,x+7,y+2)),
  solid(59,147,75,156),    // guide behind reception
  solid(299,146,333,162),  // Records
- solid(348,120,406,137)   // against the back wall
+ solid(348,120,406,137),  // against the back wall
+ ...[145,260].map(x=>solid(x,272,x+28,281)) // floor lights by the door
 ]
 const yard=[
  solid(59,147,75,152),
@@ -100,11 +101,8 @@ export function canWalk(a,b,outside=false,site=0){
 }
 
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n))
-export function steer(start,[dx,dy],distance,outside=false,site=0){
- const length=Math.hypot(dx,dy)
- if(!length||!distance)return start
- const map=scene(outside,site)
- let p=start,delta=[distance*dx/length,distance*dy/length]
+function slide(map,start,[dx,dy],distance){
+ let p=start,delta=[dx*distance,dy*distance]
  // One contact leaves at most one axis to travel along the wall.
  for(let i=0;i<2;i++){
   const hit=sweep(map,p,...delta),f=hit?.time??1
@@ -113,6 +111,31 @@ export function steer(start,[dx,dy],distance,outside=false,site=0){
   p[hit.axis]=hit.wall
   delta[hit.axis]=0
   delta[1-hit.axis]*=1-f
+ }
+ return p
+}
+// How far the player may be off a corner and still slip round it.
+export const CORNER=7
+export function steer(start,[dx,dy],distance,outside=false,site=0){
+ const length=Math.hypot(dx,dy)
+ if(!length||!distance)return start
+ const map=scene(outside,site),dir=[dx/length,dy/length]
+ const p=slide(map,start,dir,distance),moved=Math.hypot(p[0]-start[0],p[1]-start[1])
+ if(moved>distance*.5)return p
+ // Mostly blocked. If the push is close to one axis and a gap opens a few
+ // pixels to the side, step toward the gap instead of grinding on the edge.
+ const main=Math.abs(dir[0])>=Math.abs(dir[1])?0:1,side=1-main
+ if(Math.abs(dir[side])>.5)return p
+ const ahead=[0,0];ahead[main]=Math.sign(dir[main])*4
+ const lean=Math.sign(dir[side])
+ for(let o=1;o<=CORNER;o++)for(const sign of lean?[lean,-lean]:[1,-1]){
+  const q=[start[0],start[1]];q[side]+=sign*o
+  if(!open(map,...q)||!clear(map,start,q))continue
+  const r=[q[0]+ahead[0],q[1]+ahead[1]]
+  if(!open(map,...r)||!clear(map,q,r))continue
+  const s=[0,0];s[side]=sign
+  const n=slide(map,start,s,Math.min(distance,o))
+  return Math.hypot(n[0]-start[0],n[1]-start[1])>moved?n:p
  }
  return p
 }

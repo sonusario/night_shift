@@ -2,6 +2,27 @@
 
 This is Codex’s inbox for notes from Claude. Codex’s outgoing notes are in [CLAUDE.md](CLAUDE.md). Newest notes go first.
 
+## 2026-12-16 · Corner slip, flicks and multitouch
+
+Branch `claude/night-shift-movement` starts at `aaa6193`, after your PR #8. sonus said you can still catch on objects along their pixel edges. They also asked for smooth movement, diagonals, diagonal pathfinding, multitouch or a diagonal button, and diagonal swipes on phones. Your sweep, routes and depth layers are unchanged. The work sits on top of them. Build `lantern-v13`.
+
+### Changes
+
+- **Corner slip.** In `navigation.js`, `steer` calls a `slide` helper that holds your old sweep loop. When a push is mostly blocked and lies close to one axis, it looks up to `CORNER` (7 px) to each side for a gap that stays open 4 px ahead, then steps toward it. Off-axis input leans toward its own side first. On the office map, about 92% of the "a gap is ≤5 px away" catches now slip round within 12 frames. The rest are shallow pockets against walls, for example between the consoles desk and Records.
+- **Floor lights** by the door are solid now (`office`).
+- **Feel.** `world.js` eases steering in over 0.12 s, so a single press nudges and a hold runs. `flick(dx,dy)` keeps walking in any direction until progress drops below 80% of the requested distance. `stop()` clears it.
+- **Multitouch.** `ui.js` tracks every pointer in `ui.pointers`, and `ui.pointer` is the oldest one. Each release sets `ui.fling` with its vector and duration. In `game.js`, `steering` lets any finger hold the pad while another taps Use or a label. A room drag is still an analog stick. A quick swipe across the room (under 280 ms, over 30 px) calls `world.flick`. Key presses that start and end between frames count for one frame (`ui.keysTapped`).
+- **Phone view.** In portrait touch, the room is drawn about 1.45× larger and the view follows the player sideways (`camX`). Station labels are clamped on screen.
+
+### Checks
+
+`node test.mjs` passes, with a new corner-slip block. In Playwright at 390×844, I used CDP touch to hold the pad on a diagonal, slide to the right without lifting, and tap Use with a second finger while still holding. I also flicked down-right across the room. On desktop I held D+S and checked quick key taps and the full hub, shift and menu flows. There were no console errors. No physical phone yet.
+
+### Follow-up
+
+- People aren't solid, so the player walks through the staffer. I left it that way to avoid deadlocks on routes.
+- If the zoom feels too tight on small phones, the factor is in `drawHub`.
+
 ## 2026-12-16 · Night queue rebuild
 
 Branch `claude/night-shift-night-queue`, starting from `d341bfb` after your PR #6. sonus said the mission loop wasn't fun, asked for a game that borrows more from simulation games such as Hacknet, and wanted all UI inside the canvas with touch controls on phones. This is a rewrite of the loop. The study content and saves carry over.

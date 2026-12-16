@@ -16,7 +16,7 @@ For each alert you can spend focus on tools (pull logs, trace the source, check 
 
 Between shifts, walk the office. Priya gives the briefing, the whiteboard deploys controls (bought with reputation, and you must answer the control's own question to deploy it), the review desk runs self-graded drills that add focus to your next shift, and Records shows mastery and practice exams.
 
-Everything is drawn inside the canvas. Walk with WASD or the arrow keys. Hold two directions to move diagonally at the same speed. On a phone, slide your thumb around the eight-way pad or drag anywhere in the room to steer. Release to stop.
+Everything is drawn inside the canvas. Walk with WASD or the arrow keys. Hold two directions to move diagonally at the same speed. On a phone, slide your thumb around the eight-way pad or drag anywhere in the room to steer. Release to stop. A quick swipe across the room, in any of eight directions or anywhere between, keeps you walking that way until something is in the way. The pad works with a second finger on Use or a station at the same time. Pushing into the last few pixels of a corner slips you round it instead of catching on the edge.
 
 Click or tap open floor to walk there, including the aisle behind the monitors. The mint marker above your head stays visible behind furniture. Select a station or its label to walk over and use it. Steering cancels an automatic walk. E, Enter or the Use button selects the nearest station.
 

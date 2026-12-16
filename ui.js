@@ -9,7 +9,7 @@ const sans='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',mono='ui-monos
 export function createUI(canvas,live){
  const ctx=canvas.getContext('2d')
  const ui={ctx,W:0,H:0,dpr:1,touch:matchMedia('(pointer:coarse)').matches,inert:false,
-  regions:[],focus:null,tap:null,key:null,keysDown:new Set(),pointer:null,drag:null,
+  regions:[],focus:null,tap:null,key:null,keysDown:new Set(),keysTapped:new Set(),pointer:null,drag:null,
   scrolls:new Map(),stack:[],hover:null,wheel:null}
  function resize(){
   ui.dpr=Math.min(3,devicePixelRatio||1);ui.W=innerWidth;ui.H=innerHeight
@@ -19,35 +19,48 @@ export function createUI(canvas,live){
  resize();addEventListener('resize',resize)
 
  // Pointer: a short press is a tap; a longer move is a drag (scroll or walk).
+ // Several fingers can be down at once (hold the pad, tap Use). ui.pointer
+ // is the oldest one still down; ui.pointers holds them all.
+ ui.pointers=new Map()
  canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch')ui.touch=true
   canvas.setPointerCapture?.(e.pointerId)
-  ui.pointer={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now(),moved:false,id:e.pointerId,type:e.pointerType}
+  const p={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now(),moved:false,id:e.pointerId,type:e.pointerType}
+  ui.pointers.set(e.pointerId,p);if(!ui.pointer)ui.pointer=p
  })
  canvas.addEventListener('pointermove',e=>{
   ui.hover={x:e.clientX,y:e.clientY}
-  const p=ui.pointer;if(!p||p.id!==e.pointerId)return
+  const p=ui.pointers.get(e.pointerId);if(!p)return
   const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY
   if(Math.hypot(p.x-p.sx,p.y-p.sy)>9)p.moved=true
   if(p.moved){const s=scrollAt(p.sx,p.sy);if(s&&!p.joy){s.offset-=dy;p.scrolled=true}}
  })
- const end=e=>{
-  const p=ui.pointer;if(!p||p.id!==e.pointerId)return
-  if(!p.moved&&!p.joy)ui.tap={x:e.clientX,y:e.clientY}
-  else if(!p.scrolled&&!p.joy){const dx=p.x-p.sx,dy=p.y-p.sy;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)ui.swipe=dx<0?'left':'right'}
-  ui.pointer=null
+ const release=p=>{
+  ui.pointers.delete(p.id)
+  if(ui.pointer===p)ui.pointer=ui.pointers.values().next().value||null
  }
- canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',e=>{ui.pointer=null})
+ const end=e=>{
+  const p=ui.pointers.get(e.pointerId);if(!p)return
+  if(!p.moved&&!p.joy)ui.tap={x:e.clientX,y:e.clientY}
+  else if(!p.scrolled){
+   const dx=p.x-p.sx,dy=p.y-p.sy
+   // Any direction, diagonals included. The game decides what a fling means.
+   ui.fling={dx,dy,sx:p.sx,sy:p.sy,ms:performance.now()-p.t,joy:!!p.joy,pad:!!p.pad}
+   if(!p.joy&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)ui.swipe=dx<0?'left':'right'
+  }
+  release(p)
+ }
+ canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',e=>{const p=ui.pointers.get(e.pointerId);if(p)release(p)})
  canvas.addEventListener('pointerleave',()=>ui.hover=null)
  canvas.addEventListener('wheel',e=>{const s=scrollAt(e.clientX,e.clientY);if(s){s.offset+=e.deltaY;e.preventDefault()}},{passive:false})
  addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return
-  ui.keysDown.add(e.key.toLowerCase())
+  ui.keysDown.add(e.key.toLowerCase());ui.keysTapped.add(e.key.toLowerCase())
   if(['Tab','Enter',' ','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)||/^[1-9]$/.test(e.key))e.preventDefault()
   ui.key=e.key;ui.shift=e.shiftKey
  })
  addEventListener('keyup',e=>ui.keysDown.delete(e.key.toLowerCase()))
- addEventListener('blur',()=>{ui.keysDown.clear();ui.pointer=null;ui.tap=null;ui.key=null})
+ addEventListener('blur',()=>{ui.keysDown.clear();ui.pointer=null;ui.pointers.clear();ui.tap=null;ui.key=null})
  function scrollAt(x,y){for(const s of ui.scrolls.values())if(s.live&&x>=s.x&&x<=s.x+s.w&&y>=s.y&&y<=s.y+s.h)return s;return null}
 
  ui.begin=()=>{
@@ -63,7 +76,7 @@ export function createUI(canvas,live){
    ui.focus=list[i].id;ui.key=null
   }
   if(ui.focus&&!list.some(r=>r.id===ui.focus))ui.focus=null
-  ui.tap=null;ui.key=null;ui.swipe=null
+  ui.tap=null;ui.key=null;ui.swipe=null;ui.fling=null;ui.keysTapped.clear()
   ui.cursor(list)
  }
  ui.cursor=()=>{
