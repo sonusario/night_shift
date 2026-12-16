@@ -13,7 +13,8 @@ export function createUI(canvas,live){
   scrolls:new Map(),stack:[],hover:null,wheel:null}
  function resize(){
   ui.dpr=Math.min(3,devicePixelRatio||1);ui.W=innerWidth;ui.H=innerHeight
-  canvas.width=Math.round(ui.W*ui.dpr);canvas.height=Math.round(ui.H*ui.dpr)
+  const w=Math.round(ui.W*ui.dpr),h=Math.round(ui.H*ui.dpr)
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  }
  resize();addEventListener('resize',resize)
 
@@ -32,7 +33,7 @@ export function createUI(canvas,live){
  })
  const end=e=>{
   const p=ui.pointer;if(!p||p.id!==e.pointerId)return
-  if(!p.moved)ui.tap={x:e.clientX,y:e.clientY}
+  if(!p.moved&&!p.joy)ui.tap={x:e.clientX,y:e.clientY}
   else if(!p.scrolled&&!p.joy){const dx=p.x-p.sx,dy=p.y-p.sy;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)ui.swipe=dx<0?'left':'right'}
   ui.pointer=null
  }
@@ -46,7 +47,7 @@ export function createUI(canvas,live){
   ui.key=e.key;ui.shift=e.shiftKey
  })
  addEventListener('keyup',e=>ui.keysDown.delete(e.key.toLowerCase()))
- addEventListener('blur',()=>ui.keysDown.clear())
+ addEventListener('blur',()=>{ui.keysDown.clear();ui.pointer=null;ui.tap=null;ui.key=null})
  function scrollAt(x,y){for(const s of ui.scrolls.values())if(s.live&&x>=s.x&&x<=s.x+s.w&&y>=s.y&&y<=s.y+s.h)return s;return null}
 
  ui.begin=()=>{
