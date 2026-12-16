@@ -3,7 +3,7 @@ import {layouts,decisions} from './labs.js'
 import {cases} from './cases.js'
 import {walk,setWorld,reset,step,closest,hosts,roomName} from './world.js'
 import {playIntro} from './intro.js'
-import {validSave,domainPool,fullExam,shuffle,schedule,mastery,check,pick,day} from './model.js'
+import {validSave,domainPool,fullExam,shuffle,schedule,mastery,check,pick,day,typedMatch,distractors} from './model.js'
 const $=s=>document.querySelector(s), modal=$('dialog'), body=$('article')
 const data=await fetch('./content.json').then(r=>r.json()),{cards,scenes,acts,objectives}=data
 const ids=cards.map((_,i)=>i),clients=['Lantern','Harbor','Copperline','Brightwater','Paperkite','Ridgeway'],sites=['Lantern Security','Harbor Street Clinic','Copperline Credit Union','Brightwater Municipal Water','Paperkite','Ridgeway County Records']
@@ -160,16 +160,7 @@ function tickets(){
  primary('Free shift · target weak areas',()=>side(freeIndex()))
  scenes.slice(40).forEach((a,j)=>btn((s.log.some(l=>l.i===j+40)?'✓ ':'')+a.id+' · '+a.title,()=>side(j+40)))
 }
-function options(id){
- const [o,,,,ans]=cards[id]
- const clean=x=>x.toLowerCase().trim().replace(/[^a-z0-9]/g,'')
- let a=[ans]
- for(let j of shuffle(ids.filter(j=>cards[j][0]===o)).concat(shuffle(ids.filter(j=>cards[j][0][0]===o[0])))){
- let b=cards[j][4]
- if(!a.some(x=>clean(x)===clean(b))&&(!cards[id][1].endsWith(' port')||cards[j][1].endsWith(' port')))a.push(b)
- if(a.length===4)break}
- return shuffle(a)
-}
+function options(id){return distractors(cards,id)}
 function card(id,after,progress='',mode='Recall'){
  const [o,concept,,q,a]=cards[id],rec=s.seen[id]
  const kind=mode==='Recall'&&rec?.count%2===1?'Choice':mode
@@ -177,7 +168,7 @@ function card(id,after,progress='',mode='Recall'){
  show('Field check / '+scene().id,head)
  function reveal(guess){
  cue('turn')
- let ok=guess==null?null:guess.trim().toLowerCase()===a.toLowerCase()
+ let ok=guess==null?null:kind==='Typed'?typedMatch(a,guess):guess===a
  show('Runbook · '+o,head+'<div class="panel"><small>'+esc(concept)+'</small><strong class="answer">'+esc(a)+'</strong>'+(ok===null?'':'<p class="'+(ok?'mint':'bad')+'">Your answer · '+esc(guess)+'<br>Suggested grade · '+(ok?'Good':'Again')+'</p>')+'</div><p>How well did you remember?</p><div class="row" id="grades"></div>')
  ;['Again','Hard','Good','Easy'].forEach((label,n)=>{
  if(s.simple&&[1,3].includes(n))return
@@ -286,7 +277,7 @@ function settings(){
 }
 async function offlineStatus(){
  const el=$('#swstatus');if(!el)return
- let ok=await caches.open('lantern-v7').then(c=>c.match('./content.json')).catch(()=>false)
+ let ok=await caches.open('lantern-v8').then(c=>c.match('./content.json')).catch(()=>false)
  el.textContent=ok?'Game assets cached for offline play.':'Offline cache not ready. Reload on HTTPS and check again.'
 }
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e})
