@@ -53,14 +53,37 @@ assert.equal(manifest.id,'/night_shift/')
 for(const icon of manifest.icons)assert(read(icon.src))
 const files=read('sw.js').split('\n')[1].match(/'\.\/[^']+'/g)
 for(let f of files)assert(read(f.slice(3,-1)))
-for(const file of fs.readdirSync('.'))if(!file.startsWith(".")&&!['sw.js','README.md','test.mjs','LICENSE'].includes(file))assert(files.includes("'./"+file+"'"))
+for(const file of fs.readdirSync('.'))if(!file.startsWith(".")&&!file.endsWith('.md')&&!['sw.js','test.mjs','LICENSE'].includes(file))assert(files.includes("'./"+file+"'"))
 console.log('PASS',scenes.length,'cases,',cards.length,'prompts,',Object.keys(layouts).length,'assignment boards,',Object.keys(decisions).length,'story decisions, all five exam domains, scheduling and PWA assets')
 const world=read('world.js')
 for(const name of ['walk','setWorld','reset','step','closest'])assert(world.includes('export function '+name+'('))
 
-import {route,walkable,stands} from './navigation.js'
-for(let site=0;site<6;site++)for(const outside of [false,true]){
- const points=[[212,208],...stands]
+import {route,walkable,stationsFor,stationAt,exteriorFor,parkedCars} from './navigation.js'
+const lot=exteriorFor('S03',0),dock=exteriorFor('S10',0)
+assert.equal(lot,'Parking lot')
+assert.equal(dock,'Loading dock')
+assert.equal(stationsFor(null).length,5)
+assert.equal(stationsFor(lot).length,2)
+assert.equal(stationsFor(dock).length,2)
+for(const {id} of scenes)for(let stage=0;stage<5;stage++){
+ const outside=exteriorFor(id,stage)
+ const expected=id==='S03'?lot:['S10','S37','T09'].includes(id)?dock:null
+ assert.equal(outside,stage<2?expected:null)
+ assert(stationsFor(outside)[stage],id+' must have a target for stage '+stage)
+}
+for(const outside of [lot,dock]){
+ assert.equal(stationAt(stationsFor(outside),67,140),0)
+ assert.equal(stationAt(stationsFor(outside),316,144),1)
+ for(const x of parkedCars)assert(!walkable(x,232,outside))
+ // Parked vehicles can block the former desk positions, but they cannot open an app.
+ for(const [x,y] of [[96,244],[332,212],[212,152]])assert(walkable(x,y,outside),'Unoccupied pavement should be open')
+ for(const [x,y] of [[64,240],[364,220],[212,152],[212,92]]){
+  assert.equal(stationAt(stationsFor(outside),x,y),-1)
+ }
+}
+let routes=0
+for(let site=0;site<6;site++)for(const outside of [null,lot,dock]){
+ const points=[[212,208],...stationsFor(outside).map(s=>s.stand)]
  for(const start of points)for(const end of points){
    assert(walkable(...start,outside,site))
    let prev=start
@@ -70,6 +93,7 @@ for(let site=0;site<6;site++)for(const outside of [false,true]){
      prev=[x,y]
    }
    assert.deepEqual(prev,end)
+   routes++
  }
 }
 assert(!walkable(212,152))
@@ -79,4 +103,4 @@ assert(!walkable(60,244))
 assert(!walkable(68,152))
 assert(!walkable(314,156))
 assert(!walkable(92,206,false,2))
-console.log('PASS indoor and dock routes for all sites, stations and spawn points')
+console.log('PASS',routes,'routes across office, parking lot and dock, including all task positions')

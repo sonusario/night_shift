@@ -2,7 +2,7 @@
 // Layers per frame: sky (static per site) → sky life (traffic, lights,
 // clouds) → room (static per site, windows left transparent) → room life
 // (monitors, panels) → people sorted by depth.
-import {route,walkable,stands} from './navigation.js'
+import {route,walkable,stationsFor,stationAt,parkedCars} from './navigation.js'
 const canvas=document.querySelector('#world'),view=canvas.getContext('2d')
 const layer=()=>{const c=document.createElement('canvas');c.width=432;c.height=288;return c}
 const stage=layer()
@@ -170,7 +170,7 @@ export const roomName=i=>rooms[i]
 function paintRoom(){
  g=room.getContext('2d');g.clearRect(0,0,432,288);seed=585+site;screens=[]
  const accent=[light,'#81edaa',gold,'#5cc6ff','#e498ff','#ffc696'][site],[f1,f2,grout,edge]=floors[site]
- if(outdoor){dock();dockProps();return}
+ if(outdoor){exterior();return}
  for(let i=0;i<432;i+=72){box(i,0,5,110,ink);box(i+5,0,2,110,'#424064');box(i+8,0,2,100,'#ffffff11')}
  box(0,0,432,7,ink);box(0,96,432,28,ink);box(0,98,432,4,'#5a5178');box(0,102,432,16,'#292943');line(0,117,432,'#605679')
  for(let y=123;y<294;y+=15)for(let x=0;x<432;x+=24){box(x,y,24,15,grout);box(x+1,y+1,23,14,rand(3)?f1:f2);line(x+1,y+1,23,edge)}
@@ -264,9 +264,9 @@ function reviewDesk(){
 function roomLife(t){
  screens.forEach((s,i)=>screen(s,i,t))
  if(outdoor){
-  if(Math.floor(t/500)%2){box(191,263,4,4,'#ffb43c');box(225,263,4,4,'#ffb43c');glow(193,265,8,'#ffb43c66');glow(227,265,8,'#ffb43c66')}
+  if(Math.floor(t/500)%2){for(const x of [187,231]){box(x,252,4,5,'#ffb43c');glow(x+2,254,8,'#ffb43c66')}}
   for(let k=0;k<3;k++){const p=(t/1400+k/3)%1;g.globalAlpha=.35*(1-p);box(232+p*10,270-p*18,4+p*6,3+p*4,'#9aa3b8');g.globalAlpha=1}
-  for(const x of [123,324]){const a=t/260+x;box(x+Math.cos(a)*7,86+Math.sin(a*1.3)*5,1,1,'#fff4c8')}
+  for(const x of [123,350]){const a=t/260+x;box(x+Math.cos(a)*7,86+Math.sin(a*1.3)*5,1,1,'#fff4c8')}
   if(hash(Math.floor(t/140))>.93)box(400,76,20,90,'#00000044')
   return
  }
@@ -285,41 +285,125 @@ function roomLife(t){
 const glyphs=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001001001001','111101111101111','111101111001111']
 function digit(x,y,d,c){for(let i=0;i<15;i++)if(glyphs[d][i]==='1')box(x+(i%3)*2,y+Math.floor(i/3),2,1,c)}
 
-// The loading dock uses the same five interaction anchors as the floor.
-function dock(){
- box(0,94,432,194,'#252b42')
- for(let k=0;k<1500;k++)line(rand(432),97+rand(190),rand(4),rand(2)?'#2e354b':'#1e2338')
+// The two exteriors share a drive aisle and bays, with scenery specific
+// to the assignment. There are no indoor workstations in either yard.
+function exterior(){
+ const parking=outdoor==='Parking lot'
+ box(0,100,432,188,'#242b43')
+ for(let k=0;k<1700;k++)line(rand(432),100+rand(188),rand(4)+1,rand(2)?'#2d354d':'#1d243a')
+ if(parking)branchFront()
+ else loadingBay()
+ // Pavement markings and reflected light along the driving lane.
+ for(let x=0;x<432;x+=32)box(x,206,16,2,'#aa9469')
+ for(const x of [103,264]){
+   box(x,185,29,4,'#79829a')
+   for(let i=0;i<8;i++)box(x+22+i,179+i,3,16-i*2,'#79829a')
+ }
+ for(let x=16;x<432;x+=78)box(x,221,2,67,'#949cb3')
+ for(const x of [55,133,211,289,367]){
+   box(x-19,278,38,5,ink);box(x-18,277,36,3,'#dcb45c')
+   for(const dx of [-13,10])box(x+dx,277,4,3,'#474057')
+ }
+ parkedCars.forEach(car)
+ for(const x of [20,123,350,409]){
+   const warm=x<210
+   box(x-4,151,11,7,ink);box(x,76,3,78,ink);box(x+2,78,1,71,'#68728e')
+   box(x-9,73,21,7,ink);line(x-8,73,19,'#7c8ab1')
+   box(x-7,78,17,3,warm?'#ffe49e':'#baefff')
+   glow(x,81,36,warm?'#ffa04088':'#58bfff88')
+   glow(x,153,55,warm?'#ffb75138':'#5accff38')
+ }
+ if(parking)foundDrive()
+}
+function car(x,i){
+ const [paint,edge]=[['#317b77','#6cb6ad'],['#aa4648','#fa8470'],['#37476b','#7890bc']][i]
+ // Rear view, with an extended roof on the van.
+ const roof=i===0?221:226
+ box(x-30,250,60,27,'#0b112496')
+ for(const side of [-1,1]){
+   box(x+side*20-4,252,8,23,ink)
+   box(x+side*26-3,239,6,5,ink);line(x+side*26-3,239,6,edge)
+ }
+ box(x-25,roof+5,50,266-roof,ink);box(x-21,roof,42,7,ink)
+ box(x-23,roof+5,46,261-roof,paint);box(x-19,roof+2,38,6,paint)
+ line(x-19,roof+2,38,edge)
+ box(x-20,roof+6,40,247-roof,'#0f172c')
+ box(x-18,roof+7,36,243-roof,'#1b2c46')
+ for(let j=0;j<6;j++)line(x-8-j,roof+7+j,5,'#2f425e')
+ box(x-5,roof+5,10,2,'#ff897b')
+ box(x-26,248,52,21,ink);box(x-24,249,48,16,paint)
+ line(x-23,249,46,edge)
+ for(const dx of [-24,13]){
+   box(x+dx,252,11,6,'#612338');box(x+dx,252,11,3,'#f05460')
+   line(x+dx,252,11,'#ffaca0')
+ }
+ box(x-8,256,16,7,ink);box(x-7,257,14,5,'#ced6da');line(x-5,259,10,'#626985')
+ box(x-24,265,48,3,'#3e465a');line(x-22,265,44,'#72798d')
+}
+function branchFront(){
+ // Credit union entrance, inset glass doors, copper fascia and street number.
+ box(0,101,432,33,'#343c54')
+ for(let x=0;x<432;x+=24)box(x,104,1,29,'#272d47')
+ box(0,133,432,4,'#151c30');line(0,133,432,'#828da3')
+ for(let i=0;i<6;i++)box(188,139+i*6,47,3,'#9da4b8')
+ box(137,54,149,75,ink);box(140,56,143,71,'#70494c')
+ for(let y=59;y<125;y+=5)line(140,y,143,'#4e3744')
+ box(133,51,157,6,ink);line(134,51,155,'#b57460')
+ box(145,58,133,19,'#1c283c')
+ // Pixel lettering stays crisp when the canvas scales down.
+ const letters={C:[7,4,4,4,7],O:[7,5,5,5,7],P:[7,5,7,4,4],E:[7,4,7,4,7],
+   R:[6,5,6,5,5],L:[4,4,4,4,7],I:[7,2,2,2,7],N:[5,7,7,5,5]}
+ ;[...'COPPERLINE'].forEach((c,i)=>letters[c].forEach((row,j)=>{
+   for(let k=0;k<3;k++)if(row&(4>>k))box(176+i*9+k*2,63+j*2,2,2,'#ffcd88')
+ }))
+ for(let i=0;i<3;i++)box(155+i*5,67-i*3,3,6+i*3,'#fd975a')
+ box(131,78,161,6,ink);box(133,78,157,3,'#d77b51')
+ for(const x of [146,189,232]){
+   box(x,85,39,41,ink);box(x+2,87,35,37,'#203559')
+   box(x+3,88,33,4,'#496783');box(x+3,93,33,12,'#314d70')
+   for(let j=0;j<10;j++)line(x+15-j,94+j,4,'#476987')
+   box(x+18,86,3,40,ink)
+   if(x===189){box(x+15,105,2,8,gold);box(x+22,105,2,8,gold)}
+   else{box(x+4,113,31,2,'#607695');box(x+4,116,31,8,'#182339')}
+   box(x+9,83,21,2,'#ffdf98');glow(x+19,87,22,'#ffb75552')
+ }
+ box(186,126,46,4,'#7a8197')
+ // Blue parking sign and hedges.
+ for(const x of [6,57,300,365]){
+   box(x,113,46,12,'#0d2b35')
+   for(let i=0;i<20;i++)box(x+rand(42),109+rand(9),5,5,['#1a4246','#246058','#31816c'][rand(3)])
+   box(x-1,124,48,4,'#60637a')
+ }
+ box(385,82,3,72,ink);box(372,66,29,35,white);box(374,68,25,31,'#2866af')
+ box(380,73,4,21,white);box(384,73,8,4,white);box(390,76,4,8,white);box(384,83,8,4,white)
+}
+function foundDrive(){
+ // Walt has marked the find with a cone. Keep the connector visible on mobile.
+ const x=316,y=144
+ glow(x,y,22,'#f4c45155')
+ box(x-13,y-4,26,12,ink);box(x-12,y-3,24,9,'#aab9c7')
+ box(x-6,y-5,19,12,'#59341c');box(x-5,y-4,17,10,gold)
+ line(x-4,y-3,15,'#fff5bd');box(x+6,y-1,4,4,ink)
+ for(const dy of [-2,2])box(x-10,y+dy,2,2,'#37425d')
+ box(283,149,17,4,'#121626')
+ for(let i=0;i<15;i++)box(290-(i>>2),134+i,3+2*(i>>2),1,i>=6&&i<=9?white:'#ff8542')
+}
+function loadingBay(){
  for(let x=0;x<432;x+=22){box(x,81,3,42,'#111627');box(x,80,3,2,'#8191ad')}
  for(let y of [86,94,102,110,118])line(0,y,432,'#71758c')
  for(let x=4;x<432;x+=5)box(x,87,1,31,'#4b5067')
- for(let x=2;x<432;x+=32)line(x,207,17,'#cab17d')
- for(let x=36;x<410;x+=66)box(x,224,2,55,'#7b8197')
- for(let x of [20,123,324,409]){
- box(x,77,3,86,ink);box(x-3,158,9,8,'#495374');box(x-8,76,19,6,ink);box(x-6,79,15,3,'#ffe49e')
- glow(x,84,36,'#ffa04088');glow(x,154,55,'#ffb75138')}
  for(let x of [47,92,147,260,385]){box(x,127,6,18,'#ffb747');box(x,132,6,4,ink);box(x-2,145,10,3,ink)}
- for(let x of [53,350]){box(x,150,39,17,'#121a2d');box(x+2,152,35,8,'#596781');line(x+2,152,35,'#8899b7')}
- for(let x of [120,188,252]){
- box(x-4,245,50,32,ink);box(x,227,42,44,ink);box(x+2,229,38,40,x===188?'#a7544d':'#48668c')
- box(x+5,238,32,13,'#142437');box(x+7,239,10,2,'#56788c')
- box(x+3,263,8,4,'#ffe7a6');box(x+31,263,8,4,'#ffe7a6');box(x+14,265,14,4,ink)}
- box(174,108,4,54,ink);box(248,108,4,54,ink)
- // Guard podium with a radio, and the dock clerk's desk.
- desk(330,204,70,'#5b6478');pc(348,211);lamp(389,211)
- desk(41,230,60,'#5b6478');pc(59,235)
-}
-function dockProps(){
- // Delivery schedule board on legs, in front of the fence.
- box(180,108,3,22,ink);box(243,108,3,22,ink)
- box(166,70,94,40,'#5f7387');box(168,72,90,36,'#e2ead8')
- for(let r=0;r<4;r++){line(172,77+r*8,80,'#b8c2b0');box(174,79+r*8,16,3,'#465b75');box(196,79+r*8,24,3,r===1?'#e2525a':'#5aa06b');box(228,79+r*8,14,3,'#465b75')}
- // Pallet of cartons and a clipboard where the case file sits.
+ // Dock shutters and hazard stripes.
+ box(162,61,105,76,ink);box(166,65,97,67,'#59647b')
+ for(let y=71;y<=130;y+=6)line(166,y,97,'#303b53')
+ for(let x=164;x<264;x+=12)box(x,132,6,4,gold)
+ line(175,64,78,white)
+ // Delivery pallet and clipboard.
  box(296,152,40,6,'#7a5a3a');for(let x=298;x<334;x+=8)box(x,157,4,3,'#5a3e26')
  for(let [x,y,w,h] of [[298,136,16,16],[314,136,18,16],[302,122,22,14]]){box(x,y,w,h,'#3a2a1a');box(x+1,y+1,w-2,h-2,'#c89a62');line(x+1,y+h/2,w-2,'#a77c48')}
- box(306,116,12,8,'#d48443');box(308,117,8,6,white)
- // A clipboard and handheld radio on the clerk's desk.
- box(78,220,12,15,'#7a5a3a');box(79,222,10,12,white);for(let l=0;l<3;l++)line(80,224+l*3,7,'#8a8a9a')
- box(94,222,5,10,'#1b1b22');box(95,219,1,4,'#1b1b22');box(95,224,3,2,'#4fd07a')
+ box(306,119,16,19,'#985535');box(308,121,12,15,white)
+ box(311,118,6,4,'#8292ac')
+ for(let r=0;r<3;r++)line(310,125+r*3,8,'#65829a')
 }
 
 // Actors and motion.
@@ -330,17 +414,13 @@ const spots=[[212,208],[212,184],[312,176],[364,256],[64,272],[140,200],[300,200
 const pins=document.createElement('div')
 pins.id='stations'
 canvas.after(pins)
-const anchors=[[67,112],[316,106],[365,180],[212,50],[65,201]]
-const objects=[[67,148,40,32],[316,145,26,30],[366,218,41,33],[212,111,69,55],[65,242,44,33]]
+let stations=[]
 const shortcuts=['Talk','Records','LanternOS','Mastery','Reviews']
-const buttons=anchors.map(([u,v],i)=>{
+const buttons=stationsFor(false).map((_,i)=>{
  const button=document.createElement('button')
- button.style.left=u/432*100+'%'
- button.style.top=v/288*100+'%'
  button.onclick=()=>window.interact(i)
  button.onfocus=()=>highlight=i
  button.onblur=()=>highlight=-1
- pins.append(button)
  return button
 })
 
@@ -353,10 +433,19 @@ let painted=false
 export function setWorld(id,point,reduced,who,ext,action){
  if(id!==site||!painted||outdoor!==ext||guide!==who){
    site=id;outdoor=ext;guide=who;reset();paintSky();paintRoom();painted=true
+   stations=stationsFor(outdoor)
+   highlight=-1
+   pins.replaceChildren(...buttons.slice(0,stations.length))
+   stations.forEach(({pin:[u,v]},i)=>{
+     buttons[i].style.left=u/432*100+'%'
+     buttons[i].style.top=v/288*100+'%'
+   })
  }
  focus=point;quiet=reduced
- buttons.forEach((b,i)=>{
-   const label=i===point?action:i===0?who.split(' ')[0]:shortcuts[i]
+ stations.forEach((_,i)=>{
+   const b=buttons[i]
+   const idleLabel=outdoor?(outdoor==='Parking lot'?'USB drive':'Clipboard'):shortcuts[i]
+   const label=i===point?action:i===0?who.split(' ')[0]:idleLabel
    b.textContent=label
    b.classList.toggle('objective',point===i)
    b.setAttribute('aria-label',(point===i?'Objective · ':'')+label)
@@ -368,9 +457,9 @@ function move(u,v,callback){
  started=performance.now()
  done=callback
 }
-export function walk(i,cb){move(...stands[i],cb)}
+export function walk(i,cb){if(stations[i])move(...stations[i].stand,cb)}
 export function closest(){
- return stands.map(([a,b],i)=>[Math.hypot(a-x,b-y),i]).sort((a,b)=>a[0]-b[0])[0][1]
+ return stations.map(({stand:[a,b]},i)=>[Math.hypot(a-x,b-y),i]).sort((a,b)=>a[0]-b[0])[0][1]
 }
 export function step(dx,dy){
  started=performance.now()-25
@@ -384,7 +473,7 @@ export function step(dx,dy){
 function hit(e){
  const r=canvas.getBoundingClientRect()
  const u=(e.clientX-r.left)*432/r.width,v=(e.clientY-r.top)*288/r.height
- const index=objects.findIndex(([a,b,w,h])=>Math.abs(u-a)<=w&&Math.abs(v-b)<=h)
+ const index=stationAt(stations,u,v)
  return {u,v,index}
 }
 canvas.onclick=e=>{
@@ -408,7 +497,7 @@ function stroll(now){
   return
  }
  if(now<walker.until)return
- const options=spots.filter(([a,b])=>walkable(a,b,outdoor,site)&&Math.hypot(a-walker.x,b-walker.y)>30)
+ const options=(outdoor?[[140,200],[252,192],[392,192],[40,208],[128,264],[276,268]]:spots).filter(([a,b])=>walkable(a,b,outdoor,site)&&Math.hypot(a-walker.x,b-walker.y)>30)
  const [u,v]=options[Math.floor(hash(Math.floor(now/97))*options.length)]
  walker.path=route([walker.x,walker.y],[u,v],outdoor,site);walker.last=now
  walker.until=now+walker.path.length*70+2500+hash(Math.floor(now/53))*4000
@@ -443,9 +532,8 @@ function tick(now){
  actors.push([y+.5,()=>{person(x,y,0,moving&&!quiet,blinkAt(3),stridePhase);for(let i=0;i<4;i++)line(x-4+i,y-39+i,9-i*2,light)}])
  actors.sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]())
  const near=closest()
- buttons.forEach((b,i)=>{
-   const [a,c]=stands[i]
-   const [u,v]=anchors[i]
+ stations.forEach(({stand:[a,c],pin:[u,v]},i)=>{
+   const b=buttons[i]
    b.classList.toggle('behind',Math.abs(x-u)<45&&y>=v-22&&y<v+29)
    b.classList.toggle('near',highlight===i||(i===near&&Math.hypot(a-x,c-y)<16))
  })
