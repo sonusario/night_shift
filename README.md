@@ -12,7 +12,9 @@ For GitHub Pages, commit these files to the repository root with index.html at t
 
 You work the night desk at Lantern Security. Attackers run campaigns against five clients, and each campaign moves through Recon, Access, Foothold, Spread and Impact. Every step shows up as an alert in your queue, mixed in with harmless noise.
 
-For each alert you can spend focus on tools (pull logs, trace the source, check a hash) to reveal hidden evidence, tag what it is, then pick a response. A good response pushes the campaign back and builds a streak. A weak or bad one lets it advance. Clients also ping you with questions, and one story case from the campaign arrives each night. Every tag, answer and response is a Security+ concept from the deck, and the ones you get wrong come back in drills.
+For each alert you can spend focus on tools (pull logs, trace the source, check a hash) to reveal hidden evidence, tag what it is, then pick a response. A good response pushes the campaign back and builds a streak. A partial response buys time at the current stage without earning reputation. A bad call or an expired alert advances the campaign once. Clients also ping you with questions, and one story case from the campaign arrives each night. Every tag, answer and response is a Security+ concept from the deck, and the ones you get wrong come back in drills.
+
+The featured case is due at 05:00. A wrong or missed case returns once as a follow-up. Find completed case explanations in Records → Case history.
 
 Between shifts, walk the office. Priya gives the briefing, the whiteboard deploys controls (bought with reputation, and you must answer the control's own question to deploy it), the review desk runs self-graded drills that add focus to your next shift, and Records shows mastery and practice exams.
 

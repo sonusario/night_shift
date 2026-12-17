@@ -101,4 +101,12 @@ for(const [w,h] of [[800,480],[760,480],[1280,720],[759,480],[390,844],[640,360]
  }
  assert.equal(seen.size,6,'campaign names reachable at '+w)
 }
+resize(1280,720);press('Escape');tick()
+const paused=game.sh.t
+tick(30);assert.equal(game.sh.t,paused)
+clickLabel('End the shift now');tick()
+assert.equal(game.s.story,2)
+assert(game.s.followUp==null)
+assert.equal(game.s.history.at(-1).caseIndex,null)
+assert.equal(game.modals.at(-1).title,'Shift report · night 12')
 console.log('PASS six campaigns on desktop, portrait, landscape and both sides of the layout breakpoint')

@@ -5,7 +5,7 @@ import * as world from './world.js'
 import {play,volume} from './sound.js'
 import {cases} from './cases.js'
 import {schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate,upgradeMotion} from './model.js'
-import {createShift,update,useTool,toolsFor,tag,respond,answer,submitCase,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
+import {createShift,update,endShift,useTool,toolsFor,tag,respond,answer,submitCase,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
 import {clients,tools,controls,campaigns,stageNames} from './threats.js'
 import {playIntro} from './intro.js'
 import {BUILD,version,checkUpdate,reloadApp,changeLog,REPO_URL,HUB_URL} from './about.js'
@@ -359,6 +359,22 @@ function records(){
   exam('quick','Quick quiz · 10',shuffle(cards.map((_,i)=>i)).sort((a,b)=>mastery(s.seen[a])-mastery(s.seen[b])).slice(0,10))
   exam('full','Full exam · 90 questions, 90 minutes',fullExam(cards),true)
   domains.forEach((d,j)=>exam('d'+j,d+' · 25',domainPool(cards,j).slice(0,25)))
+  const past=s.history.filter(h=>Number.isInteger(h.caseIndex)&&cases[h.caseIndex])
+  if(past.length){
+   y=ui.text('Case history',x,y+8,w,{size:17,weight:700,color:theme.text})+8
+   for(const h of past.reverse()){
+    const i=h.caseIndex
+    const [on,ny]=P.btn('history'+h.night,'Night '+h.night+' · '+scenes[i].title,x,y,w,{sub:h.case==='right'?'Closed correctly':h.case==='wrong'?'Closed with mistakes':'Missed'})
+    y=ny
+    if(on)open('Case review · '+scenes[i].id,(x,y,w)=>{
+     y=P.h(scenes[i].title,x,y,w)
+     y=P.p(cases[i][2],x,y,w)
+     y=P.p('Needed actions',x,y,w,{color:theme.mint})
+     for(const step of cases[i][3].split(';'))y=P.small('• '+step,x,y,w,theme.soft)
+     return P.p(cases[i][5],x,y+8,w)
+    })
+   }
+  }
   if(s.exams.length){y=P.small('Recent: '+s.exams.slice(-4).reverse().map(e=>e.name+' '+e.score+'/'+e.total).join(' · '),x,y+4,w)}
   return y
  })
@@ -384,7 +400,7 @@ function menu(){
  if(!log){log=[];changeLog().then(l=>log=l).catch(()=>log=null)}
  open('Menu',(x,y,w)=>{
   if(mode==='shift'){const [r,ny]=P.btn('resume','Resume shift',x,y,w,{kind:'primary'});y=ny;if(r)close()
-   const [l,ny2]=P.btn('leave','End the shift now',x,y,w);y=ny2;if(l){close();sh.t=SHIFT}}
+   const [l,ny2]=P.btn('leave','End the shift now',x,y,w);y=ny2;if(l){close();endShift(sh)}}
   const toggle=(id,t,k)=>{
    const [on,ny]=P.btn(id,t+(s[k]?': on':': off'),x,y,w);y=ny
    if(!on)return
@@ -459,7 +475,7 @@ function finishShift(){
  clients.forEach((_,i)=>s.trust[i]=Math.max(0,Math.min(100,s.trust[i]+sum.trust[i])))
  s.rep+=sum.rep
  const caseResult=settleCase(sum),cr=sh.caseRow
- s.history.push({night:s.night,rep:sum.rep,handled:sum.handled,right:sum.right,stopped:sum.stopped,impacts:sum.impacts,case:sum.caseDone});s.history=s.history.slice(-60)
+ s.history.push({night:s.night,rep:sum.rep,handled:sum.handled,right:sum.right,stopped:sum.stopped,impacts:sum.impacts,case:sum.caseDone,caseIndex:caseResult?sh.story:null});s.history=s.history.slice(-60)
  s.night++;s.focusBonus=0;s.cal[0]+=sum.tagsRight;s.cal[1]+=sum.tags;save()
  mode='hub';cue('finish')
  open('Shift report · night '+(s.night-1),(x,y,w)=>{
@@ -467,7 +483,7 @@ function finishShift(){
   y=P.p(sum.handled+' alerts handled, '+sum.accuracy+'% right. Tags '+sum.tagAccuracy+'% right. '+sum.answered+' of '+sum.asked+' client questions answered. '+sum.expired+' items expired.',x,y,w)
   y=P.small('+'+sum.rep+' reputation · '+s.rep+' total',x,y,w,theme.gold)
   for(const c of sum.campaigns)y=P.small(c.actor+' at '+clients[c.client].short+': '+(c.beaten?'gave up':c.hit?'hit the client':'reached '+stageNames[c.stage].toLowerCase()),x,y,w,c.beaten?theme.mint:c.hit?theme.red:theme.soft)
-  if(cr){
+  if(caseResult){
    const ok=caseResult==='right'||caseResult==='recovered',[,,,yes,,why]=cr.row
    y=P.small('Featured case · '+cr.title+': '+(caseResult==='recovered'?'follow-up closed correctly. Trust recovered.':ok?'closed correctly.':(sum.caseDone==='wrong'?'closed with mistakes.':'missed its deadline.')+(caseResult.endsWith('-final')?' We move on tomorrow.':' It comes back tomorrow as a follow-up.')),x,y,w,ok?theme.mint:theme.amber)
    if(!ok&&caseResult.endsWith('-final'))y=P.small('Needed: '+yes.split(';').join(' · '),x,y,w,theme.soft)
@@ -480,7 +496,7 @@ function finishShift(){
 function drawShift(now){
  const dt=Math.min(.25,(now-lastNow)/1000)
  if(!modals.length&&!document.hidden&&!sh.done)update(sh,dt)
- if(sh.done&&!modals.length&&!sh.queue.some(a=>a.type==='case'))return finishShift()
+ if(sh.done&&!modals.length)return finishShift()
  for(;seenLog<sh.log.length;seenLog++){const l=sh.log[seenLog];toasts.push({...l,until:now+4000});cue(l.tone==='bad'?'held':l.tone==='good'?'done':'tap')
   if(l.tone==='bad'&&l.client!=null){(sh.flash||(sh.flash={}))[l.client]=now;shake=now}}
  if(!s.quiet&&now-shake<350){const k=(1-(now-shake)/350)*5;ctx.translate((Math.random()-.5)*k,(Math.random()-.5)*k)}
@@ -515,7 +531,7 @@ function drawQueue(x,y,w,h,now){
   return {a,title,ih:ui.textHeight(title,w-44,15,600)+40}
  })
  ui.scroll('queue',x+8,top,w-16,h-(top-y)-8,yy=>{
-  if(!sh.queue.length)return ui.text(sh.done?'Shift over. Finish the featured case to clock out.':'Quiet for now. New alerts appear here.',x+8,yy,w-16,{size:14,color:theme.muted})
+  if(!sh.queue.length)return ui.text('Quiet for now. New alerts appear here.',x+8,yy,w-16,{size:14,color:theme.muted})
   for(const {a,title,ih} of rows){
    const sub=clients[a.client].short+' · '+(a.type==='alert'?'Alert':a.type==='ask'?'Question':'Featured case')+(a.type==='ask'?'':' · act by '+clockAt(a.born+a.ttl))
    const selected=sel===a.id
