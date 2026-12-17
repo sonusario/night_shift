@@ -3,7 +3,7 @@
 import {readFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {cases} from '../cases.js'
-import {createShift,update,tag,label,respond,answer,grades,casePrompt,replyToCase,closeCase} from '../shift.js'
+import {createShift,update,tag,label,respond,answer,grades,casePrompt,replyToCase,closeCase,toggleFlag,submitDuty} from '../shift.js'
 import {schedule,day,reviewLoad,oldestDue} from '../model.js'
 
 const {cards,scenes}=JSON.parse(readFileSync(new URL('../content.json',import.meta.url)))
@@ -25,6 +25,7 @@ function simulate(seed,nights,participate,drills){
    for(const a of [...sh.queue]){
     if(a.type==='alert'){tag(sh,a,label(cards[a.card]));respond(sh,a,a.responses.findIndex(([k])=>k==='fix'))}
     else if(a.type==='ask'){answer(sh,a,cards[a.card][4])}
+    else if(a.type==='duty'){a.duty.items.forEach((it,i)=>{if(it.bad)toggleFlag(a,i)});submitDuty(sh,a)}
     else if(a.type==='case'){
      // Model a correct submission. Count only replies actually graded.
      if(participate)for(let p;(p=casePrompt(sh,a));){

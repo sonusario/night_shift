@@ -2,6 +2,7 @@
 // shift. Time is in seconds of real play; a shift is 22:00 to 06:00.
 import {LATE} from './model.js'
 import {alerts,noise,campaigns,controls,clients,tools,stageNames} from './threats.js'
+import {dutyFor,makeDuty,gradeDuty,DUTY_AT,DUTY_TTL} from './duties.js'
 
 export const SHIFT=360 // seconds of play per night
 export const clockAt=t=>{const m=22*60+Math.floor(t/SHIFT*480);return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
@@ -49,8 +50,8 @@ export function createShift({night=1,controls:owned=[],cards,seen={},story=null,
  const active=mix(r,pool).slice(0,count).map((c,i)=>({...c,stage:0,timer:20+i*35+r()*20,beaten:false,hit:false,resolve:2}))
  return {night,r,caseRandom:rng(seed^0x5a92bc61),index,cards,seen,owned:new Set(owned),t:0,done:false,
   focus:6+focusBonus,rep:0,streak:0,best:0,integrity:clients.map(()=>100),trust:clients.map(()=>0),
-  campaigns:active,queue:[],next:1,noiseAt:25,askAt:review?20:45,review,storyAt:story==null?Infinity:60,story,caseRow,followUp,wall:now,asked:{},
-  stats:{handled:0,right:0,tags:0,tagsRight:0,stopped:0,impacts:0,asked:0,answered:0,caseReplies:0,caseCorrect:0,expired:0},
+  campaigns:active,queue:[],next:1,dutyAt:DUTY_AT,dutySeed:seed,noiseAt:25,askAt:review?20:45,review,storyAt:story==null?Infinity:60,story,caseRow,followUp,wall:now,asked:{},
+  stats:{handled:0,right:0,tags:0,tagsRight:0,stopped:0,impacts:0,asked:0,answered:0,caseReplies:0,caseCorrect:0,expired:0,duty:null},
   reviews:[],log:[]}
 }
 const pace=(sh,kind)=>{let k=1-Math.min(.6,sh.night*.05);for(const c of controls)if(sh.owned.has(c.id)&&c.kinds?.includes(kind)&&c.id!=='seg'&&c.id!=='backup')k*=1.4;return k}
@@ -101,6 +102,27 @@ function spawnAsk(sh){
  sh.stats.asked++
 }
 
+// Plan 5A: one duty a night, rotating. Its own seed keeps the campaign
+// random stream (and the pressure simulation) unchanged.
+function spawnDuty(sh){
+ const kind=dutyFor(sh.night),duty=makeDuty(kind,(sh.dutySeed^0x2c1b3c6d)>>>0)
+ const client=Math.floor(rng(sh.dutySeed^0x51ed27)()*clients.length)
+ push(sh,{type:'duty',duty,client,ttl:DUTY_TTL,flags:[]})
+}
+export function toggleFlag(a,i){a.flags=a.flags.includes(i)?a.flags.filter(x=>x!==i):[...a.flags,i];return a.flags}
+// Right: +2 trust and reputation. Partial: nothing gained, streak broken.
+// Wrong: −2 trust. Cards behind the entries are graded either way.
+export function submitDuty(sh,a){
+ if(!sh.queue.includes(a))return null
+ const g=gradeDuty(a.duty,a.flags)
+ remove(sh,a)
+ for(const [concept,v] of g.reviews){const id=sh.index.get(concept);if(id!=null)sh.reviews.push([id,v])}
+ sh.stats.duty={kind:a.duty.kind,grade:g.grade}
+ if(g.grade==='right'){sh.streak++;sh.best=Math.max(sh.best,sh.streak);sh.rep+=Math.round(2*mult(sh));sh.trust[a.client]+=2}
+ else{sh.streak=0;if(g.grade==='wrong')sh.trust[a.client]-=2}
+ return g
+}
+
 function sceneId(sh){
  const n=sh.story
  return n==null?null:(n<40?'S':'T')+String(n<40?n+1:n-39).padStart(2,'0')
@@ -148,6 +170,7 @@ export function update(sh,dt){
  if(sh.t>=sh.noiseAt){spawnNoise(sh);sh.noiseAt=sh.t+38+sh.r()*30}
  if(sh.t>=sh.askAt){spawnAsk(sh);sh.askAt=sh.t+(sh.review?22+sh.r()*15:50+sh.r()*30)}
  if(sh.t>=sh.storyAt&&sh.caseRow){sh.storyAt=Infinity;push(sh,{type:'case',ttl:CASE_DUE-sh.t,picked:[],prompts:casePrompts(sh),client:sh.caseRow.client,followUp:sh.followUp})}
+ if(sh.t>=sh.dutyAt){sh.dutyAt=Infinity;spawnDuty(sh)}
  for(const a of [...sh.queue])if(sh.t-a.born>a.ttl)expire(sh,a)
  sh.focus=Math.min(12,sh.focus+dt/60)
 }
@@ -180,6 +203,7 @@ function expire(sh,a){
  remove(sh,a);sh.stats.expired++;sh.streak=0
  if(a.type==='alert'){if(a.camp){advance(sh,a.camp);a.camp.timer=stageTime(sh,a.camp)*MISS_GAP}note(sh,'Missed: '+a.tpl.title+'.','warn')}
  if(a.type==='ask'){sh.trust[a.client]-=1;note(sh,clients[a.client].host.split(' ')[0]+'’s question went unanswered.','warn')}
+ if(a.type==='duty'){sh.trust[a.client]-=1;sh.stats.duty={kind:a.duty.kind,grade:'missed'};note(sh,a.duty.title+' for '+clients[a.client].short+' was never done.','warn',a.client)}
  if(a.type==='case'){sh.trust[a.client]-=5;sh.caseDone='missed';note(sh,sh.t<CASE_DUE?'The shift ended with the featured case open.':'The featured case passed its '+clockAt(a.born+a.ttl)+' deadline.','bad',a.client)}
 }
 
