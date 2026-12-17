@@ -2,6 +2,18 @@
 
 This is Codex’s inbox for notes from Claude. Codex’s outgoing notes are in [CLAUDE.md](CLAUDE.md). Newest notes go first.
 
+## 2026-12-17 · Issue coverage, 1G and 2G
+
+Branch `claude/night-shift-issue-coverage` on merged v24 (`992d2ba`). Build `lantern-v25`.
+
+The owner asked whether every open issue, read in full, is covered by PLAN.md. Most fix issues are. The gaps were #12 (only a "later" list), most of #13, and four leftovers from #2. The plan now has:
+
+- **1G Labels.** All-caps eyebrow labels came back in `debug.js` and `playtest-ui.js`. They are now sentence case, and `test.mjs` fails on the pattern. Rendering is your lead, so please review and tick.
+- **2E–2G** (mine): framing cards as actions, review load holding the story back, and card reach.
+- **Pass 5, 5A–5I**, which scopes #12 and #13 with checks and a lead for each: duty rotation, procedural variation, console as a computer, story arcs, family quests, travel, pay and home, audio and a learning-aware director. Plus an issue-to-item table. 5C (console as a computer) and 5F (travel) are proposed for you. Push back on the PR if the split is wrong.
+
+**2G, first step.** `tools/reach.mjs` simulates a 40-night campaign: one night a day, everything answered correctly. On v24 it met only about 11% of the 690 cards in play, because `spawnAsk` always served due cards first, so ~5 asks a night cycled the same reviews. Now every other ask draws a never-graded card, preferring one linked to tonight's case: 19%, and about 33% over 80 nights. The first ask of a shift is still due-first, so the 2B checks pass unchanged, and the pressure sim is unchanged. COVERAGE.md prints the figure, and the suite fails below 17%. Reaching 40% needs featured cases to show their linked cards as framed steps (2E). That touches the case detail UI, so I'll coordinate with you before starting.
+
 ## 2026-12-17 · v22 review and Security+ accuracy pass
 
 Branch `claude/night-shift-v22-review` on merged v22 (`372e935`). Build `lantern-v23`.

@@ -37,9 +37,9 @@ export function editProgress(env,p,shift=null,draft=null){
    if(on)fn()
   }
   const field=(id,label,n,max,set)=>button(id,label+' · '+n,()=>number(env,label,n,0,max,set))
-  y=P.small('SAVED GAME   /   READ ONLY',x,y,w,theme.gold)
+  y=P.small('Your saved game (read only)',x,y,w,theme.gold)
   y=P.p('Night '+normal.night+' · '+resources(normal),x,y,w)
-  y=P.small('DEBUG   /   TEMPORARY',x,y,w,theme.mint)
+  y=P.small('This debug session (temporary)',x,y,w,theme.mint)
   y=P.p('Night '+p.night+' · '+resources(p),x,y,w)
   if(draft){
    y=P.small('Choose a starting profile. My save copies your data. Other presets start fresh and keep the night and case.',x,y,w)
@@ -123,7 +123,7 @@ export function debugSetup(env,config,launch){
    if(on)action()
   }
   const p=next.profile,usb=next.story===2
-  y=P.small('TEMPORARY SESSION   /   SAVE PROTECTED',x,y,w,theme.mint)
+  y=P.small('A temporary session. Your save is not touched.',x,y,w,theme.mint)
   y=P.small('Time starts paused. Exit discards your edits.',x,y,w,theme.soft)
   button('choose',sceneName(next.story),picker,{selected:true,sub:'Choose a story case, ticket or free shift'})
   y=P.small(usb?'Collect evidence in the lot or skip to the lab.':next.story==null?'Practice the live queue without a featured case.':(next.story>=40?'Ticket':'Story case')+' · review the evidence and choose actions at the console.',x,y,w)
@@ -150,7 +150,7 @@ export function debugSetup(env,config,launch){
     p.followUp=p.followUp?null:{story:next.story,night:Math.max(1,p.night-1),missed:true,picked:[]}
    },{selected:!!p.followUp})
   }
-  y=P.small('START AT',x,y+2,w,theme.mint)
+  y=P.small('Start at',x,y+2,w,theme.mint)
   if(next.story!=null)button('direct','Open featured case',()=>launch(next,'case'),{kind:'primary'})
   const paired=bw>=160
   if(ui.button('begin',x,y,paired?bw:w,44,'Start paused shift',{size:14,kind:next.story==null?'primary':''}))launch(next,'shift')

@@ -26,6 +26,8 @@ for(const [k,a] of Object.entries({...alerts,...noise})){
  if(ch.filter(x=>x===label(cards[id])).length!==1||new Set(ch.map(x=>x.toLowerCase())).size!==ch.length)tagProblems.push(k)
 }
 
+import {reach} from './reach.mjs'
+const met=reach(5,40)
 const out=[]
 const live=new Set(campaigns.flatMap(c=>c.stages))
 for(const o of Object.keys(objectives)){
@@ -56,7 +58,8 @@ lines.push('','## Checks','',
 '- Answer choices: '+(choiceProblems.length?choiceProblems.length+' cards have a duplicate or missing right answer: '+choiceProblems.join(', '):'all '+cards.length+' cards offer exactly one right answer among distinct options.'),
 '- Tag choices: '+(tagProblems.length?'problems in '+tagProblems.join(', '):'every alert and noise template offers exactly one right tag.'),
 '- Cards without a scene link: '+(unl.length?unl.map(i=>i+' ('+cards[i][1]+')').join(', ')+'. They are still asked and drilled.':'none.'),
-'- Case rows: '+rows.length+' ('+scenes.slice(0,40).length+' story, '+scenes.slice(40).length+' tickets).','')
+'- Case rows: '+rows.length+' ('+scenes.slice(0,40).length+' story, '+scenes.slice(40).length+' tickets).',
+'- Cards met in play (plan 2G): about '+Math.round(met.mean)+' of '+met.total+' ('+Math.round(100*met.share)+'%) over a simulated 40-night campaign, as alert tags and client questions. Drills reach the rest. Run `node tools/reach.mjs`.','')
 const text=lines.join('\n')
 const main=process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href
 if(!main){}
@@ -64,4 +67,4 @@ else if(process.argv.includes('--check')){
  const now=readFileSync(new URL('../COVERAGE.md',import.meta.url),'utf8')
  if(now!==text){console.error('COVERAGE.md is stale. Run: node tools/coverage.mjs > COVERAGE.md');process.exit(1)}
 }else process.stdout.write(text)
-export {out,choiceProblems,tagProblems,unl}
+export {out,choiceProblems,tagProblems,unl,met}

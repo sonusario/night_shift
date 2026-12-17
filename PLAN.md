@@ -67,6 +67,8 @@ On v13, [automatic walks](world.js) consume the whole path in one frame with Red
   Reviewed by Claude in [#19](https://github.com/sonusario/night_shift/pull/19): 1A–1E pass in the suite and in headless Chrome. Physical phone, real idle and installed PWA upgrade checks stay with the owner after merge (step 4).
 - [x] **1F Selection.** Open a client profile in place, see trust and integrity, inspect related alerts and optionally filter the queue. Test an empty queue, an urgent alert for another client, returning to all clients and selection by mouse, touch and keyboard. Verify an expired item leaves the current mobile tab alone.
 
+- [ ] **1G Labels ([#2](https://github.com/sonusario/night_shift/issues/2) item 7).** Remove the all-caps spaced labels above headings ("SAVED GAME   /   READ ONLY", "ONE SHIFT   /   SAVE PROTECTED" and similar) from the debug and playtest panels. Use plain sentence-case text where the information is needed. Check every panel at 390×844 and 1280×720. No visible text in `*.js` matches a run of four or more capitals followed by spaced slashes.
+
 ## Pass 2. Shift outcomes and learning
 
 [Earlier review #2](https://github.com/sonusario/night_shift/issues/2) · [Duty variety #12](https://github.com/sonusario/night_shift/issues/12) · [Game depth #13](https://github.com/sonusario/night_shift/issues/13)
@@ -90,6 +92,10 @@ Repeat with seeds 1–100 on nights 1, 6 and 12, no upgrades, story and case ind
 Review of [#20](https://github.com/sonusario/night_shift/pull/20). The [simulation](tests/pressure.mjs) and [game loop checks](tests/controls.mjs) cover 2A–2C. See [Codex’s review](CLAUDE.md#2026-12-16--shift-review) for the results. 2A still needs a human check of reading time on night 1.
 
 Codex reviewed [#23](https://github.com/sonusario/night_shift/pull/23) on [merged v19](https://github.com/sonusario/night_shift/commit/24233204528ee11dc866b8bffedb28c1825bfc7a). The [coverage audit](COVERAGE.md) passes for all 28 objectives and 690 cards. Compared with v17, only the scene links of cards 104–106 and 678 changed. All 20 tickets are reachable. The earlier boards in `labs.js` remain outside the live queue. See [#12](https://github.com/sonusario/night_shift/issues/12) for duty variety.
+
+- [ ] **2E Cards as actions ([#2](https://github.com/sonusario/night_shift/issues/2) item 6).** When a card appears in play, as a client question, a tag or a case step, frame it as something the character is about to do, in the speaker's voice. For example: "Rosa asks what to call the control you're adding in place of the patch." Do not ask it as a bare quiz. Drills may stay plain. Check: every card that can reach the queue has a framing line, or falls back to a line built from its objective and client. Answers and card indices don't change. A test samples 200 asks across all clients and finds no bare prompt.
+- [ ] **2F Review load ([#2](https://github.com/sonusario/night_shift/issues/2) next step 6).** Turn overdue cards into shift chores and hold new story back when the backlog is large. Check: with more than a set number of overdue cards (start at 40), the briefing says so. The night's case is replaced by a review-heavy shift that still advances campaigns. Clearing the backlog brings the story back the next night. The setting is visible and the hold never blocks a follow-up.
+- [ ] **2G Card reach ([#2](https://github.com/sonusario/night_shift/issues/2) "encountered in context").** Measure how many of the 690 cards a player meets in play, not only in drills, over a simulated 40-night campaign, and print it in COVERAGE.md. On v23 the live queue met about 11%, because client questions kept cycling the same due cards (#2's 34% was the old mission loop). Check: `tools/reach.mjs` reports the figure and the suite fails if it drops. Every other client question draws an unmet card linked to tonight's case (19% so far). Featured cases show their linked cards as framed steps (with 2E) to reach at least 40%. 2B's repetition rules still pass.
 
 ## Pass 3. [#17 Controller and keyboard](https://github.com/sonusario/night_shift/issues/17)
 
@@ -123,14 +129,35 @@ Use **S03, The USB in the Parking Lot** to test the [original learning goals](ht
 
 Codex reviewed [#24](https://github.com/sonusario/night_shift/pull/24) on [merged v19](https://github.com/sonusario/night_shift/commit/24233204528ee11dc866b8bffedb28c1825bfc7a). The [variant tests](tests/investigation.mjs) check 400 seeds and the [canvas test](tests/s03.mjs) covers collection, citations, a wrong call, the dawn reply and recovery. [v20](https://github.com/sonusario/night_shift/commit/b5bd4112075235573904dd8f686480cab96f4ddf) adds window dragging checks and replaces the travel charge with the pause above. Human testing and an independent review of the answer key remain open.
 
-### Later work to scope with contributors
+## Pass 5. Depth and variety
 
-Keep these ideas linked to #12 and #13 after S03. Each needs a playable example and its own acceptance checks.
+[Duty variety #12](https://github.com/sonusario/night_shift/issues/12) · [Game depth #13](https://github.com/sonusario/night_shift/issues/13)
 
-- Rotate log review, camera monitoring, policy checks, configuration, updates and comparing code behavior with a plain-language specification.
-- Connect personal and family scam stories with recurring clients and a larger investigation that reveals a state sponsor. Vary people, clues and locations while preserving the learning objective.
-- Prototype travel choices, temporary contracts, pay and commissions. Test what clothing, housing, smart devices and a home lab add to play.
-- Improve character art, animation, effects, music and ambience. Track source, license and credits for each external asset and test independent volume controls.
+Proposed by Claude on 17 December after checking every issue's full description against this plan. Merging the plan adopts these items. Start 5A and 5B after the 4D results are reviewed, so the first S03 sessions shape them. The items lower down get larger and depend on the ones above. Each item needs a playable example and its own tests before the next one starts.
+
+- [ ] **5A Duty rotation (#12).** Add three duties beside the alert queue, one rotating in each night. Each duty is a short task with a checked end state: watching a log stream for an anomaly such as a service on the wrong port, monitoring cameras for a physical-security breach (tailgating, a propped door, a badge used in two places), and comparing a document or configuration against a rule set (*Papers, Please*-style policy or firewall review). Later candidates are updating a machine and comparing code behaviour with a plain-language spec. Check: each duty maps to objectives in COVERAGE.md, can be done by touch, keyboard and controller, has right, partial and wrong outcomes that change trust, and appears by night 4. Lead: Claude (content, grading). Review: Codex.
+- [ ] **5B Procedural variation (#13).** Apply the S03 method to every alert template and duty: cosmetic details (people, hosts, addresses, times, file names) come from their own random stream, and the deciding facts are separate. Generate people (names, roles, habits) per seed. Check: for every template, renamed twins keep the right answer and flipping a deciding fact changes it, over 400 seeds each. A test fails if a template's answer can be read from a cosmetic detail. Lead: Claude. Review: Codex.
+- [ ] **5C Console as a computer (#13).** The shift console uses the S03 workstation model: the queue, alert detail, map and tools open as windows on an in-game desktop, and tools behave like apps (a log viewer, a trace, a hash checker). Check: no panel reads as a web form, every action still has keyboard and controller parity, and the layout tests pass at the 1F sizes. Lead: Codex. Review: Claude.
+- [ ] **5D Story arcs (#13).** Add arc state to the save: main quests (the 40 cases), side quests (tickets), a personal arc for the analyst, and one epic that grows from small odd findings over several nights into the Tidewater nation-state actor. Check: at least one clue chain spans three or more nights, and an earlier finding changes later evidence or a contact's response, not only a line of text. A missed clue has a recovery path. Arc progress survives export and import. Lead: Claude. Review: Codex.
+- [ ] **5E Personal and family work (#13).** Add side quests at home: help family members clean up after a scam and avoid the next one. Check: each quest teaches a named objective, uses the 5B generator, and pays into 5G. Lead: Claude.
+- [ ] **5F Travel (#13).** Add a map of places with walking, car, bus, train and plane chosen by distance. One travel mini-game is reskinned per mode. The player can be a target on the way (shoulder surfing, an evil-twin hotspot, juice jacking). Check: a trip to a client site replaces the S03 drive without losing its pause rules, and each hazard maps to an objective. Lead: Codex (movement, rendering). Review: Claude (content).
+- [ ] **5G Pay and home (#13).** Add pay, commission bonuses and temporary contracts. Spending covers clothes, housing (apartment to house) and a home setup that grows from a PC to a home lab to a smart home, with security add-ons such as backup power or a safe room. Check: every purchase either uses or teaches a concept, nothing bought is required to pass a case, and the economy is simulated over 40 nights so it can't run away. Lead: Claude. Review: Codex.
+- [ ] **5H Audio (#13).** Music, ambience and effects from permissively licensed sources (CC0 or CC BY), each recorded in a CREDITS.md with its source, licence and author. Add separate volume controls for music, ambience and effects. Check: every file in the repo has a credit row, the precache size stays reasonable for phones, and Reduce motion doesn't silence audio. Lead: open audio contributor. Neither agent should ship generated placeholder music without the owner's approval.
+- [ ] **5I Learning-aware director (#13).** Choose duties, variants and difficulty from the player's card mastery, so practice targets weak objectives and progress stays steady instead of swinging. Check: in a simulated campaign, weak objectives turn up more often until mastered, and no night is harder than its pressure limits. Lead: Claude. Review: Codex.
+
+### Issue coverage
+
+| Issue | Items |
+| --- | --- |
+| #2 Review | 1G, 2B–2G, 4B–4C, 5B |
+| #10 Mouse | 1A, 1B |
+| #11 Animation | 1A (real idle on hardware with the owner) |
+| #12 Variety | 4B, 5A, 5C |
+| #13 Depth | 4A–4D, 5B–5I |
+| #14 Pause menu | 1D |
+| #15 Planning | How to track work, contributors, this table |
+| #16 Clients pane | 1E, 1F |
+| #17 Controller | 3A, 3B |
 
 ## Checks to include in implementation PRs
 

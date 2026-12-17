@@ -15,17 +15,17 @@ export function playtests(env,launch){
    if(on)fn()
   }
   if(launch){
-   y=P.small('ONE SHIFT   /   SAVE PROTECTED',x,y,w,theme.mint)
+   y=P.small('One shift. Your save is not touched.',x,y,w,theme.mint)
    y=P.p('Play on a temporary profile. Starting a test records actions, timing, screen size and input type on this device. Your game returns after the report.',x,y,w)
    button('trialFirst','Try night 1',()=>launch(0),{sub:'Intro, briefing and first shift',kind:'primary'})
    button('trialCase','Try S03',()=>launch(2),{sub:'Night 3 · The USB in the Parking Lot'})
   }else y=P.p('Return to the office between shifts to start a temporary playtest.',x,y,w)
-  y=P.small('REGULAR GAME',x,y+8,w,theme.mint)
+  y=P.small('Your regular game',x,y+8,w,theme.mint)
   button('playlog','Playtest log: '+(log.on?'on':'off'),()=>log.set(!log.on),{selected:log.on})
   y=P.small('Record the same details during normal play. Debug sessions are always excluded. Nothing is sent automatically.',x,y,w)
   if(!log.saved)y=P.small('Storage unavailable. Export before closing the game.',x,y,w,theme.amber)
   if(log.count){
-   y=P.small('LOCAL RESULTS   /   '+log.count+' EVENTS',x,y+6,w,theme.mint)
+   y=P.small('Results on this device · '+log.count+' events',x,y+6,w,theme.mint)
    button('runs','Review shifts',()=>history(env))
    button('playexp','Export playtest log',()=>download(log.json(),'night-shift-playtest.json'))
    button('playclr','Clear playtest log',()=>{
