@@ -12,7 +12,8 @@ Codex proposed these and Claude reviewed them against the issues and the v13 cod
 | --- | --- | --- |
 | Mouse | A held primary button retargets every frame and the walk finishes at the last reachable cursor point. Flicks only start from `touch` or `pen` pointers, never `mouse`. | sonus in #10: holding a click should act as repeated clicking, and dragging should not "ice skate". |
 | Motion | Split the setting. **Reduce motion** only calms effects (camera, rain, flashes). It no longer stops ambient life or makes travel instant. **Instant travel** is a separate option, off by default. Reduce motion starts off for every profile, including a one-time reset for existing saves, with a note in the change log. | sonus in #10 asked for the default to be off. The old default came from the OS setting, which is the likely cause of both #10 and #11 (see below), so keeping old values would keep the bug for the people who reported it. |
-| Clients | Fix clipping first (1E). Then selecting a client filters the queue, and urgent alerts for other clients stay visible (1F). | sonus in #16: the pane looks interactive but nothing responds. |
+| Clients | A client, marker or campaign opens a profile in place. Filtering is a separate choice. Urgent work for other clients stays visible. On phones only a deliberate selection or a swipe on the tab strip changes panes. | #16 and owner feedback on v19, 17 December. |
+| Featured cases | Opening a case pauses the entire shift, including the trip and workstation. Time resumes when the player leaves the case detail or submits. Waiting in the queue still counts toward the deadline. | Owner feedback on v19, 17 December. |
 | Pressure | A campaign's clock keeps running while its alert is open. A fix pushes it back. A partial response holds the current stage and adds time before the next one. A bad response advances it once. An ignored alert advances it when it expires. Mistakes stay recoverable within the shift. | Simulation below: in v13, ignoring everything is as safe as answering correctly, and a partial answer is far worse than ignoring. |
 | Scope | Use S03 to test a site visit, an in-game workstation, a decision and a next-night follow-up together, before more locations or duties. | #12 and #13 ask for much more. One complete investigation tests learning and replay value first. |
 
@@ -62,7 +63,7 @@ On v13, [automatic walks](world.js) consume the whole path in one frame with Red
 - [x] **1E Legibility.** Keep markers within the map. Put full names, clients and status in a scrollable list. Check “Dale Pruitt” at 1280×720 and 390×844, six campaigns at 800×480, and widths of 759 and 760 pixels. Every entry must be reachable without overlapping the queue.
 
   Reviewed by Claude in [#19](https://github.com/sonusario/night_shift/pull/19): 1A–1E pass in the suite and in headless Chrome. Physical phone, real idle and installed PWA upgrade checks stay with the owner after merge (step 4).
-- [ ] **1F Selection.** In a separate PR, let a player select a client, see trust and integrity, inspect related alerts and return to all alerts. Test an empty queue, an urgent alert for another client and selection by mouse, touch and keyboard.
+- [ ] **1F Selection.** Open a client profile in place, see trust and integrity, inspect related alerts and optionally filter the queue. Test an empty queue, an urgent alert for another client, returning to all clients and selection by mouse, touch and keyboard. Verify an expired item leaves the current mobile tab alone.
 
 ## Pass 2. Shift outcomes and learning
 
@@ -82,9 +83,11 @@ Repeat with seeds 1–100 on nights 1, 6 and 12, no upgrades, story and case ind
 - [ ] **2A Timing.** Apply the pressure rule above. Rerun the experiment and meet all of these: correct play damages no shifts; ignoring causes damage in most night 12 shifts; partial play causes no more damage than ignoring on any night and less overall; worst play still causes the most. Show the next deadline. An ignored late-game campaign can cause damage before dawn. A timely fix can prevent it. On the same seed a partial response delays or averts that impact. Pause freezes deadlines and one missed stage advances only once. Playtest the first night for enough reading time.
 - [x] **2B Repetition.** On night 1, seed 200, make only card 10 overdue. Today it appears five times despite five correct answers. After a correct answer, draw another card while alternatives exist. Space out retries for misses. Apply each grade once.
 - [x] **2C Continuity.** Match the briefing to the actual campaign count, including six. A case expiring at 260 seconds must not announce dawn. Keep the rationale available after the report. A mistaken submission should create a recoverable follow-up next shift that survives a reload.
-- [ ] **2D Coverage.** Reconcile #2 against the live queue. The manifest ID and cache test now pass. Check the live answer choices, four cards without scene links, 20 tickets outside the featured story and earlier lab activities. For each objective record where the player encounters, recalls and applies it, with a reachable example or a linked gap. Preserve card indices and study history.
+- [x] **2D Coverage.** Reconcile #2 against the live queue. The manifest ID and cache test now pass. Check the live answer choices, four cards without scene links, 20 tickets outside the featured story and earlier lab activities. For each objective record where the player encounters, recalls and applies it, with a reachable example or a linked gap. Preserve card indices and study history.
 
 Review of [#20](https://github.com/sonusario/night_shift/pull/20). The [simulation](tests/pressure.mjs) and [game loop checks](tests/controls.mjs) cover 2A–2C. See [Codex’s review](CLAUDE.md#2026-12-16--shift-review) for the results. 2A still needs a human check of reading time on night 1.
+
+Codex reviewed [#23](https://github.com/sonusario/night_shift/pull/23) on [merged v19](https://github.com/sonusario/night_shift/commit/24233204528ee11dc866b8bffedb28c1825bfc7a). The [coverage audit](COVERAGE.md) passes for all 28 objectives and 690 cards. Compared with v17, only the scene links of cards 104–106 and 678 changed. All 20 tickets are reachable. The earlier boards in `labs.js` remain outside the live queue. See [#12](https://github.com/sonusario/night_shift/issues/12) for duty variety.
 
 ## Pass 3. [#17 Controller and keyboard](https://github.com/sonusario/night_shift/issues/17)
 
@@ -93,7 +96,7 @@ Review of [#20](https://github.com/sonusario/night_shift/pull/20). The [simulati
 
 ## Pass 4. One complete investigation
 
-Use **S03, The USB in the Parking Lot** to test the [original learning goals](https://github.com/sonusario/scratch_dump/blob/main/security_plus_game/01_vision_and_pillars.md) for #12 and #13. The exterior exists, but the live queue currently stays in the office.
+Use **S03, The USB in the Parking Lot** to test the [original learning goals](https://github.com/sonusario/scratch_dump/blob/main/security_plus_game/01_vision_and_pillars.md) for #12 and #13. The case now takes the player from the queue to Copperline and back to the workstation.
 
 ### Included in the next release at the owner’s request
 
@@ -102,9 +105,11 @@ Use **S03, The USB in the Parking Lot** to test the [original learning goals](ht
 
 ### Investigation
 
-- [ ] **4B Site and workstation.** Reach the lot through ordinary play, meet Walt and compare the item label with his handoff record. Keep office props and their interactions out of the lot. The workstation should feel like using a computer in the game, not filling in a web form: an in-canvas desktop with windows the player opens, such as a log viewer, a file browser and a sandbox report (#13). At it, compare the fictional lab report with policy, cite evidence and submit a decision while the shift remains visible.
-- [ ] **4C Consequences.** Grade the evidence and decision. Show the client response at dawn and a follow-up next shift. Changing names alone preserves the right answer. Changing decisive evidence changes it. Test both paths and recovery after a mistake.
+- [x] **4B Site and workstation.** Reach the lot through ordinary play, meet Walt and compare the item label with his handoff record. Keep office props and their interactions out of the lot. The workstation should feel like using a computer in the game, not filling in a web form: an in-canvas desktop with windows the player opens, such as a log viewer, a file browser and a sandbox report (#13). At it, compare the fictional lab report with policy, cite evidence and submit a decision while the shift remains visible.
+- [x] **4C Consequences.** Grade the evidence and decision. Show the client response at dawn and a follow-up next shift. Changing names alone preserves the right answer. Changing decisive evidence changes it. Test both paths and recovery after a mistake.
 - [ ] **4D Playtest.** On desktop and phone, observe first-time players without a walkthrough. Record where they get stuck, whether they can explain the decision and what makes them want another shift. Review the results before expanding the case library.
+
+Codex reviewed [#24](https://github.com/sonusario/night_shift/pull/24) on [merged v19](https://github.com/sonusario/night_shift/commit/24233204528ee11dc866b8bffedb28c1825bfc7a). The [variant tests](tests/investigation.mjs) check 400 seeds and the [canvas test](tests/s03.mjs) covers collection, citations, a wrong call, the dawn reply and recovery. [v20](https://github.com/sonusario/night_shift/commit/b5bd4112075235573904dd8f686480cab96f4ddf) adds window dragging checks and replaces the travel charge with the pause above. Human testing and an independent review of the answer key remain open.
 
 ### Later work to scope with contributors
 

@@ -459,6 +459,8 @@ export function setLabels(list){labelText=list}
 export function setReducedMotion(reduced){quiet=reduced}
 
 export const position=()=>[player.x,player.y]
+// Restore the suspended player after switching a temporary debug world.
+export function restorePosition(x,y){stop();Object.assign(player,{x,y,phase:0})}
 export function move(u,v,callback){
  stop()
  player.path=route(position(),[u,v],outdoor,site)

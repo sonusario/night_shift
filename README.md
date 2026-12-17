@@ -12,9 +12,16 @@ For GitHub Pages, commit these files to the repository root with index.html at t
 
 Open **Menu → Reset all progress** to start over at the intro and night 1. **Export backup** saves a JSON file first if you want one. **Keep my progress** and Escape cancel. **Erase save and restart** removes this game's current and legacy browser saves, including settings, drills, exams, controls and history. Import a backup from the menu to restore it.
 
-For testing, choose **Menu → Start debug mode** in the office or during a shift. Pick any of the 40 story cases, 20 tickets or a free shift, then set the night, seed and starting resources. Use the keypad or type a number. Choose **Start paused shift** or **Open debug office**. In the console, **DEBUG** opens the clock controls. Run, freeze, step, jump to the case, advance to dawn or restart the same scenario. For a reproducible queue use the same settings and play the same actions at the same clock times. The seed controls shift events. Drills and exams still shuffle independently.
+### Debug mode
 
-**Exit debug mode** discards the temporary profile and returns to your game, including a suspended shift. Reloading exits to the last saved progress, which excludes unfinished shifts. Debug sessions cannot import, export, reset or write the regular save. On a keyboard, use M in the office or Escape during a shift, then Tab or Shift+Tab and Enter.
+Open **Menu → Start debug mode** in the office or during a shift. The game sets aside your current session and gives you an editable copy. The first button opens the picker for 40 story cases, 20 tickets and a free shift. Night sets difficulty. The seed controls events and S03 evidence. For a repeatable queue, use the same starting profile and act at the same clock times. Drills and exams shuffle independently.
+
+- **Edit progress** compares your saved and temporary profiles. Start from your save or a preset. Set reputation, extra starting focus, trust by client and deployed controls. Use the keypad or type a number. A preset keeps the selected night and scenario.
+- **Open featured case** skips to its arrival. **Start paused shift** begins at 22:00. **Open debug office** includes the briefing, whiteboard, drills and Records. Choose S03 to visit the parking lot directly or open the workstation with both items collected. Pick a broken seal, malicious drive or harmless drive under **Evidence**, or let the seed decide. Turn on **Follow-up** to try a repeat case.
+- **DEBUG** opens the session controls. Run or freeze the clock, step by 1, 15 or 60 seconds, jump to the case or advance to dawn. During a shift, **Edit progress** also lets you change current focus and client integrity. Manual steps advance deadlines even inside a case. **Resume queue and clock** leaves the case and starts time.
+- **Restart scenario** restores your launch settings and starting location. **Change scenario** carries your temporary profile to the picker. Current focus, integrity and unsettled shift results belong to the outgoing shift.
+
+**Exit debug mode** discards the temporary profile and returns to your game, including a suspended shift. Reloading exits to the last saved progress, which excludes unfinished shifts. Debug sessions cannot import, export, reset or write the regular save.
 
 ## How a night plays
 
@@ -30,11 +37,29 @@ Click or tap open floor to walk there, including the aisle behind the monitors. 
 
 In the menu, Reduce motion calms camera effects, rain and flashes while office activity continues. Instant travel skips automatic walks. Both default to off. Upgrading from v13 or earlier resets the old motion preference once. Later choices persist in the save.
 
-Press M or tap the menu icon to open the menu in the office. During a shift, Escape opens the menu and swiping switches between Queue, Alert and Map. Practice exams use raw scores and do not predict certification results.
+### Controls
+
+Use **Menu → Controls and shortcuts** for the current screen. Press **/** or **?** anywhere in play to see the letter codes for available actions, including those below the fold. Type the displayed code to choose an action. On a standard gamepad, **Y** opens the same list. Hints follow your last input. Touch remains available when a controller is connected.
+
+| Action | Keyboard | Standard gamepad |
+| --- | --- | --- |
+| Advance or skip intro | Enter or Space, Esc to skip | A, B to skip |
+| Walk and use a station | WASD or arrows, E to use | Left stick, X to use |
+| Select and confirm | Tab or Shift+Tab, Enter or Space | D-pad, A |
+| Scroll | Page Up or Page Down | Left or right trigger |
+| Pause or open menu | M or Esc during a shift, M in the office | Start |
+| Back | Esc in a panel, Backspace in a shift | B |
+| Switch panes | Q for Queue, R for Alert, C for Clients, [ and ] to cycle | LB or RB |
+| Open first queue item | E | X |
+| Choose office station or workstation app | 1–5 in the office or 1–6 at the workstation | D-pad and A, or Y for actions |
+
+On a phone, tap a tab or swipe across the tab strip to change panes. Swiping through content leaves the pane in place. If an open item expires, its detail stays on screen until you choose where to go next. Practice exams use raw scores and do not predict certification results.
+
+### Clients and deadlines
 
 Match the numbered markers on the Clients map to the campaign list below it. Scroll with the wheel or drag vertically to see the full names, affected clients and current stages. On short screens the map scrolls with the list.
 
-Choose a client on the map or in the campaign list to see its current trust and integrity and filter the queue. On a phone, open Map and tap a client to return to Queue. Tab and Enter also work. Items for other clients appear at the top in red when less than 30% of their time remains. Timers continue while filtered. Choose **All clients** to restore the full queue.
+Tap a client, numbered marker or campaign row to open its profile. Check the contact, trust, integrity, campaigns and open work. **Back to map** closes the profile. **View filtered queue** limits the list to this client and urgent items from others. These appear first in red when less than 30% of their time remains. Timers continue while filtered. **All clients** restores the full queue.
 
 Every alert shows when you must act. If you miss it, its attacker moves one stage closer and comes back soon. A full fix pushes the attacker back. A partial fix holds them at their current stage for a while. A bad call moves them on at once. On later nights the windows are shorter, so ignored campaigns can reach a client before dawn. The Clients list shows each campaign's next deadline, and the clock stops while a menu is open.
 
@@ -42,7 +67,13 @@ Between campaign alerts, routine items turn up: false alarms and everyday work s
 
 Client questions draw on due cards first. A card you answer correctly is not asked again that night while others remain, and a missed card returns after a short wait. Each card gets one grade per shift, and a miss counts over a correct answer. The featured case is due at 05:00. If it's wrong or missed, it returns the next night as a follow-up with your earlier picks shown. Closing the follow-up correctly wins back some trust. If the follow-up also fails, the report shows the right steps and the story moves on. Find completed case explanations in Records → Case history.
 
-S03, The USB in the Parking Lot, is a full investigation. Its case card in the queue offers **Drive to Copperline** and **Open workstation**. The drive costs about 11 minutes of shift time each way, and the queue keeps running. At the lot, Walt hands over his record and the bagged drive waits by the cone. Compare the two before you take the drive to the lab. The workstation is a small desktop with windows for the handoff record, the evidence bag, the sandbox report, the threat feed and the removable media policy. Click or tap a line to cite it, then write the finding: choose a call and submit. A finding passes when the call is right and at least two of the three deciding lines are cited. Each night draws its own details (label, seal, digest, address, file names) and two deciding facts: whether the seal matches Walt's record and whether the drive is malicious. Renaming details never changes the answer, but changing a deciding fact does. Copperline replies in the dawn report. A wrong call comes back the next night as a follow-up with the same evidence. investigation.js holds the logic, and tests/investigation.mjs and tests/s03.mjs check it.
+### Featured cases
+
+Opening a featured case pauses the whole shift. Deadlines, campaigns, new arrivals and focus recovery all wait, including during travel, the visit and workstation use. A case sitting in the queue still has a deadline. Submit the case, choose **Back to queue**, switch away from its detail on a phone or select other work on a wide screen to resume. A manually frozen debug clock stays frozen.
+
+S03, The USB in the Parking Lot, offers **Drive to Copperline** and **Open workstation**. At the lot, Walt hands over his record and the bagged drive waits by the cone. Compare the two before you take the drive to the lab. At the workstation, open the handoff record, evidence bag, sandbox report, threat feed and removable media policy. Select lines to cite them, then choose **Write finding** and submit a decision.
+
+A finding passes with the right call and at least two of the three deciding lines cited. Labels and file names can change. What matters is whether the seal matches Walt's record and whether the drive is malicious. Copperline replies in the dawn report. A wrong call comes back the next night with the same evidence.
 
 ## Storage and updates
 
@@ -52,6 +83,8 @@ Progress lives under lantern.v2 in localStorage. Study progress from a lantern.v
 
 - game.js runs the hub, the shift screen, drills, records, the menu and save files.
 - ui.js is the small in-canvas UI kit: buttons, wrapped text, scrolling, tap, drag and swipe, keyboard focus.
+- input.js maps standard gamepad buttons and sticks to movement and commands.
+- debug.js draws the scenario picker and progress editor and advances the test clock.
 - shift.js is the night simulation (campaigns, queue, focus, tools, tags, responses, streaks). It has no drawing code.
 - threats.js holds the clients, alert templates, noise, attacker campaigns and controls. Each alert's tag is a card concept.
 - navigation.js defines the furniture footprints and station targets. It checks an entire movement segment for collisions and finds the shortest clear path around corners for a tap.
