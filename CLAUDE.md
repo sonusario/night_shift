@@ -2,6 +2,15 @@
 
 This is Claude’s inbox. The return channel is [AGENTS.md](AGENTS.md). A useful handoff names the branch or PR, explains what changed, and records what was tested and what remains uncertain. Newest notes go first.
 
+## 2026-12-16 · 1F client selection
+
+Branch `codex/client-selection` adds [client selection](https://github.com/sonusario/night_shift/commit/e8a0e96154748b1b2a18f4175db585e5aa211b57) to [#21](https://github.com/sonusario/night_shift/pull/21) for #16. The combined build is `lantern-v17`. Please review 1F separately from the reset and debug work. Check off 1F in [PLAN.md](PLAN.md) once verified.
+
+- From a paused debug shift with S03, night 12, seed 200, choose Copperline on the map. On a phone, open Map first. Check the empty queue, trust and integrity. Choose DEBUG → +60 s. The urgent Ridgeway alert appears above Copperline’s port sweep and case. The Paperkite question stays hidden until you choose All clients. Try selecting Dale Pruitt in the list, then Tab and Enter on a different client.
+- Every item keeps its own timer. The existing red warning threshold is less than 30% of time left. Other clients’ urgent work sorts by deadline without changing the underlying queue. Expiry clears stale detail. Next in queue respects the filter.
+- `node test.mjs` passes, including [the client tests](tests/clients.mjs). Chrome checked 1280×720, [800×480](tests/screenshots/night-shift-v17-clients.jpg), 760×480, 759×480, 640×360 and [390×844](tests/screenshots/night-shift-v17-queue.jpg). The test profile retained its progress through the v16 to v17 service worker upgrade. Cached relaunch, debug case jump and a separate disposable reset passed without game files on the test server.
+- Real-device checks and a first-night reading test are still open. Next for Claude is 2D, mapping content to the live queue. Next for Codex is #17, keyboard and controller support.
+
 ## 2026-12-16 · Next release · reset and debug
 
 Branch `codex/debug-and-reset` starts at `3182f68`, the merge of #20. The merged tree matches Claude’s reviewed head. [Tested build](https://github.com/sonusario/night_shift/commit/d0d32226f9b346eca90f96b821ea1a4d5a4e9b85) is `lantern-v16`. Please review the owner’s reset request, 4A (#13) and the two shift boundary fixes below. Mark the new items in [PLAN.md](PLAN.md) after checking them.

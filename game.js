@@ -451,6 +451,7 @@ function menu(){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v17 · Select a client to see trust, integrity and related work. Urgent items stay visible.',x,y,w,theme.soft)
   y=P.small('v16 · Start fresh with a full reset or test any case in a temporary debug session.',x,y,w,theme.soft)
   y=P.small('v14 · We reset Reduce motion to off once. Instant travel is now a separate option and starts off too.',x,y,w,theme.soft)
   if(!log||!log.length)y=P.small(log?'Loading…':'Couldn’t load the change log.',x,y,w)
@@ -550,6 +551,7 @@ function debugPanel(x,y,w){
   y+=52
   if(sh.caseRow&&!sh.caseDone&&button('jumpCase','Go to case',()=>{
    jump(sh.storyAt===Infinity?0:sh.storyAt-sh.t)
+   if(sh.clientFilter!=null&&sh.clientFilter!==sh.caseRow.client)filterClient(null)
    sel=sh.queue.find(a=>a.type==='case')?.id;tab='alert';result=null;ui.resetScroll('detail')
   }))return y
   if(button('dawn','Advance to dawn',()=>jump(SHIFT-sh.t)))return y
@@ -571,7 +573,7 @@ function startShift(){
   y=P.p('1. Pick an alert from the queue.',x,y,w);y=P.p('2. Read the evidence. Tools reveal more for one focus each.',x,y,w)
   y=P.p('3. Tag what it is. A wrong tag costs a focus and the card comes back in drills.',x,y,w)
   y=P.p('4. Make the call. Right calls push the attacker back. Wrong calls or waiting too long let them advance.',x,y,w)
-  y=P.p('The map shows each attacker’s progress toward impact. The clock is paused while this panel is open.',x,y,w,{color:theme.muted})
+  y=P.p('Select a client on the map to filter the queue and check trust and integrity. Urgent items stay visible. The clock is paused while this panel is open.',x,y,w,{color:theme.muted})
   const [on,ny]=P.btn('go','Clock in',x,y,w,{kind:'primary',key:'Enter'});if(on)close();return ny
  })
 }
@@ -622,6 +624,7 @@ function drawShift(now){
   }
  }
  if(sh.done&&!modals.length)return finishShift()
+ if(sel!=null&&!result&&!sh.queue.some(a=>a.id===sel)){sel=null;if(tab==='alert')tab='queue'}
  for(;seenLog<sh.log.length;seenLog++){const l=sh.log[seenLog];toasts.push({...l,until:now+4000});cue(l.tone==='bad'?'held':l.tone==='good'?'done':'tap')
   if(l.tone==='bad'&&l.client!=null){(sh.flash||(sh.flash={}))[l.client]=now;shake=now}}
  if(!s.quiet&&now-shake<350){const k=(1-(now-shake)/350)*5;ctx.translate((Math.random()-.5)*k,(Math.random()-.5)*k)}
@@ -639,7 +642,7 @@ function drawShift(now){
   const mw=Math.min(340,Math.max(250,ui.W*.27)),qw=Math.min(340,Math.max(250,ui.W*.27))
   drawMap(8,top,mw-8,ui.H-top-8,now);drawQueue(mw+8,top,qw-8,ui.H-top-8,now);drawDetail(mw+qw+8,top,ui.W-mw-qw-16,ui.H-top-8,now)
  }else{
-  const tabs=[['queue','Queue ('+sh.queue.length+')'],['alert','Alert'],['map','Map']],tw=(ui.W-16)/3
+  const tabs=[['queue','Queue ('+queueItems().length+')'],['alert','Alert'],['map','Map']],tw=(ui.W-16)/3
   tabs.forEach(([k,t],i)=>{if(ui.button('tab'+k,8+i*tw,top,tw-6,40,t,{align:'center',selected:tab===k,size:14}))tab=k})
   if(ui.swipe){const i=tabs.findIndex(t=>t[0]===tab);tab=tabs[Math.max(0,Math.min(2,i+(ui.swipe==='left'?1:-1)))][0]}
   const y=top+48,h=ui.H-y-8
@@ -650,23 +653,49 @@ function drawShift(now){
   ui.rect(x,y,w,h,'#0b1021f0');ui.stroke(x,y,w,h,t.tone==='bad'?theme.red:t.tone==='good'?theme.mint:t.tone==='warn'?theme.amber:theme.line);ui.text(t.text,x+12,y+8,w-24,{size:14,color:theme.text})})
 }
 function panel(x,y,w,h,title){ui.rect(x,y,w,h,theme.panel,12);ui.text(title,x+14,y+12,w-28,{size:13,weight:700,color:theme.muted});return y+38}
-function drawQueue(x,y,w,h,now){
- const top=panel(x,y,w,h,'Queue')
- // Expiry can shrink a scrolled queue between frames.
- const rows=sh.queue.map(a=>{
+// The filter belongs to this shift. It never changes queue order in the
+// simulation or pauses a hidden item. The red part of a timer is urgent.
+const remaining=a=>1-(sh.t-a.born)/a.ttl
+const urgent=a=>remaining(a)<.3
+function queueItems(){
+ if(sh.clientFilter==null)return sh.queue
+ const others=sh.queue.filter(a=>a.client!==sh.clientFilter&&urgent(a))
+ others.sort((a,b)=>(a.born+a.ttl)-(b.born+b.ttl))
+ return others.concat(sh.queue.filter(a=>a.client===sh.clientFilter))
+}
+function filterClient(i){
+ sh.clientFilter=i;tab='queue';sel=result=null
+ ui.resetScroll('queue');ui.resetScroll('detail')
+ if(ui.focus)ui.focus=i==null?'client0':'allClients'
+}
+function drawQueue(x,y,w,h){
+ const items=queueItems(),i=sh.clientFilter,client=clients[i]
+ // Reveal newly urgent work, even when the filtered list is scrolled.
+ const first=client&&items.find(a=>a.client!==i)?.id
+ if(first&&sh.firstUrgent!==first)ui.resetScroll('queue')
+ sh.firstUrgent=first
+ let top=panel(x,y,w,h,client?client.short:'Queue')
+ if(client){
+  const trust=Math.max(0,Math.min(100,s.trust[i]+sh.trust[i]))
+  if(ui.button('allClients',x+w-114,y+6,104,40,'All clients',{align:'center',size:13}))filterClient(null)
+  top=ui.text('Trust '+pct(trust)+'   ·   Integrity '+pct(sh.integrity[i]),x+14,y+49,w-28,{size:13,color:theme.mint,weight:600})+9
+ }
+ // Measure both lines. Client names and deadlines may wrap on narrow desks.
+ const rows=items.map(a=>{
   const title=a.type==='alert'?a.tpl.title:a.type==='ask'?clients[a.client].host.split(' ')[0]+' has a question':(a.followUp?'Follow-up · ':'Case · ')+sh.caseRow.title
-  return {a,title,ih:ui.textHeight(title,w-44,15,600)+40}
+  const kind=a.type==='alert'?'Alert':a.type==='ask'?'Question':'Featured case'
+  const sub=(urgent(a)?'Urgent · ':'')+clients[a.client].short+' · '+kind+' · act by '+clockAt(a.born+a.ttl)
+  const ih=ui.textHeight(title,w-44,15,600)+ui.textHeight(sub,w-44,12)+26
+  return {a,title,sub,ih}
  })
  ui.scroll('queue',x+8,top,w-16,h-(top-y)-8,yy=>{
-  if(!sh.queue.length)return ui.text('Quiet for now. New alerts appear here.',x+8,yy,w-16,{size:14,color:theme.muted})
-  for(const {a,title,ih} of rows){
-   const sub=clients[a.client].short+' · '+(a.type==='alert'?'Alert':a.type==='ask'?'Question':'Featured case')+(a.type==='ask'?'':' · act by '+clockAt(a.born+a.ttl))
-   const selected=sel===a.id
-   if(ui.button('q'+a.id,x+8,yy,w-16,ih,'',{selected})){sel=a.id;result=null;tab='alert';ui.resetScroll('detail')}
-   ui.rect(x+8,yy,4,ih,kindColor(a),2)
-   ui.text(title,x+22,yy+8,w-44,{size:15,weight:600,color:theme.text})
-   ui.text(sub,x+22,yy+ih-26,w-44,{size:12,color:theme.muted})
-   const left=1-(sh.t-a.born)/a.ttl;ui.bar(x+22,yy+ih-8,w-44,3,left,left<.3?theme.red:theme.amber,'#ffffff12')
+  if(!rows.length)return ui.text(client?'No open items for '+client.short+'. Urgent items from other clients will appear here.':'Quiet for now. New alerts appear here.',x+12,yy,w-24,{size:14,color:theme.muted})
+  for(const {a,title,sub,ih} of rows){
+   if(ui.button('q'+a.id,x+8,yy,w-16,ih,'',{selected:sel===a.id})){sel=a.id;result=null;tab='alert';ui.resetScroll('detail')}
+   ui.rect(x+8,yy,4,ih,urgent(a)?theme.red:kindColor(a),2)
+   const end=ui.text(title,x+22,yy+8,w-44,{size:15,weight:600,color:theme.text})
+   ui.text(sub,x+22,end+3,w-44,{size:12,color:urgent(a)?theme.red:theme.muted})
+   ui.bar(x+22,yy+ih-8,w-44,3,remaining(a),urgent(a)?theme.red:theme.amber,'#ffffff12')
    yy+=ih+8
   }
   return yy
@@ -681,10 +710,10 @@ function drawDetail(x,y,w,h,now){
    yy=ui.text(result.head,X,yy,W,{size:16,weight:700,color:result.good?theme.mint:result.partial?theme.amber:theme.red})+6
    yy=P.p(result.text,X,yy,W)
    if(result.more)yy=P.small(result.more,X,yy,W)
-   const [on,ny]=P.btn('nextq','Next in queue',X,yy+4,W,{kind:'primary',key:'Enter'});if(on){result=null;const n=sh.queue[0];sel=n?.id??null;if(!n)tab='queue'}
+   const [on,ny]=P.btn('nextq','Next in queue',X,yy+4,W,{kind:'primary',key:'Enter'});if(on){result=null;const n=queueItems()[0];sel=n?.id??null;if(!n)tab='queue'}
    return ny
   }
-  if(!a)return ui.text(sh.queue.length?'Pick an item from the queue.':'Nothing selected.',X,yy,W,{size:14,color:theme.muted})
+  if(!a)return ui.text(queueItems().length?'Pick an item from the queue.':'Nothing selected.',X,yy,W,{size:14,color:theme.muted})
   const left=1-(sh.t-a.born)/a.ttl
   if(a.type==='ask'){
    const [o,,,q,ans]=cards[a.card],host=clients[a.client].host
@@ -735,7 +764,7 @@ function drawDetail(x,y,w,h,now){
 // longer text in normal flowing rows so names never spill into the queue.
 function drawMap(x,y,w,h,now){
  const top=panel(x,y,w,h,'Clients')
- ui.text(sh.campaigns.length+' campaigns',x+80,y+12,w-94,{size:12,align:'right',color:theme.muted})
+ ui.text('Select a client',x+80,y+12,w-94,{size:12,align:'right',color:theme.muted})
  // Reserve whole three-line rows when possible. Longer names can wrap.
  const viewport=h-(top-y)-8,minMap=180
  const rows=Math.min(sh.campaigns.length,Math.floor((viewport-minMap-8)/66))
@@ -759,7 +788,12 @@ function drawMap(x,y,w,h,now){
    const [dx,dy]=nodes[i],px=cx+dx*mw,py=origin+dy*mh
    const integ=sh.integrity[i],col=integ>70?theme.mint:integ>40?theme.amber:theme.red
    const flash=sh.flash?.[i]&&now-sh.flash[i]<900&&!s.quiet
-   ui.rect(px-chip/2,py-14,chip,28,flash?'#5a1f1f':theme.raised,6)
+   const id='client'+i,left=px-chip/2,active=sh.clientFilter===i
+   if(ui.hit(id,left,py-20,chip,40))filterClient(i)
+   const over=ui.hovered(left,py-20,chip,40)
+   ui.rect(left,py-15,chip,30,flash?'#5a1f1f':active?'#173636':over?'#26354a':theme.raised,6)
+   ui.stroke(left,py-15,chip,30,active?theme.mint:over?theme.soft:theme.line,6)
+   if(ui.focused(id))ui.stroke(left-2,py-17,chip+4,34,theme.gold,8,2)
    ui.font(chip<80?11:12,600);ctx.fillStyle=theme.text;ctx.textBaseline='middle';ctx.textAlign='center'
    ctx.fillText(c.short,px,py-3+ui.oy,chip-6);ctx.textAlign='left';ctx.textBaseline='top'
    ui.bar(px-chip/2+6,py+7,chip-12,3,integ/100,col)
@@ -771,7 +805,9 @@ function drawMap(x,y,w,h,now){
     const color=k.beaten?theme.mint:theme.red
     ctx.setLineDash([3,3]);line(ax,start,ax,end,k.beaten?'#377668':'#985253');ctx.setLineDash([])
     if(!k.beaten&&!k.hit&&!s.quiet)ui.rect(ax-1.5,ay+(end-ay)*((now/1400+j*.3)%1)-1.5,3,3,color,1)
-    badge(sh.campaigns.indexOf(k),ax,ay,color)
+    const idx=sh.campaigns.indexOf(k)
+    if(ui.hit('marker'+idx,ax-11,ay-11,22,22,{focusable:false}))filterClient(i)
+    badge(idx,ax,ay,color)
    })
   })
  }
@@ -787,12 +823,15 @@ function drawMap(x,y,w,h,now){
   sh.campaigns.forEach((k,i)=>{
    const nm=nextMove(sh,k),status=k.beaten?'Stopped':k.hit?'Hit':stageNames[k.stage]+(nm?(nm.alert?' · act by ':' · quiet until ')+clockAt(nm.t):'')
    const color=k.beaten?theme.mint:theme.red
-   const left=x+38,space=w-58
+   const left=x+38,space=w-58,client=clients[k.client].name,caption=k.type+' · '+status
+   const height=11+ui.textHeight(k.actor,space,14,700)+ui.textHeight(client,space,13)+ui.textHeight(caption,space,12)
+   const id='campaign'+i
+   if(ui.button(id,x+9,yy+1,w-20,height-2,'',{kind:sh.clientFilter===k.client?'':'quiet',selected:sh.clientFilter===k.client}))filterClient(k.client)
    if(i)ui.rect(x+14,yy,w-34,1,theme.edge,0)
    badge(i,x+22,yy+15,color)
    yy=ui.text(k.actor,left,yy+5,space,{size:14,weight:700,color:theme.text})
-   yy=ui.text(clients[k.client].name,left,yy,space,{size:13})
-   yy=ui.text(k.type+' · '+status,left,yy+1,space,{size:12,color:k.beaten||k.hit?color:theme.muted})+5
+   yy=ui.text(client,left,yy,space,{size:13})
+   yy=ui.text(caption,left,yy+1,space,{size:12,color:k.beaten||k.hit?color:theme.muted})+5
   })
   return yy
  },{key:compact,inputTop:top})
@@ -810,7 +849,7 @@ function frame(now){
  ui.inert=false
  drawModal()
  if(!modals.length&&mode==='hub')ui.say('Night '+s.night+'. Lantern Security office. Stations: '+stationNames.join(', ')+'. Use the arrow keys to walk and E to use the nearest station, or Tab to the station labels.')
- else if(!modals.length&&mode==='shift'){const a=sh?.queue.find(q=>q.id===sel);ui.say(a?(a.type==='alert'?a.tpl.title+'. '+a.tpl.lines.join('. '):'Selected item'):'Shift console. '+(sh?.queue.length||0)+' items in the queue.')}
+ else if(!modals.length&&mode==='shift'){const a=sh?.queue.find(q=>q.id===sel);ui.say(a?(a.type==='alert'?a.tpl.title+'. '+a.tpl.lines.join('. '):'Selected item'):(clients[sh.clientFilter]?.name||'Shift console')+'. '+queueItems().length+' items in the queue.')}
  ui.end()
  lastNow=now
 }

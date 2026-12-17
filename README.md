@@ -22,8 +22,6 @@ You work the night desk at Lantern Security. Attackers run campaigns against fiv
 
 For each alert you can spend focus on tools (pull logs, trace the source, check a hash) to reveal hidden evidence, tag what it is, then pick a response. A good response pushes the campaign back and builds a streak. A partial response buys time at the current stage without earning reputation. A bad call or an expired alert advances the campaign once. Clients also ping you with questions, and one story case from the campaign arrives each night. Every tag, answer and response is a Security+ concept from the deck, and the ones you get wrong come back in drills.
 
-The featured case is due at 05:00. A wrong or missed case returns once as a follow-up. Find completed case explanations in Records → Case history.
-
 Between shifts, walk the office. Priya gives the briefing, the whiteboard deploys controls (bought with reputation, and you must answer the control's own question to deploy it), the review desk runs self-graded drills that add focus to your next shift, and Records shows mastery and practice exams.
 
 Everything is drawn inside the canvas. Walk with WASD or the arrow keys. Hold two directions to move diagonally at the same speed. On a phone, slide your thumb around the eight-way pad or drag anywhere in the room to steer. Release to stop. A quick swipe across the room, in any of eight directions or anywhere between, keeps you walking that way until something is in the way. The pad works with a second finger on Use or a station at the same time. Pushing into the last few pixels of a corner slips you round it instead of catching on the edge.
@@ -36,9 +34,11 @@ Press M or tap the menu icon to open the menu in the office. During a shift, Esc
 
 Match the numbered markers on the Clients map to the campaign list below it. Scroll with the wheel or drag vertically to see the full names, affected clients and current stages. On short screens the map scrolls with the list.
 
+Choose a client on the map or in the campaign list to see its current trust and integrity and filter the queue. On a phone, open Map and tap a client to return to Queue. Tab and Enter also work. Items for other clients appear at the top in red when less than 30% of their time remains. Timers continue while filtered. Choose **All clients** to restore the full queue.
+
 Every alert shows when you must act. If you miss it, its attacker moves one stage closer and comes back soon. A full fix pushes the attacker back. A partial fix holds them at their current stage for a while. A bad call moves them on at once. On later nights the windows are shorter, so ignored campaigns can reach a client before dawn. The Clients list shows each campaign's next deadline, and the clock stops while a menu is open.
 
-Client questions draw on due cards first. A card you answer correctly is not asked again that night while others remain, and a missed card returns after a short wait. Each card gets one grade per shift, and a miss counts over a correct answer. The featured case is due at 05:00. If it's wrong or missed, it returns the next night as a follow-up with your earlier picks shown. Closing the follow-up correctly wins back some trust. If the follow-up also fails, the report shows the right steps and the story moves on.
+Client questions draw on due cards first. A card you answer correctly is not asked again that night while others remain, and a missed card returns after a short wait. Each card gets one grade per shift, and a miss counts over a correct answer. The featured case is due at 05:00. If it's wrong or missed, it returns the next night as a follow-up with your earlier picks shown. Closing the follow-up correctly wins back some trust. If the follow-up also fails, the report shows the right steps and the story moves on. Find completed case explanations in Records → Case history.
 
 ## Storage and updates
 
