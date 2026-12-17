@@ -2994,7 +2994,8 @@
    "3.4",
    "Backups: onsite/offsite",
    [
-    "S22"
+    "S22",
+    "T13"
    ],
    "Why keep an offsite backup?",
    "So one event (fire, ransomware) cannot destroy all copies"
@@ -3031,7 +3032,8 @@
    "3.4",
    "Backups: recovery",
    [
-    "S22"
+    "S22",
+    "T13"
    ],
    "A backup you haven't tested restoring is ______.",
    "Unproven"
@@ -3104,7 +3106,8 @@
    "4.1",
    "Hardening target: mobile devices",
    [
-    "S11"
+    "S11",
+    "T18"
    ],
    "A key hardening step for phones",
    "Enforce screen lock and encryption via MDM"
@@ -3214,7 +3217,8 @@
    "4.1",
    "Mobile solutions: mobile device management (MDM)",
    [
-    "S11"
+    "S11",
+    "T18"
    ],
    "A system to manage, secure and wipe mobile devices centrally",
    "MDM"

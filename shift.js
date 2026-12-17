@@ -46,10 +46,10 @@ export function createShift({night=1,controls:owned=[],cards,seen={},story=null,
  const pool=campaigns.filter(c=>night>=4||c.actor!=='Tidewater')
  const count=campaignCount(night)
  const active=mix(r,pool).slice(0,count).map((c,i)=>({...c,stage:0,timer:20+i*35+r()*20,beaten:false,hit:false,resolve:2}))
- return {night,r,index,cards,seen,owned:new Set(owned),t:0,done:false,
+ return {night,r,caseRandom:rng(seed^0x5a92bc61),index,cards,seen,owned:new Set(owned),t:0,done:false,
   focus:6+focusBonus,rep:0,streak:0,best:0,integrity:clients.map(()=>100),trust:clients.map(()=>0),
   campaigns:active,queue:[],next:1,noiseAt:25,askAt:45,storyAt:story==null?Infinity:60,story,caseRow,followUp,wall:now,asked:{},
-  stats:{handled:0,right:0,tags:0,tagsRight:0,stopped:0,impacts:0,asked:0,answered:0,expired:0},
+  stats:{handled:0,right:0,tags:0,tagsRight:0,stopped:0,impacts:0,asked:0,answered:0,caseReplies:0,caseCorrect:0,expired:0},
   reviews:[],log:[]}
 }
 const pace=(sh,kind)=>{let k=1-Math.min(.6,sh.night*.05);for(const c of controls)if(sh.owned.has(c.id)&&c.kinds?.includes(kind)&&c.id!=='seg'&&c.id!=='backup')k*=1.4;return k}
@@ -83,7 +83,7 @@ function spawnAsk(sh){
  // preferably one linked to tonight's case, so play reaches the whole deck
  // instead of cycling the same due cards.
  if(sh.stats.asked%2===1&&fresh.length){
-  const scene=sh.story==null?null:(sh.story<40?'S':'T')+String(sh.story<40?sh.story+1:sh.story-39).padStart(2,'0')
+  const scene=sceneId(sh)
   const linked=fresh.filter(i=>sh.cards[i][2]?.includes(scene))
   pool=linked.length?linked:fresh
  }
@@ -91,6 +91,39 @@ function spawnAsk(sh){
  sh.asked[card]={at:sh.t,right:false}
  push(sh,{type:'ask',card,client,ttl:30,choices:answerChoices(sh.cards,card,sh.r)})
  sh.stats.asked++
+}
+
+function sceneId(sh){
+ const n=sh.story
+ return n==null?null:(n<40?'S':'T')+String(n<40?n+1:n-39).padStart(2,'0')
+}
+
+// The contact can ask about new concepts linked to this case. Keep these
+// separate from the timed queue and never draw from the campaign RNG.
+export const CASE_LIMIT=4
+function casePrompts(sh){
+ const scene=sceneId(sh)
+ const ids=sh.cards.map((_,i)=>i).filter(i=>sh.cards[i][2]?.includes(scene)&&!sh.seen[i]?.last)
+ // Prioritize cards with fewer opportunities to appear in another case.
+ return mix(sh.caseRandom,ids).sort((a,b)=>sh.cards[a][2].length-sh.cards[b][2].length)
+}
+export function pendingPrompts(sh,a){
+ if(!sh.queue.includes(a)||a.type!=='case'||sh.stats.caseReplies>=CASE_LIMIT)return []
+ const busy=new Set([...sh.queue.map(item=>item.card),...sh.reviews.map(([id])=>id)])
+ return a.prompts.filter(id=>!sh.asked[id]&&!busy.has(id)).slice(0,CASE_LIMIT-sh.stats.caseReplies)
+}
+export function casePrompt(sh,a){
+ const card=pendingPrompts(sh,a)[0]
+ if(card==null)return null
+ if(a.prompt?.card!==card)a.prompt={card,choices:answerChoices(sh.cards,card,sh.caseRandom)}
+ return a.prompt
+}
+export function replyToCase(sh,a,prompt,choice){
+ if(!prompt||a.prompt!==prompt||!prompt.choices.includes(choice)||pendingPrompts(sh,a)[0]!==prompt.card)return null
+ const right=recordAnswer(sh,prompt.card,choice)
+ sh.stats.caseReplies++
+ if(right)sh.stats.caseCorrect++
+ return right
 }
 
 export function update(sh,dt){
@@ -106,7 +139,7 @@ export function update(sh,dt){
  }
  if(sh.t>=sh.noiseAt){spawnNoise(sh);sh.noiseAt=sh.t+38+sh.r()*30}
  if(sh.t>=sh.askAt){spawnAsk(sh);sh.askAt=sh.t+50+sh.r()*30}
- if(sh.t>=sh.storyAt&&sh.caseRow){sh.storyAt=Infinity;push(sh,{type:'case',ttl:CASE_DUE-sh.t,picked:[],client:sh.caseRow.client,followUp:sh.followUp})}
+ if(sh.t>=sh.storyAt&&sh.caseRow){sh.storyAt=Infinity;push(sh,{type:'case',ttl:CASE_DUE-sh.t,picked:[],prompts:casePrompts(sh),client:sh.caseRow.client,followUp:sh.followUp})}
  for(const a of [...sh.queue])if(sh.t-a.born>a.ttl)expire(sh,a)
  sh.focus=Math.min(12,sh.focus+dt/60)
 }
@@ -187,10 +220,15 @@ export function grades(sh){
  const g=new Map();for(const [id,v] of sh.reviews)g.set(id,Math.min(g.get(id)??v,v))
  return [...g]
 }
+function recordAnswer(sh,card,choice){
+ const right=choice===sh.cards[card][4]
+ sh.reviews.push([card,right?2:0])
+ sh.asked[card]={at:sh.t,right}
+ return right
+}
 export function answer(sh,a,choice){
- const right=choice===sh.cards[a.card][4]
- remove(sh,a);sh.reviews.push([a.card,right?2:0])
- sh.asked[a.card]={at:sh.t,right}
+ const right=recordAnswer(sh,a.card,choice)
+ remove(sh,a)
  if(right){sh.stats.answered++;sh.streak++;sh.best=Math.max(sh.best,sh.streak);sh.rep+=Math.round(mult(sh));sh.trust[a.client]+=1}else sh.streak=0
  return right
 }

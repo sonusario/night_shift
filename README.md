@@ -63,6 +63,7 @@ During controller play, disconnecting the active pad or leaving the game window 
 | Back | Esc in a panel, Backspace in a shift | B |
 | Switch panes | Q for Queue, R for Alert, C for Clients, [ and ] to cycle | LB or RB |
 | Open first queue item | E | X |
+| Read optional case messages | F from case details, number keys to reply | D-pad and A, B to return |
 | Choose office station or workstation app | 1–5 in the office or 1–6 at the workstation | D-pad and A, or Y for actions |
 
 On a phone, tap a tab or swipe across the tab strip to change panes. Swiping through content leaves the pane in place. If an open item expires, its detail stays on screen until you choose where to go next. Practice exams use raw scores and do not predict certification results.
@@ -76,6 +77,10 @@ Tap a client, numbered marker or campaign row to open its profile. Check the con
 Every alert shows when you must act. If you miss it, its attacker moves one stage closer and comes back soon. A full fix pushes the attacker back. A partial fix holds them at their current stage for a while. A bad call moves them on at once. On later nights the windows are shorter, so ignored campaigns can reach a client before dawn. The Clients list shows each campaign's next deadline, and the clock stops while a menu is open.
 
 Between campaign alerts, routine items turn up: false alarms and everyday work such as a change with no rollback, a contractor who was never offboarded or a privacy request near its deadline. Each of the 28 exam objectives has at least one queue item and one featured case. [COVERAGE.md](COVERAGE.md) lists them and is regenerated with `node tools/coverage.mjs > COVERAGE.md` (the tests fail when it is stale). Every other client question is a card you haven't met yet, preferably one linked to tonight's case. `node tools/reach.mjs` estimates how much of the deck a 40-night campaign reaches in play. After the 40 story cases, the 20 tickets rotate as the nightly case.
+
+**Case messages** in a featured case let you reply to up to four questions from the contact, one at a time. The questions use new cards linked to that case. If there are none left, the button disappears. The shift stays paused. Go back to the case at any time, or submit without replying. For the USB case, look below **Open workstation** in the case details.
+
+The shift report shows how many replies were correct. Replies count toward study progress. They leave your case result, reputation, focus and client trust unchanged. The [coverage report](COVERAGE.md#checks) compares answering all optional messages with skipping them. It counts distinct graded cards across five simulated campaigns, so individual results will vary.
 
 Client questions draw on due cards first. A card you answer correctly is not asked again that night while others remain, and a missed card returns after a short wait. Each card gets one grade per shift, and a miss counts over a correct answer. The featured case is due at 05:00. If it's wrong or missed, it returns the next night as a follow-up with your earlier picks shown. Closing the follow-up correctly wins back some trust. If the follow-up also fails, the report shows the right steps and the story moves on. Find completed case explanations in Records → Case history.
 

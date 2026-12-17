@@ -42,3 +42,22 @@ export function frame(card,client){
  return {lead,ask}
 }
 export const framedObjectives=Object.keys(leads)
+
+// Femi can ask about risks without implying the drive is malicious.
+// These lines apply to both lab variants and keep the original answers.
+const usb={
+ 'Integrity':['I’m writing up the chain of custody for Walt’s drive.','What property are we checking when we compare hashes to see if a file changed?'],
+ 'Hashing':['I need to explain the digest in the lab report.','What process turns a file into a fixed-length digest with a one-way function?'],
+ 'File-based':['I’m adding a second example to our warning about the drive.','A malicious macro inside a document is a ______-based attack vector.'],
+ 'Removable device':['Walt wants an example for his next safety briefing.','What do we call an attack where someone leaves infected drives for staff to find?'],
+ 'Trojan':['I’m drafting a warning about unfamiliar apps on USB drives.','What kind of malware pretends to be legitimate software?'],
+ 'Virus':['I’m helping Walt explain why opening files on a found drive can be risky.','Which type of malware attaches to a file and needs someone to run it?'],
+ 'Sandboxing':['I need to describe how the lab tests unfamiliar programs.','What do we call running code in an isolated environment?'],
+ 'Antivirus':['I’m listing the checks we use on incoming files.','Which software looks for known malware mainly by matching signatures?'],
+ 'Operating system security: Group Policy':['I want the same USB restrictions across our Windows computers.','What can we use to manage settings centrally for users and computers?'],
+ 'Removable media and cables':['I’m finishing a sign for the branch entrance.','Don’t plug in found USB drives or untrusted ______.']
+}
+export function frameCase(card,client,scene){
+ const pair=scene==='S03'&&usb[card[1]]
+ return pair?{lead:pair[0],ask:pair[1]}:frame(card,client)
+}
