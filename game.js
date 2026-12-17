@@ -264,8 +264,12 @@ const clientOf=i=>{const k=['Harbor','Copperline','Brightwater','Paperkite','Rid
 // mode can pick any scene, tickets included.
 // Plan 2F: a large review backlog turns the night into a review shift and
 // holds the story case until it drops. A follow-up is never held.
-const BACKLOG=40
-const reviewHeld=()=>!debug&&!trial&&!s.followUp&&s.story!=null&&due().length>BACKLOG
+const BACKLOG=40 // tools/reach.mjs uses the same limit
+// A card counts once it is three days overdue, so a player who drills a
+// little each day never sees the hold. tools/reach.mjs models that player.
+const LATE=3*864e5
+const neglected=()=>cards.filter((_,i)=>s.seen[i]?.due<=Date.now()-LATE).length
+const reviewHeld=()=>!debug&&!trial&&!s.followUp&&s.story!=null&&neglected()>BACKLOG
 function storyCase(){
  if(s.story==null||reviewHeld())return null
  const i=debug||s.story<40?s.story:s.followUp?.story>=40?s.followUp.story:40+s.night%20
@@ -287,8 +291,8 @@ function briefing(){
    y=P.p(c.title+(c.summary&&c.summary!==c.title?'. '+c.summary:'')+'.',x,y,w)}
   if(c?.ticket&&!debug)y=P.small('The story cases are done. Each night brings one of the open tickets instead.',x,y,w)
   if(reviewHeld()){
-   y+=4;y=P.small('Review shift · '+due().length+' cards overdue',x,y,w,theme.amber)
-   y=P.p('“Your review pile is past '+BACKLOG+'. Tonight the clients mostly have questions for you, so clear what you can. The next case waits until the pile is back under '+BACKLOG+'.”',x,y,w)
+   y+=4;y=P.small('Review shift · '+neglected()+' cards overdue by three days or more',x,y,w,theme.amber)
+   y=P.p('“Your review pile is past '+BACKLOG+' cards that are days late. Tonight the clients mostly have questions for you, so clear what you can. The next case waits until the pile is back under '+BACKLOG+'.”',x,y,w)
   }
   const [on,ny]=P.btn('go','Got it',x,y+6,w,{kind:'primary',key:'Enter'});if(on)close();return ny
  })
@@ -549,7 +553,7 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
-  y=P.small('v28 · With more than 40 cards overdue, the night becomes a review shift and the next case waits until the pile is cleared.',x,y,w,theme.soft)
+  y=P.small('v28 · With more than 40 cards three days overdue, the night becomes a review shift and the next case waits until the pile is cleared. Drills keep it clear.',x,y,w,theme.soft)
   y=P.small('v27 · Reply to optional client messages in a featured case. Look for Case messages in the case details.',x,y,w,theme.soft)
   y=P.small('v26 · Client questions say what the contact is working on. Patch management now slows only poisoned updates, which is what it can stop.',x,y,w,theme.soft)
   y=P.small('v25 · Client questions now mix in cards you haven’t met, often from tonight’s case. Debug and playtest panels lose their all-caps labels.',x,y,w,theme.soft)
@@ -764,7 +768,7 @@ function finishShift(){
  clients.forEach((_,i)=>s.trust[i]=Math.max(0,Math.min(100,s.trust[i]+sum.trust[i])))
  s.rep+=sum.rep
  const caseResult=settleCase(sum),cr=sh.caseRow
- s.history.push({night:s.night,rep:sum.rep,handled:sum.handled,right:sum.right,stopped:sum.stopped,impacts:sum.impacts,case:sum.caseDone,caseIndex:caseResult?sh.story:null});s.history=s.history.slice(-60)
+ s.history.push({night:s.night,rep:sum.rep,handled:sum.handled,right:sum.right,stopped:sum.stopped,impacts:sum.impacts,case:sum.caseDone,caseIndex:caseResult?sh.story:null,review:sh.review||undefined});s.history=s.history.slice(-60)
  s.night++;s.focusBonus=0;s.cal[0]+=sum.tagsRight;s.cal[1]+=sum.tags;save()
  mode='hub';cue('finish')
  open('Shift report · night '+(s.night-1),(x,y,w)=>{

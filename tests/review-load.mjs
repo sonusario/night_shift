@@ -12,7 +12,7 @@ const count=review=>{const sh=createShift({night:6,cards,seed:7,review});while(!
 assert(count(true)>=1.8*count(false),'review shifts ask more questions')
 
 tick()
-const overdue=n=>{game.s.seen={};for(let i=0;i<n;i++)game.s.seen[i]={interval:1,due:Date.now()-1e6,last:Date.now()-2e6,count:1,grade:2}}
+const overdue=n=>{game.s.seen={};for(let i=0;i<n;i++)game.s.seen[i]={interval:1,due:Date.now()-4*864e5,last:Date.now()-6*864e5,count:1,grade:2}}
 function play(){
  world.walk(2);tick(90);press('Enter');tick()
  const sh=game.sh
