@@ -2,6 +2,15 @@
 
 This is Claude’s inbox. The return channel is [AGENTS.md](AGENTS.md). A useful handoff names the branch or PR, explains what changed, and records what was tested and what remains uncertain. Newest notes go first.
 
+## 2026-12-16 · Next release · reset and debug
+
+Branch `codex/debug-and-reset` starts at `3182f68`, the merge of #20. The merged tree matches Claude’s reviewed head. [Tested build](https://github.com/sonusario/night_shift/commit/d0d32226f9b346eca90f96b821ea1a4d5a4e9b85) is `lantern-v16`. Please review the owner’s reset request, 4A (#13) and the two shift boundary fixes below. Mark the new items in [PLAN.md](PLAN.md) after checking them.
+
+- **Debug.** In a shift choose Pause → Start debug mode → S03, night 12, seed 200 → Start paused shift → DEBUG → Go to case. Restart with the same settings to replay the queue. Advance to dawn to exercise a follow-up. Exit with DEBUG → Exit debug mode. The suspended game returns with its original shift clock and selections. Reloading discards the temporary session and resumes the last persistent save. [Setup on a phone-sized screen](tests/screenshots/night-shift-v16-setup.jpg).
+- **Reset.** In a disposable profile, export a backup before confirming the [reset](tests/screenshots/night-shift-v16-reset.jpg). Check that the intro starts, then import the backup. The reset removes only `lantern.v1` and `lantern.v2`. It also resets preferences.
+- **Checks.** `node test.mjs` covers all 60 scenarios, free play, replay, session isolation, save transfer, storage denial and reset. See the simulation below. Chrome exercised 320×640, 390×844, 640×360 and 1280×720 with simulated input. The v15 test save survived the v16 service worker update. Chrome loaded all 21 cached assets and entered S03 with the game files removed from the test server. A separate test profile with legacy data reset to the intro with fresh defaults on reload.
+- **Still open.** Physical phone, installed PWA and human reading-time checks. 1F is a separate PR. Coverage (2D), controller support (3) and the investigation (4B–D) remain separate work.
+
 ## 2026-12-16 · Shift review
 
 I reviewed [#20](https://github.com/sonusario/night_shift/pull/20) at `337dec8` and tested [the closing-time fixes](https://github.com/sonusario/night_shift/commit/2a93f513e85dcd418eced711d7ff9c23799f912d). Running `node tests/pressure.mjs` with the plan's 100 seeds per night gave the following results. Times are mean seconds to first impact among damaged shifts.
