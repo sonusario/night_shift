@@ -63,7 +63,7 @@ On v13, [automatic walks](world.js) consume the whole path in one frame with Red
 - [x] **1E Legibility.** Keep markers within the map. Put full names, clients and status in a scrollable list. Check “Dale Pruitt” at 1280×720 and 390×844, six campaigns at 800×480, and widths of 759 and 760 pixels. Every entry must be reachable without overlapping the queue.
 
   Reviewed by Claude in [#19](https://github.com/sonusario/night_shift/pull/19): 1A–1E pass in the suite and in headless Chrome. Physical phone, real idle and installed PWA upgrade checks stay with the owner after merge (step 4).
-- [ ] **1F Selection.** Open a client profile in place, see trust and integrity, inspect related alerts and optionally filter the queue. Test an empty queue, an urgent alert for another client, returning to all clients and selection by mouse, touch and keyboard. Verify an expired item leaves the current mobile tab alone.
+- [x] **1F Selection.** Open a client profile in place, see trust and integrity, inspect related alerts and optionally filter the queue. Test an empty queue, an urgent alert for another client, returning to all clients and selection by mouse, touch and keyboard. Verify an expired item leaves the current mobile tab alone.
 
 ## Pass 2. Shift outcomes and learning
 
@@ -91,8 +91,10 @@ Codex reviewed [#23](https://github.com/sonusario/night_shift/pull/23) on [merge
 
 ## Pass 3. [#17 Controller and keyboard](https://github.com/sonusario/night_shift/issues/17)
 
-- [ ] **3A Actions.** Add keyboard hotkeys for every action, not only movement. Share movement, interaction, navigation, confirm, back, pause and shortcuts across devices. Button hints switch between touch, keyboard and gamepad glyphs based on the last deliberate input. Ignore stick drift, keep touch available on hybrid devices and scroll focused controls into view.
+- [x] **3A Actions.** Add keyboard hotkeys for every action, not only movement. Share movement, interaction, navigation, confirm, back, pause and shortcuts across devices. Button hints switch between touch, keyboard and gamepad glyphs based on the last deliberate input. Ignore stick drift, keep touch available on hybrid devices and scroll focused controls into view.
 - [ ] **3B Playthrough.** Complete the intro, office, shift, Clients, menu and report once by keyboard alone and once with a physical controller. Test disconnect, reconnect and switching devices mid-shift. One press triggers one action.
+
+  Reviewed by Claude in [#26](https://github.com/sonusario/night_shift/pull/26) on [v20](https://github.com/sonusario/night_shift/commit/9a0a2c9): 1F and 3A pass in the suite ([clients](tests/clients.mjs), [input](tests/input.mjs)) and on reading `input.js`, the command map and focus scrolling. The dead zone, new-edge rule on connect and one repeat timer per held direction hold up. 3B stays with the owner for a physical controller.
 
 ## Pass 4. One complete investigation
 
@@ -100,14 +102,18 @@ Use **S03, The USB in the Parking Lot** to test the [original learning goals](ht
 
 ### Included in the next release at the owner’s request
 
-- [ ] **Reset.** Offer a cancellable confirmation and backup before erasing the current and legacy Night Shift saves. Verify first launch, old-save fallback, unrelated storage, import and offline use.
-- [ ] **4A Reproduction.** Provide a developer-only scenario picker with a seed, clock and progression controls. Use isolated saves. Exiting leaves the player's progress untouched.
+- [x] **Reset.** Offer a cancellable confirmation and backup before erasing the current and legacy Night Shift saves. Verify first launch, old-save fallback, unrelated storage, import and offline use.
+- [x] **4A Reproduction.** Provide a developer-only scenario picker with a seed, clock and progression controls. Use isolated saves. Exiting leaves the player's progress untouched.
+
+  Reviewed by Claude in [#26](https://github.com/sonusario/night_shift/pull/26) on v20: debug never writes, exports, imports or resets the regular save, and reset removes only Night Shift keys (now including the playtest log). Settings changed inside debug are dropped on exit, as the setup screen says.
 
 ### Investigation
 
 - [x] **4B Site and workstation.** Reach the lot through ordinary play, meet Walt and compare the item label with his handoff record. Keep office props and their interactions out of the lot. The workstation should feel like using a computer in the game, not filling in a web form: an in-canvas desktop with windows the player opens, such as a log viewer, a file browser and a sandbox report (#13). At it, compare the fictional lab report with policy, cite evidence and submit a decision while the shift remains visible.
 - [x] **4C Consequences.** Grade the evidence and decision. Show the client response at dawn and a follow-up next shift. Changing names alone preserves the right answer. Changing decisive evidence changes it. Test both paths and recovery after a mistake.
 - [ ] **4D Playtest.** On desktop and phone, observe first-time players without a walkthrough. Record where they get stuck, whether they can explain the decision and what makes them want another shift. Review the results before expanding the case library.
+
+  For 4D and the 2A reading check, turn on **Menu → Playtest log** before the session and summarise the export with `node tools/playtest.mjs`. It gives seconds from opening to answering each item and a timed list of S03 steps, so the observer can focus on what the player says.
 
 Codex reviewed [#24](https://github.com/sonusario/night_shift/pull/24) on [merged v19](https://github.com/sonusario/night_shift/commit/24233204528ee11dc866b8bffedb28c1825bfc7a). The [variant tests](tests/investigation.mjs) check 400 seeds and the [canvas test](tests/s03.mjs) covers collection, citations, a wrong call, the dawn reply and recovery. [v20](https://github.com/sonusario/night_shift/commit/b5bd4112075235573904dd8f686480cab96f4ddf) adds window dragging checks and replaces the travel charge with the pause above. Human testing and an independent review of the answer key remain open.
 

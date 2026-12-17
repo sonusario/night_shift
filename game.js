@@ -10,6 +10,7 @@ import {clients,tools,controls,campaigns,stageNames} from './threats.js'
 import {debugSetup,editProgress,advanceDebug} from './debug.js'
 import {playIntro} from './intro.js'
 import {variant,docs,decisions,grade as gradeFinding,dawn,lineText} from './investigation.js'
+import {recorder,LOG_KEY} from './playtest.js'
 import {BUILD,version,checkUpdate,reloadApp,changeLog,REPO_URL,HUB_URL} from './about.js'
 
 const data=await fetch('./content.json').then(r=>r.json()),{cards,scenes,objectives}=data
@@ -25,6 +26,7 @@ function load(){
  return fresh()
 }
 let s=load(),debug=null,saveFailed=false
+const playtest=recorder(localStorage)
 function save(){
  if(debug)return
  try{localStorage.setItem(KEY,JSON.stringify(s));saveFailed=false}
@@ -469,6 +471,13 @@ function menu(){
   ;[on,ny]=P.btn('exp','Export save file',x,y,w);y=ny;if(on)exportSave()
   ;[on,ny]=P.btn('imp','Import save file',x,y,w);y=ny;if(on)importSave()
   ;[on,ny]=P.btn('reset','Reset all progress',x,y,w,{kind:'danger'});y=ny;if(on)confirmReset()
+  y=P.small('Playtesting',x,y+8,w)
+  ;[on,ny]=P.btn('playlog','Playtest log: '+(playtest.on?'on':'off'),x,y,w,{sub:playtest.count?playtest.count+' events recorded':null});y=ny;if(on)playtest.set(!playtest.on)
+  y=P.small('Records when you open and answer each item, in real seconds, so a test session shows where time goes. It stays on this device until you export it.',x,y,w)
+  if(playtest.count){
+   ;[on,ny]=P.btn('playexp','Export playtest log',x,y,w);y=ny;if(on)download(playtest.json(),'night-shift-playtest.json')
+   ;[on,ny]=P.btn('playclr','Clear playtest log',x,y,w);y=ny;if(on)playtest.clear()
+  }
 
   y+=8;y=ui.text('About Night Shift',x,y,w,{size:17,weight:700,color:theme.text})+6
   y=P.p('An independent Security+ SY0-701 study game. Progress is saved in this browser only.',x,y,w)
@@ -478,6 +487,7 @@ function menu(){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v21 · An optional playtest log in the menu times each item and each step of a case for testers.',x,y,w,theme.soft)
   y=P.small('v20 · Client profiles open in place. Featured cases pause the shift. Edit a debug copy or press / for shortcuts.',x,y,w,theme.soft)
   y=P.small('v17 · Select a client to see trust, integrity and related work. Urgent items stay visible.',x,y,w,theme.soft)
   y=P.small('v16 · Start fresh with a full reset or test any case in a temporary debug session.',x,y,w,theme.soft)
@@ -493,7 +503,8 @@ function menu(){
   return y
  })
 }
-function exportSave(){if(debug)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.download='night-shift-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function download(text,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function exportSave(){if(debug)return;download(JSON.stringify(s),'night-shift-save.json')}
 function importSave(){if(debug)return;const f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=async()=>{
  try{let t=JSON.parse(await f.files[0].text());if(t.v===1)t=migrate(t,fresh());if(debug)return;if(!validSave2(t,cards.length))throw Error()
   open('Replace progress?',(x,y,w)=>{y=P.p('This replaces the progress saved in this browser.',x,y,w);const [on,ny]=P.btn('yes','Replace',x,y,w,{kind:'primary'});if(on&&!debug){localStorage.setItem(KEY,JSON.stringify(t));location.reload()};const [no,n2]=P.btn('no','Cancel',x,ny,w);if(no)close();return n2})
@@ -517,6 +528,7 @@ function confirmReset(){
     // Remove the migration source first so it can't revive the old save.
     localStorage.removeItem(LEGACY)
     localStorage.removeItem(KEY)
+    localStorage.removeItem(LOG_KEY)
     location.reload()
    }catch{failed=true}
   }
@@ -1224,6 +1236,17 @@ function pauseButton(){
  return ui.button('menu',ui.W-56,6,50,36,ui.hint('Esc','Start','❚❚'),{kind:'quiet',size:12,align:'center',key:'Escape',description:'Pause shift'})
 }
 
+// What the playtest log compares from frame to frame (playtest.js).
+function playView(){
+ const a=sh?.queue.find(q=>q.id===sel),inv=sh?.inv
+ return {mode,night:s.night,story:s.story,t:sh?.t,modal:modals.at(-1)?.title,
+  sel,kind:a?.type,title:a?(a.type==='alert'?a.tpl.title:a.type==='case'?sh.caseRow.title:'Client question'):undefined,
+  outcome:result&&!result.expired?(result.good?'right':result.partial?'partial':'wrong'):null,
+  queue:sh?sh.queue.map(q=>q.id):null,place:sh?.place,
+  have:inv?[...inv.have].join(' '):null,front:inv?.wins.at(-1)?.id,
+  cited:inv?inv.cited.join(' '):null,decision:inv?.decision}
+}
+
 // ---------- Main loop ----------
 let introPlaying=false
 function intro(){introPlaying=true;playIntro({ui,reduced:s.quiet,cue:()=>cue('finish')}).then(()=>{introPlaying=false;s.intro=true;save();if(s.night===1&&!s.history.length&&!modals.length)briefing()})}
@@ -1240,6 +1263,7 @@ function frame(now){
  if(mode==='shift'&&sh)drawShift(now);else drawHub(now)
  ui.inert=false
  drawModal()
+ playtest.observe(debug?null:playView())
  if(!modals.length&&mode==='hub')ui.say('Night '+s.night+'. Lantern Security office. Stations: '+stationNames.join(', ')+'. Use the arrow keys to walk and E to use the nearest station, or Tab to the station labels.')
  else if(!modals.length&&mode==='shift'){const a=sh?.queue.find(q=>q.id===sel);ui.say(a?(a.type==='alert'?a.tpl.title+'. '+a.tpl.lines.join('. '):'Selected item'):(clients[sh.clientFilter]?.name||'Shift console')+'. '+queueItems().length+' items in the queue.')}
  ui.end()
