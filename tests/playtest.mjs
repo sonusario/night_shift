@@ -2,7 +2,7 @@
 // tester turns it on, records a real shift through the game loop, skips
 // debug sessions, and the summary leaves menu time out of every duration.
 import assert from 'node:assert/strict'
-import {recorder,summarise,LOG_KEY} from '../playtest.js'
+import {recorder,summarise,stats,caseId,LOG_KEY} from '../playtest.js'
 import {game,world,text,tick,press,pointer,send,canvas,storage} from './canvas.mjs'
 import {update} from '../shift.js'
 
@@ -26,6 +26,43 @@ import {update} from '../shift.js'
  assert.deepEqual(shift.items.map(i=>[i.id,i.outcome,i.seconds]),[[1,'right',7],[2,'expired',null]],'menu time is excluded')
  assert(recorder(api,()=>ms).on,'the setting survives a reload')
  r.clear();assert.equal(r.count,0)
+}
+
+// Visible time accumulates across visits. Exclude the initial help panel,
+// time in Maps, another item and a whole debug detour. A result reopening
+// on mobile must not count twice. Pending work still expires at dawn.
+{
+ let ms=0
+ const r=recorder({getItem:()=>null,setItem(){}},()=>ms)
+ r.set(true)
+ const base={mode:'shift',night:1,story:0,t:0,sel:null,queue:[1,2,3],place:'console',device:'keyboard',pad:false,
+  labels:{3:{title:'Unread',kind:'ask'}}}
+ const frame=(t,details)=>{ms=t*1000;r.observe({...base,...details})}
+ frame(0,{modal:'How the console works'})
+ frame(30,{sel:1,title:'First',kind:'alert'})
+ frame(32,{sel:2,title:'Second',kind:'ask'})
+ frame(38,{sel:2,outcome:'right',queue:[1,3]})
+ frame(39,{queue:[1,3]})
+ frame(40,{sel:2,outcome:'right',queue:[1,3]})
+ frame(41,{queue:[1,3],modal:'Menu'})
+ r.observe(null)
+ frame(75,{queue:[1,3],modal:'Menu'})
+ frame(80,{queue:[1,3],sel:1,title:'First',kind:'alert',device:'gamepad',pad:true})
+ frame(82,{queue:[1,3]})
+ frame(90,{queue:[1,3],sel:1,title:'First',kind:'alert'})
+ frame(91,{queue:[3],sel:1,outcome:'wrong'})
+ frame(92,{mode:'hub',queue:null,night:2})
+ const [run]=r.runs()
+ assert.equal(r.runs().length,1)
+ assert.deepEqual(run.items.map(i=>[i.title,i.seconds,i.outcome]),[['Second',6,'right'],['First',5,'wrong'],['Unread',null,'expired']])
+ assert.deepEqual(stats(run),{answered:2,expired:1,unfinished:0,median:5.5})
+ assert.equal(run.seconds,23)
+ assert.equal(run.inputs.find(i=>i.device==='gamepad').at,11)
+ assert.equal(caseId(40),'T01')
+ assert.equal(caseId(59),'T20')
+ const blocked=recorder({getItem(){throw Error()},setItem(){throw Error()}})
+ blocked.set(true);assert(!blocked.saved&&blocked.count===1)
+ console.log('PASS timed revisits, hidden panes, modal and debug time, dawn, even medians and unavailable storage')
 }
 
 // Through the game: the canvas harness profile is night 12 on S03.
@@ -64,4 +101,7 @@ press('Escape');tick();tap('Start debug mode');tap('Start paused shift');tick()
 const before=events().length
 press('Escape');tick();tap('Go to case');tick(10)
 assert.equal(events().length,before,'nothing recorded in debug')
+press('Escape');tick();tap('Exit debug mode');tick()
+assert.equal(game.sh,sh)
+assert.equal(summarise(events()).length,1,'returning from debug keeps the shift intact')
 console.log('PASS playtest log: off by default, menu time excluded, shift and S03 steps recorded, debug ignored')

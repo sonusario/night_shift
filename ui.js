@@ -30,7 +30,7 @@ export function createUI(canvas,live){
  canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'&&e.button!==0)return
   if(e.pointerType==='touch')ui.touch=true
-  ui.device=e.pointerType==='mouse'?'mouse':'touch'
+  ui.lastInput=ui.device=e.pointerType==='mouse'?'mouse':'touch'
   ui.focus=null
   canvas.setPointerCapture?.(e.pointerId)
   const p={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now(),moved:false,id:e.pointerId,type:e.pointerType}
@@ -86,7 +86,7 @@ export function createUI(canvas,live){
  addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return
   if(e.repeat&&!['Tab','PageDown','PageUp','Backspace'].includes(e.key)&&!e.key.startsWith('Arrow'))return
-  ui.device='keyboard'
+  ui.lastInput=ui.device='keyboard'
   ui.keysDown.add(e.key.toLowerCase());ui.keysTapped.add(e.key.toLowerCase())
   if(['Tab','Enter',' ','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Backspace','PageUp','PageDown','/'].includes(e.key)||/^[1-9]$/.test(e.key))e.preventDefault()
   ui.key=e.key.length===1?e.key.toLowerCase():e.key;ui.shift=e.shiftKey

@@ -26,7 +26,8 @@ function load(){
  return fresh()
 }
 let s=load(),debug=null,saveFailed=false
-const playtest=recorder(localStorage)
+// The localStorage getter itself may throw in a storage-blocked browser.
+const playtest=recorder({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)})
 function save(){
  if(debug)return
  try{localStorage.setItem(KEY,JSON.stringify(s));saveFailed=false}
@@ -1238,10 +1239,13 @@ function pauseButton(){
 
 // What the playtest log compares from frame to frame (playtest.js).
 function playView(){
- const a=sh?.queue.find(q=>q.id===sel),inv=sh?.inv
- return {mode,night:s.night,story:s.story,t:sh?.t,modal:modals.at(-1)?.title,
-  sel,kind:a?.type,title:a?(a.type==='alert'?a.tpl.title:a.type==='case'?sh.caseRow.title:'Client question'):undefined,
-  outcome:result&&!result.expired?(result.good?'right':result.partial?'partial':'wrong'):null,
+ const inv=sh?.inv,visible=sh?.place!=='console'||ui.W>=760||tab==='alert'
+ const labels={}
+ for(const a of sh?.queue??[])labels[a.id]={kind:a.type,title:a.type==='alert'?a.tpl.title:a.type==='case'?sh.caseRow.title:'Client question'}
+ return {mode,night:s.night,story:sh?.story,t:sh?.t,modal:modals.at(-1)?.title,
+  build:BUILD,layout:ui.W+'×'+ui.H,device:ui.lastInput,pad:ui.padConnected,
+  sel:visible?sel:null,...labels[sel],labels,early:sh?.done&&sh.t<SHIFT,
+  outcome:visible&&result&&!result.expired?(result.good?'right':result.partial?'partial':'wrong'):null,
   queue:sh?sh.queue.map(q=>q.id):null,place:sh?.place,
   have:inv?[...inv.have].join(' '):null,front:inv?.wins.at(-1)?.id,
   cited:inv?inv.cited.join(' '):null,decision:inv?.decision}
@@ -1263,13 +1267,19 @@ function frame(now){
  if(mode==='shift'&&sh)drawShift(now);else drawHub(now)
  ui.inert=false
  drawModal()
- playtest.observe(debug?null:playView())
+ if(playtest.on&&!debug)playtest.observe(playView())
  if(!modals.length&&mode==='hub')ui.say('Night '+s.night+'. Lantern Security office. Stations: '+stationNames.join(', ')+'. Use the arrow keys to walk and E to use the nearest station, or Tab to the station labels.')
  else if(!modals.length&&mode==='shift'){const a=sh?.queue.find(q=>q.id===sel);ui.say(a?(a.type==='alert'?a.tpl.title+'. '+a.tpl.lines.join('. '):'Selected item'):(clients[sh.clientFilter]?.name||'Shift console')+'. '+queueItems().length+' items in the queue.')}
  ui.end()
  lastNow=now
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='shift'&&!modals.length)menu()})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&mode==='shift'&&!modals.length){
+  menu()
+  // Hidden tabs may stop receiving animation frames immediately.
+  if(playtest.on&&!debug)playtest.observe(playView())
+ }
+})
 if(!s.intro)intro();else if(s.night===1&&!s.history.length)briefing()
 requestAnimationFrame(frame)
 window.__ns={get s(){return s},get sh(){return sh},get mode(){return mode},modals}
