@@ -104,6 +104,7 @@ Progress lives under lantern.v2 in localStorage. Study progress from a lantern.v
 - world.js draws the cast and furniture in depth order on an offscreen canvas that game.js scales into the screen. It follows paths, handles direct steering and animates the office.
 - about.js holds the About panel: links, the live change log, Check for update and Reload.
 - investigation.js builds the S03 evidence variants, grades findings and writes Copperline's dawn reply.
+- framing.js turns a card into the contact's question: a line about the work they're doing, then the prompt.
 - playtest.js keeps the optional playtest log and summarises an export. playtest-ui.js handles trials, feedback and review. tools/playtest.mjs prints that summary.
 - intro.js plays the opening scene on first launch. Menu → Replay intro shows it again.
 - content.json contains 40 story missions, 20 tickets and 690 prompts drawn from the owner's objective map. Card tuples hold the objective, concept, mission links, prompt and answer. Preserve array indices for existing saves.

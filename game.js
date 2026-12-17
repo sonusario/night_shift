@@ -11,6 +11,7 @@ import {debugSetup,editProgress,advanceDebug} from './debug.js'
 import {playIntro} from './intro.js'
 import {variant,docs,decisions,grade as gradeFinding,dawn,lineText} from './investigation.js'
 import {recorder,LOG_KEY} from './playtest.js'
+import {frame as frameAsk} from './framing.js'
 import {playtests,feedback,review} from './playtest-ui.js'
 import {BUILD,version,checkUpdate,reloadApp,changeLog,REPO_URL,HUB_URL} from './about.js'
 
@@ -540,6 +541,7 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v26 · Client questions say what the contact is working on. Patch management now slows only poisoned updates, which is what it can stop.',x,y,w,theme.soft)
   y=P.small('v25 · Client questions now mix in cards you haven’t met, often from tonight’s case. Debug and playtest panels lose their all-caps labels.',x,y,w,theme.soft)
   y=P.small('v24 · Test your controller in the menu. Losing the active controller pauses the shift.',x,y,w,theme.soft)
   y=P.small('v23 · The anti-phishing control is now DNS filtering, which blocks lookalike domains. DMARC turns up as routine work.',x,y,w,theme.soft)
@@ -955,9 +957,10 @@ function drawDetail(x,y,w,h,now){
   if(!a)return ui.text(queueItems().length?'Pick an item from the queue.':'Nothing selected.',X,yy,W,{size:14,color:theme.muted})
   const left=1-(sh.t-a.born)/a.ttl
   if(a.type==='ask'){
-   const [o,,,q,ans]=cards[a.card],host=clients[a.client].host
+   const [o,,,,ans]=cards[a.card],host=clients[a.client].host,{lead,ask}=frameAsk(cards[a.card],clients[a.client])
    yy=P.small(host+' · '+clients[a.client].name,X,yy,W,theme.mint);ui.bar(X,yy,W,4,left,left<.3?theme.red:theme.amber);yy+=12
-   yy=ui.text('“Quick one: '+q+'”',X,yy,W,{size:18,weight:700,color:theme.text,lh:1.3})+12
+   yy=P.p('“'+lead,X,yy,W,{color:theme.soft})
+   yy=ui.text(ask+'”',X,yy,W,{size:18,weight:700,color:theme.text,lh:1.3})+12
    a.choices.forEach((c,i)=>{const [on,ny]=P.btn('a'+i,(i+1)+'. '+c,X,yy,W,{key:String(i+1)});yy=ny
     if(on){const ok=answer(sh,a,c);cue(ok?'done':'held');result={title:host.split(' ')[0]+'’s question',good:ok,head:ok?'Right. '+host.split(' ')[0]+' thanks you.':'Not quite.',text:'Answer: '+ans+'.',more:'Objective '+o+' · '+objectives[o]}}})
    return yy

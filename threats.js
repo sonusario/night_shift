@@ -114,7 +114,7 @@ export const alerts={
   fix:['Change the password and move cameras to their own VLAN','The camera is no longer a way in.'],
   weak:['Unplug the camera','Fixes it, and the lobby has no camera.'],
   bad:['Post the stream link in chat so the team can watch','The attacker sees your reaction.']},
- update:{kind:'supply',tag:'Malicious update',title:'Build plugin update phones home',
+ update:{kind:'update',tag:'Malicious update',title:'Build plugin update phones home',
   lines:['CI runner fetched lint-helper 4.2.1','New outbound call to a paste site during builds'],
   hidden:{hash:'4.2.1 is not signed by the usual maintainer',logs:'Builds since the update contain an extra script'},
   fix:['Pin the previous version and rotate CI secrets','Builds are clean and the leaked keys are dead.'],
@@ -373,7 +373,10 @@ export const controls=[
  {id:'uba',tag:'User behavior analytics',name:'User behavior analytics',cost:8,kinds:['insider','data'],effect:'Insider activity advances 40% slower.'},
  {id:'waf',tag:'Firewall types: web application firewall (WAF)',name:'Web application firewall',cost:8,kinds:['web'],effect:'Web attacks advance 40% slower.'},
  {id:'scrub',tag:'Network appliances: load balancer',name:'Load balancing and scrubbing',cost:6,kinds:['ddos'],effect:'Floods advance 40% slower.'},
- {id:'patch',tag:'Patching',name:'Patch management',cost:6,kinds:['vuln','supply'],effect:'Vulnerabilities and bad updates advance 40% slower.'},
+ // Patching can't fix an unsupported OS, a misconfigured share or a rogue
+ // vendor session. Staged rollout with verification does catch a poisoned
+ // update before it reaches every build, so the control covers that alone.
+ {id:'patch',tag:'Patching',name:'Patch management',cost:6,kinds:['update'],effect:'Poisoned updates advance 40% slower: updates go to a test group and are verified first.'},
  {id:'seg',tag:'Segmentation',name:'Network segmentation',cost:10,kinds:['ot','malware'],effect:'Impact damage at every client is halved.'},
  {id:'backup',tag:'Backups: onsite/offsite',name:'Offline backups',cost:8,kinds:['ransom'],effect:'Ransomware damage drops by 60%.'}
 ]
