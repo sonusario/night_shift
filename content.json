@@ -984,21 +984,29 @@
   [
    "2.1",
    "Attribute: internal/external",
-   [],
+   [
+    "S06",
+    "S24"
+   ],
    "Is an insider an internal or external actor?",
    "Internal"
   ],
   [
    "2.1",
    "Attribute: resources/funding",
-   [],
+   [
+    "S06"
+   ],
    "Which actor type usually has the most resources?",
    "Nation-state"
   ],
   [
    "2.1",
    "Attribute: level of sophistication/capability",
-   [],
+   [
+    "S06",
+    "S15"
+   ],
    "Which actor has the lowest sophistication?",
    "Unskilled attacker"
   ],
@@ -6241,7 +6249,10 @@
   [
    "4.5",
    "HTTPS port",
-   [],
+   [
+    "S33",
+    "T06"
+   ],
    "Which port number or pair is associated with HTTPS?",
    "443"
   ],

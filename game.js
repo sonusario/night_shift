@@ -238,21 +238,29 @@ function drawHub(now){
 const rank=()=>{const t=s.history.reduce((a,h)=>a+h.rep,0);return ['Analyst I','Analyst II','Senior analyst','Lead analyst','Shift lead'][[40,120,260,480].filter(x=>t>=x).length]}
 // ---------- Hub panels ----------
 const clientOf=i=>{const k=['Harbor','Copperline','Brightwater','Paperkite','Ridgeway'].indexOf(scenes[i].site);return k<0?(s.night%5):k}
-function storyCase(){if(s.story==null||(!debug&&s.story>=40))return null;if(s.followUp&&s.followUp.story!==s.story)s.followUp=null;const sc=scenes[s.story];return {row:cases[s.story],client:clientOf(s.story),id:sc.id,title:sc.title,summary:sc.summary}}
+// The featured case: the next story case, then the 20 tickets in rotation
+// once the story is done. A pending follow-up keeps its own case. Debug
+// mode can pick any scene, tickets included.
+function storyCase(){
+ if(s.story==null)return null
+ const i=debug||s.story<40?s.story:s.followUp?.story>=40?s.followUp.story:40+s.night%20
+ if(s.followUp&&s.followUp.story!==i)s.followUp=null
+ const sc=scenes[i];return {index:i,ticket:i>=40,row:cases[i],client:clientOf(i),id:sc.id,title:sc.title,summary:sc.summary}
+}
 const outlook=()=>campaignCount(s.night)
 function briefing(){
  const c=storyCase()
  open('Priya · shift briefing',(x,y,w)=>{
   y=P.h(s.night===1&&!s.history.length?'Welcome to nights.':'Night '+s.night+'.',x,y,w)
   if(s.night===1&&!s.history.length){
-   y=P.p('“We watch five clients overnight. Alerts land in the queue at the console. Each one is either an attacker moving toward a client, or noise.',x,y,w)
+   y=P.p('“We watch five clients overnight. Alerts land in the queue at the console. Some are attackers moving toward a client. The rest are false alarms and routine work that still need the right call.',x,y,w)
    y=P.p('Read the evidence. Pull logs or trace the source if you need more, which costs focus. Tag what it is, then make the call. Get it right and the attacker loses ground. Get it wrong, or let it sit, and they move closer to hitting the client.',x,y,w)
    y=P.p('Clients will message you questions too. Answer them fast. Each night there is also one bigger case to work through.”',x,y,w)
   }else y=P.p('“Expect '+outlook()+' attacker group'+(outlook()>1?'s':'')+' tonight. Whatever you get wrong comes back in drills.”',x,y,w)
   if(c){y+=4;y=P.small((s.followUp?'Follow-up':'Tonight’s case')+' · '+c.id+' · '+clients[c.client].name,x,y,w,theme.gold)
    if(s.followUp)y=P.p('“'+(s.followUp.missed?'We never got to this one last night.':'Last night’s change at '+clients[c.client].short+' went in wrong.')+' It’s back in the queue. Get it right this time.”',x,y,w)
-   y=P.p(c.title+'. '+c.summary+'.',x,y,w)}
-  else y=P.p('The campaign cases are done. Free shifts keep the attackers coming.',x,y,w)
+   y=P.p(c.title+(c.summary&&c.summary!==c.title?'. '+c.summary:'')+'.',x,y,w)}
+  if(c?.ticket&&!debug)y=P.small('The story cases are done. Each night brings one of the open tickets instead.',x,y,w)
   const [on,ny]=P.btn('go','Got it',x,y+6,w,{kind:'primary'});if(on)close();return ny
  })
 }
@@ -567,7 +575,7 @@ let shake=-1e9,mode='hub',sh=null,sel=null,tab='queue',result=null,seenLog=0,toa
 function startShift(){
  const c=storyCase()
  for(const id of ['clients','queue','detail'])ui.resetScroll(id)
- sh=createShift({seed:debug?.config.seed,night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?s.story:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus})
+ sh=createShift({seed:debug?.config.seed,night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?c.index:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus})
  mode='shift';sel=null;tab='queue';result=null;seenLog=0;toasts=[];cue('finish')
  if(!s.history.length&&!debug)open('How the console works',(x,y,w)=>{
   y=P.p('1. Pick an alert from the queue.',x,y,w);y=P.p('2. Read the evidence. Tools reveal more for one focus each.',x,y,w)
@@ -585,10 +593,10 @@ function settleCase(sum){
  const nextStory=debug&&s.story>=39?null:Math.min(40,s.story+1)
  // No case tonight, or the shift ended before it arrived: nothing changes.
  if(!c||sh.storyAt!==Infinity)return null
- if(sum.caseDone==='right'){s.story=nextStory;s.followUp=null;if(fu)s.trust[c.client]=Math.min(100,s.trust[c.client]+3);return fu?'recovered':'right'}
+ if(sum.caseDone==='right'){if(!c.ticket)s.story=nextStory;s.followUp=null;if(fu)s.trust[c.client]=Math.min(100,s.trust[c.client]+3);return fu?'recovered':'right'}
  const done=sum.caseDone||'missed'
- if(fu){s.story=nextStory;s.followUp=null;return done+'-final'}
- s.followUp={story:s.story,night:s.night,missed:done==='missed',picked:sum.picked||[]};return done
+ if(fu){if(!c.ticket)s.story=nextStory;s.followUp=null;return done+'-final'}
+ s.followUp={story:c.index,night:s.night,missed:done==='missed',picked:sum.picked||[]};return done
 }
 function finishShift(){
  const sum=summary(sh)
