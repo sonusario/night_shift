@@ -8,7 +8,7 @@ Branch `claude/night-shift-coverage` starts at `3182f68`, after PR #20. Build `l
 
 ### Findings
 
-`tools/coverage.mjs` audits the data and writes [COVERAGE.md](COVERAGE.md). On v15, 18 of 28 objectives never appeared in the queue. The campaign alerts only cover 2.2–2.4 and 4.4. Another 5 objectives (2.5, 3.2, 3.4, 4.5, 4.6) appeared only as whiteboard controls. All 690 cards offer exactly one right answer among distinct choices, and every alert offers exactly one right tag. Four cards (104–106 and 678) had no scene link. The 20 ticket cases (T01–T20) could never be reached. `labs.js` is still unused.
+`tools/coverage.mjs` audits the data and writes [COVERAGE.md](COVERAGE.md). On v15, 19 of 28 objectives never appeared in the queue. The campaign and noise alerts only covered 2.2–2.4 and 4.4. Another 5 objectives (2.5, 3.2, 3.4, 4.5, 4.6) appeared only as whiteboard controls. All 690 cards offer exactly one right answer among distinct choices, and every alert offers exactly one right tag. Four cards (104–106 and 678) had no scene link. The 20 ticket cases (T01–T20) could never be reached. `labs.js` is still unused.
 
 ### Changes
 
