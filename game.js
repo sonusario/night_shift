@@ -494,6 +494,7 @@ function menu(){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v23 · The anti-phishing control is now DNS filtering, which blocks lookalike domains. DMARC turns up as routine work.',x,y,w,theme.soft)
   y=P.small('v22 · Try night 1 or the USB case without changing your save. Review playtest results on this device.',x,y,w,theme.soft)
   y=P.small('v21 · An optional playtest log in the menu times each item and each step of a case for testers.',x,y,w,theme.soft)
   y=P.small('v20 · Client profiles open in place. Featured cases pause the shift. Edit a debug copy or press / for shortcuts.',x,y,w,theme.soft)

@@ -335,6 +335,12 @@ export const noise={
   fix:['Add the payroll service to Ridgeway’s SPF record','The mail passes and spoofed mail still fails.'],
   weak:['Ask the two banks to allow the server','Every other receiver still rejects it.'],
   bad:['Change the record to accept any sender','Now anyone can send as Ridgeway.']},
+ dmarc:{tag:'Email security: Domain-based Message Authentication Reporting and Conformance (DMARC)',client:0,title:'Mail spoofing Harbor’s own domain',
+  lines:['Patients received mail from billing@harborstreetclinic.com that Harbor never sent','It failed SPF and DKIM and was still delivered'],
+  hidden:{logs:'Harbor’s DMARC policy is p=none, so receivers only report failures'},
+  fix:['Review the DMARC reports, then move the policy to quarantine and on to reject','Receivers start refusing mail that fails the checks. Lookalike domains need other controls.'],
+  weak:['Add an external-sender banner to Harbor’s inbound mail','The spoofed mail goes to patients, not to Harbor’s inbox.'],
+  bad:['Add the spoofing server to Harbor’s SPF record','Now the forged mail passes.']},
  standing:{tag:'Privileged access management tools: just-in-time permissions',client:3,title:'One-day admin rights, a month later',
   lines:['A Paperkite developer still holds cluster admin','The request said one day and was granted 31 days ago'],
   hidden:{logs:'The account used the rights twice, both on day one'},
@@ -358,7 +364,11 @@ export const stageNames=['Recon','Access','Foothold','Spread','Impact']
 export const controls=[
  {id:'siem',tag:'Security information and event management (SIEM)',name:'SIEM correlation',cost:6,effect:'Shows one hidden evidence line on every alert.'},
  {id:'mfa',tag:'Security keys',name:'Phishing-resistant MFA',cost:8,kinds:['cred','social'],effect:'Credential and social attacks advance 40% slower.'},
- {id:'dmarc',tag:'Email security: Domain-based Message Authentication Reporting and Conformance (DMARC)',name:'DMARC enforcement',cost:6,kinds:['phish'],effect:'Phishing advances 40% slower.'},
+ // Glasshouse phishes from a lookalike domain. DMARC only protects mail
+ // that claims to be from the client's own domain, so it can't stop that.
+ // Blocking newly registered lookalikes at the resolver can. The id stays
+ // 'dmarc' so saves that bought the old control keep it.
+ {id:'dmarc',tag:'DNS filtering',name:'DNS filtering',cost:6,kinds:['phish'],effect:'Phishing advances 40% slower. Newly registered lookalike domains don’t resolve.'},
  {id:'edr',tag:'Endpoint detection and response (EDR)/extended detection and response (XDR)',name:'EDR on endpoints',cost:10,kinds:['malware','ransom'],effect:'Malware advances 40% slower and hash checks cost no focus.'},
  {id:'uba',tag:'User behavior analytics',name:'User behavior analytics',cost:8,kinds:['insider','data'],effect:'Insider activity advances 40% slower.'},
  {id:'waf',tag:'Firewall types: web application firewall (WAF)',name:'Web application firewall',cost:8,kinds:['web'],effect:'Web attacks advance 40% slower.'},
