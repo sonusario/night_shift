@@ -2,6 +2,7 @@
 // shift. Time is in seconds of real play; a shift is 22:00 to 06:00.
 import {LATE} from './model.js'
 import {alerts,noise,campaigns,controls,clients,tools,stageNames} from './threats.js'
+import {shiftNames,alertText} from './names.js'
 import {dutyFor,makeDuty,gradeDuty,DUTY_AT,DUTY_TTL} from './duties.js'
 
 export const SHIFT=360 // seconds of play per night
@@ -50,7 +51,7 @@ export function createShift({night=1,controls:owned=[],cards,seen={},story=null,
  const active=mix(r,pool).slice(0,count).map((c,i)=>({...c,stage:0,timer:20+i*35+r()*20,beaten:false,hit:false,resolve:2}))
  return {night,r,caseRandom:rng(seed^0x5a92bc61),index,cards,seen,owned:new Set(owned),t:0,done:false,
   focus:6+focusBonus,rep:0,streak:0,best:0,integrity:clients.map(()=>100),trust:clients.map(()=>0),
-  campaigns:active,queue:[],next:1,dutyAt:DUTY_AT,dutySeed:seed,noiseAt:25,askAt:review?20:45,review,storyAt:story==null?Infinity:60,story,caseRow,followUp,wall:now,asked:{},
+  campaigns:active,queue:[],next:1,names:shiftNames(seed^0x3c6ef372),dutyAt:DUTY_AT,dutySeed:seed,noiseAt:25,askAt:review?20:45,review,storyAt:story==null?Infinity:60,story,caseRow,followUp,wall:now,asked:{},
   stats:{handled:0,right:0,tags:0,tagsRight:0,stopped:0,impacts:0,asked:0,answered:0,caseReplies:0,caseCorrect:0,expired:0,duty:null},
   reviews:[],log:[]}
 }
@@ -62,15 +63,17 @@ const MISS_GAP=.25,PARTIAL_GAP=.8
 function note(sh,text,tone='info',client=null){sh.log.push({t:sh.t,text,tone,client})}
 
 function push(sh,a){a.id=sh.next++;a.born=sh.t;a.ttl=Math.min(a.ttl,SHIFT-sh.t);a.revealed=[];a.step='tag';sh.queue.push(a);return a}
+// Plan 5B: alert text is filled from this shift's names, so hosts, people,
+// counts and times change by seed. The right tag and response never do.
 function spawnAlert(sh,camp){
- const key=camp.stages[camp.stage],tpl=alerts[key],card=sh.index.get(tpl.tag)
- const a=push(sh,{type:'alert',key,tpl,client:camp.client,camp,card,ttl:alertWindow(sh.night),choices:conceptChoices(sh.cards,card,sh.r),responses:mix(sh.r,[['fix',...tpl.fix],['weak',...tpl.weak],['bad',...tpl.bad]])})
+ const key=camp.stages[camp.stage],tpl=alerts[key],card=sh.index.get(tpl.tag),text=alertText(tpl,sh.names)
+ const a=push(sh,{type:'alert',key,tpl,text,client:camp.client,camp,card,ttl:alertWindow(sh.night),choices:conceptChoices(sh.cards,card,sh.r),responses:mix(sh.r,[['fix',...text.fix],['weak',...text.weak],['bad',...text.bad]])})
  if(sh.owned.has('siem'))a.revealed.push(Object.keys(tpl.hidden)[0])
  return a
 }
 function spawnNoise(sh){
- const key=pickOne(sh.r,Object.keys(noise)),tpl=noise[key],card=sh.index.get(tpl.tag)
- const a=push(sh,{type:'alert',key,tpl,client:tpl.client??Math.floor(sh.r()*clients.length),camp:null,card,ttl:70,choices:conceptChoices(sh.cards,card,sh.r),responses:mix(sh.r,[['fix',...tpl.fix],['weak',...tpl.weak],['bad',...tpl.bad]])})
+ const key=pickOne(sh.r,Object.keys(noise)),tpl=noise[key],card=sh.index.get(tpl.tag),text=alertText(tpl,sh.names)
+ const a=push(sh,{type:'alert',key,tpl,text,client:tpl.client??Math.floor(sh.r()*clients.length),camp:null,card,ttl:70,choices:conceptChoices(sh.cards,card,sh.r),responses:mix(sh.r,[['fix',...text.fix],['weak',...text.weak],['bad',...text.bad]])})
  if(sh.owned.has('siem'))a.revealed.push(Object.keys(tpl.hidden)[0])
 }
 // A client host asks a quick question: a card from the deck, due ones first.
