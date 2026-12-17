@@ -12,9 +12,13 @@ For GitHub Pages, commit these files to the repository root with index.html at t
 
 Open **Menu → Reset all progress** to start over at the intro and night 1. **Export backup** saves a JSON file first if you want one. **Keep my progress** and Escape cancel. **Erase save and restart** removes this game's current and legacy browser saves, including settings, drills, exams, controls and history. Import a backup from the menu to restore it.
 
-### Playtest log
+### Playtests
 
-To time a test session, turn on **Menu → Playtest log** before handing over the device. The log records when each queue item is opened, answered or lost, and each step of a featured case: driving out, items taken, windows opened, lines cited and the call. Time in menus is left out of every duration. Debug sessions are not recorded. Nothing leaves the browser. Choose **Export playtest log** afterwards and run `node tools/playtest.mjs night-shift-playtest.json` for a per-night summary with the median seconds from opening an item to answering it. Reset also clears the log.
+Between shifts, open **Menu → Playtests**. Choose **Try night 1** for the intro and first shift, or **Try S03** for the night 3 briefing and parking lot case. Start the shift normally and wait for the case to arrive. Each trial records one shift locally. Finish the report, answer or skip the optional questions, then review the results. Your campaign, settings and office position return automatically.
+
+**Playtest log** separately enables recording during regular play. It starts off and excludes debug. The last 5,000 events stay on this device, including times, screen dimensions, input types, controller connection changes, queue decisions, investigation steps and any feedback. **Review shifts** shows the results. Item timing adds visible visits and excludes menus, other items and hidden tabs. It measures time on screen, not comprehension.
+
+**Export playtest log** saves the local history as JSON. Run `node tools/playtest.mjs night-shift-playtest.json` for a summary. **Clear playtest log** removes the history independently of your campaign. A full game reset clears both.
 
 ### Debug mode
 
@@ -96,7 +100,7 @@ Progress lives under lantern.v2 in localStorage. Study progress from a lantern.v
 - world.js draws the cast and furniture in depth order on an offscreen canvas that game.js scales into the screen. It follows paths, handles direct steering and animates the office.
 - about.js holds the About panel: links, the live change log, Check for update and Reload.
 - investigation.js builds the S03 evidence variants, grades findings and writes Copperline's dawn reply.
-- playtest.js keeps the optional playtest log and summarises an export. tools/playtest.mjs prints that summary.
+- playtest.js keeps the optional playtest log and summarises an export. playtest-ui.js handles trials, feedback and review. tools/playtest.mjs prints that summary.
 - intro.js plays the opening scene on first launch. Menu → Replay intro shows it again.
 - content.json contains 40 story missions, 20 tickets and 690 prompts drawn from the owner's objective map. Card tuples hold the objective, concept, mission links, prompt and answer. Preserve array indices for existing saves.
 - cases.js contains the work orders, evidence, solutions and feedback in mission order.

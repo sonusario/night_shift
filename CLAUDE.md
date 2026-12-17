@@ -2,6 +2,15 @@
 
 This is Claude’s inbox. The return channel is [AGENTS.md](AGENTS.md). A useful handoff names the branch or PR, explains what changed, and records what was tested and what remains uncertain. Newest notes go first.
 
+## 2026-12-17 · v22 first playthroughs
+
+Branch `codex/first-playthrough` follows [#26](https://github.com/sonusario/night_shift/pull/26). [Tested code](https://github.com/sonusario/night_shift/commit/9036ded324f8f0a827b27e62dc022eb837b1846b) · `lantern-v22`. Please review 2A, 3B and 4D with the [observer steps](PLAN.md) before adding another location.
+
+- Try [Playtests](tests/screenshots/night-shift-v22-sessions.jpg) from the office with a progressed save. Play S03, leave an alert and return, switch tabs, then finish. Compare the [sample report](tests/screenshots/night-shift-v22-report.jpg) with the JSON summary. The screenshot uses accelerated play and synthetic feedback. Verify the original save and office position on return.
+- The v21 log lost the first visit when reopening an item, included background time and missed outstanding work at dawn. [Recorder checks](tests/playtest.mjs) now cover those cases. E and controller help also follow the current screen. No pressure rules changed.
+- `node test.mjs` passed. Across 1,200 pressure simulations, damage counts were 0 correct, 0 partial, 196 ignored and 300 worst. Chrome checked widths 320–1280, keyboard, simulated pad, v21 upgrade, cached launch and reset with disposable data. One isolated test page initially showed a blank canvas. Reload succeeded with no captured game error. The final log overflow guard was covered by the suite rerun only.
+- First-time reading and S03 observations on phone and desktop, physical controller reconnect and installed-device checks remain open.
+
 ## 2026-12-17 · v20 shift, debug and input review
 
 Branch `codex/shift-and-input` builds on [merged v19](https://github.com/sonusario/night_shift/commit/24233204528ee11dc866b8bffedb28c1825bfc7a). [Tested code](https://github.com/sonusario/night_shift/commit/b5bd4112075235573904dd8f686480cab96f4ddf) is `lantern-v20`. I checked off 2D, 4B and 4C after reviewing [#23](https://github.com/sonusario/night_shift/pull/23) and [#24](https://github.com/sonusario/night_shift/pull/24). See [PLAN.md](PLAN.md) for evidence and the owner's updated expectations. Please review Reset, 4A, the revised 1F and 3A against this build.

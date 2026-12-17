@@ -15,6 +15,7 @@ export function gamepads(ui){
  return (now,walk)=>{
   ui.stick=null
   const pads=ui.blurred||document.hidden?[]:readPads()
+  if(!ui.blurred&&!document.hidden)ui.padConnected=pads.length>0
   if(!pads.length&&!states.size)return
   const seen=new Set()
   for(const pad of pads){
@@ -27,7 +28,7 @@ export function gamepads(ui){
    const edge=down.findIndex((v,i)=>v&&!old.down[i]&&buttons[i])
    const moved=dir&&(!old.dir||Math.hypot(dir[0]-old.dir[0],dir[1]-old.dir[1])>.2)
    if((edge>=0||moved)&&!ui.key){
-    active=id;ui.device='gamepad';ui.cancelWalk=true
+    active=id;ui.lastInput=ui.device='gamepad';ui.cancelWalk=true
    }
    let command=edge>=0?buttons[edge]:null
    const nav=dir&&!walk&&Math.hypot(...dir)>.55?
