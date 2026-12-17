@@ -204,12 +204,47 @@ for(const night of [1,3,6]){
  assert.equal(S.campaignCount(12),6)
  for(let n=1;n<15;n++)assert.equal(S.createShift({night:n,cards,seed:n}).campaigns.length,S.campaignCount(n))
 }
+// No queue item may promise time after dawn. Leaving early must never
+// create a missed case or question that the player didn't see.
+{
+ const make=()=>S.createShift({night:6,cards,seed:1,story:2,caseRow:{row:cases[2],client:1}})
+ const early=make()
+ S.endShift(early);S.update(early,.25)
+ assert.equal(early.stats.expired,0);assert.equal(early.storyAt,60)
+ assert.deepEqual(early.trust,[0,0,0,0,0])
+ const active=make()
+ while(active.t<65)S.update(active,.25)
+ const count=active.queue.length
+ S.endShift(active);S.endShift(active)
+ assert.equal(active.stats.expired,count);assert.equal(active.caseDone,'missed')
+ const late=make()
+ while(late.t<359.75)S.update(late,.25)
+ assert(late.queue.length)
+ for(const a of late.queue)assert(a.born+a.ttl<=S.SHIFT)
+ for(const c of late.campaigns)assert((S.nextMove(late,c)?.t||0)<=S.SHIFT)
+ const last=late.next
+ S.update(late,.25);assert.equal(late.next,last)
+ assert.equal(late.queue.length,0)
+}
 // Pass 2B: a due card answered right is not asked again while others remain.
 {
  const now=Date.now(),seen={10:{due:now-1,last:now-9e8,interval:1,count:1,grade:2}}
  const sh=S.createShift({night:1,cards,seed:200,seen,now});let tens=0
  while(!sh.done){S.update(sh,.25);for(const a of [...sh.queue])if(a.type==='ask'){if(a.card===10)tens++;S.answer(sh,a,cards[a.card][4])}}
  assert.equal(tens,1,'card 10 asked once after a right answer')
+ const retry=S.createShift({night:1,cards,seed:200,seen,now})
+ while(retry.t<45)S.update(retry,.25)
+ const question=retry.queue.find(a=>a.type==='ask')
+ assert.equal(question.card,10);S.answer(retry,question,'wrong')
+ while(!retry.done){
+  S.update(retry,.25)
+  for(const a of [...retry.queue])if(a.type==='ask'){
+   if(a.card===10)assert(retry.t>=45+S.RETRY)
+   S.answer(retry,a,cards[a.card][4])
+  }
+ }
+ assert.equal(retry.asked[10].right,true)
+ assert.equal(new Map(S.grades(retry)).get(10),0)
  sh.reviews=[[5,2],[5,0],[6,2],[6,2]]
  assert.deepEqual(S.grades(sh),[[5,0],[6,2]],'one grade per card, a miss wins')
 }
@@ -251,4 +286,4 @@ console.log('PASS night queue: alert tags resolve, nights 1, 3 and 6 play to the
 
 // Run the game loop with its own window and clock, isolated from simulation tests.
 import {execFileSync} from 'node:child_process'
-execFileSync(process.execPath,['tests/controls.mjs'],{stdio:'inherit'})
+for(const suite of ['controls','debug','clients'])execFileSync(process.execPath,['tests/'+suite+'.mjs'],{stdio:'inherit'})

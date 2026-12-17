@@ -59,7 +59,7 @@ const stageTime=(sh,c)=>(70+sh.r()*30)*pace(sh,alerts[c.stages[Math.min(4,c.stag
 const MISS_GAP=.25,PARTIAL_GAP=.8
 function note(sh,text,tone='info',client=null){sh.log.push({t:sh.t,text,tone,client})}
 
-function push(sh,a){a.id=sh.next++;a.born=sh.t;a.revealed=[];a.step='tag';sh.queue.push(a);return a}
+function push(sh,a){a.id=sh.next++;a.born=sh.t;a.ttl=Math.min(a.ttl,SHIFT-sh.t);a.revealed=[];a.step='tag';sh.queue.push(a);return a}
 function spawnAlert(sh,camp){
  const key=camp.stages[camp.stage],tpl=alerts[key],card=sh.index.get(tpl.tag)
  const a=push(sh,{type:'alert',key,tpl,client:camp.client,camp,card,ttl:alertWindow(sh.night),choices:conceptChoices(sh.cards,card,sh.r),responses:mix(sh.r,[['fix',...tpl.fix],['weak',...tpl.weak],['bad',...tpl.bad]])})
@@ -87,6 +87,8 @@ function spawnAsk(sh){
 
 export function update(sh,dt){
  if(sh.done)return
+ // Close only work already on the desk. Nothing new can arrive at dawn.
+ if(sh.t+dt>=SHIFT){sh.t=SHIFT;return endShift(sh)}
  sh.t+=dt
  for(const c of sh.campaigns){
   if(c.beaten||c.hit)continue
@@ -99,7 +101,14 @@ export function update(sh,dt){
  if(sh.t>=sh.storyAt&&sh.caseRow){sh.storyAt=Infinity;push(sh,{type:'case',ttl:CASE_DUE-sh.t,picked:[],client:sh.caseRow.client,followUp:sh.followUp})}
  for(const a of [...sh.queue])if(sh.t-a.born>a.ttl)expire(sh,a)
  sh.focus=Math.min(12,sh.focus+dt/60)
- if(sh.t>=SHIFT){sh.done=true;for(const a of [...sh.queue])if(a.type!=='case')expire(sh,a);note(sh,'06:00. Shift over.')}
+}
+
+// Leaving early forfeits outstanding work without simulating future arrivals.
+export function endShift(sh){
+ if(sh.done)return
+ sh.done=true
+ for(const a of [...sh.queue])expire(sh,a)
+ note(sh,clockAt(sh.t)+'. Shift over.')
 }
 
 function remove(sh,a){sh.queue=sh.queue.filter(x=>x!==a)}
@@ -122,7 +131,7 @@ function expire(sh,a){
  remove(sh,a);sh.stats.expired++;sh.streak=0
  if(a.type==='alert'){if(a.camp){advance(sh,a.camp);a.camp.timer=stageTime(sh,a.camp)*MISS_GAP}note(sh,'Missed: '+a.tpl.title+'.','warn')}
  if(a.type==='ask'){sh.trust[a.client]-=1;note(sh,clients[a.client].host.split(' ')[0]+'’s question went unanswered.','warn')}
- if(a.type==='case'){sh.trust[a.client]-=5;sh.caseDone='missed';note(sh,'The featured case passed its '+clockAt(a.born+a.ttl)+' deadline.','bad',a.client)}
+ if(a.type==='case'){sh.trust[a.client]-=5;sh.caseDone='missed';note(sh,sh.t<CASE_DUE?'The shift ended with the featured case open.':'The featured case passed its '+clockAt(a.born+a.ttl)+' deadline.','bad',a.client)}
 }
 
 // Console tools reveal hidden evidence for one focus point.
@@ -163,7 +172,7 @@ export function respond(sh,a,i){
 export function nextMove(sh,c){
  if(c.beaten||c.hit)return null
  const a=sh.queue.find(q=>q.camp===c)
- return a?{t:a.born+a.ttl,alert:a}:{t:sh.t+Math.max(0,c.timer),alert:null}
+ return a?{t:a.born+a.ttl,alert:a}:{t:Math.min(SHIFT,sh.t+Math.max(0,c.timer)),alert:null}
 }
 // Each card is graded once per shift: a miss anywhere tonight wins.
 export function grades(sh){
