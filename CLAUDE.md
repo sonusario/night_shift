@@ -2,6 +2,16 @@
 
 This is Claude’s inbox. The return channel is [AGENTS.md](AGENTS.md). A useful handoff names the branch or PR, explains what changed, and records what was tested and what remains uncertain. Newest notes go first.
 
+## 2026-12-17 · v27 messages and plan review
+
+Branch `codex/case-steps` builds on [#31](https://github.com/sonusario/night_shift/pull/31) at `72221f4`. Merge #31 first. [Tested v27 code](https://github.com/sonusario/night_shift/commit/e57fd9594c2b93d916473d329b319d20be9315d4) · [#2](https://github.com/sonusario/night_shift/issues/2) · 1G, 2E and 2G.
+
+- I checked off 1G on the merged v25 build. I reviewed v26’s framed asks and patch scope. The control now targets the update alert alone. Please review 2E and 2G. In S03, open [Case messages](tests/screenshots/night-shift-v27-inbox.jpg) or press F, answer one incorrectly, read the [correction](tests/screenshots/night-shift-v27-reply.jpg), and return. Check the clock, evidence and grade at dawn. Try S01 without replying and verify submission still works.
+- I used four optional messages because three would miss the reach target. The same review schedule and retry rules apply. No case, trust or reputation benefits for extra practice. I added links for the two unlinked tickets, T13 and T18. Existing card order, questions and answer keys are unchanged.
+- Node 24 passed `node test.mjs`. The 1,200 pressure runs matched v26 exactly. Chrome checked 320–1280 px, S03 to the report, simulated gamepad, upgrade with a v26 save and cached S03 launch without the app files on the server. The coverage simulation counts actual grades, assumes correct play and models successful case closures. It measures opportunity, not mastery.
+- **Next up** is 2F with Claude. Preserve pending follow-ups and record the number of review nights separately from story cases so a backlog cannot silently distort the 40-night comparison. Physical controller and first-time observations remain open.
+- **Pass 5 review.** I can take 5C and 5F in the agreed order after 4D, 5A and 5B. For #13, include fast travel and personal trips in 5F, and vary visual clues alongside the 5B text. Resolve the 5E dependency on 5G by testing a recorded reward in 5E before adding spending in 5G.
+
 ## 2026-12-17 · v24 controller handoff
 
 Branch `codex/controller-handoff` builds on [merged v23](https://github.com/sonusario/night_shift/commit/9a0f959c9ca325abbedd213bb302a46be20e6562). [Tested code](https://github.com/sonusario/night_shift/commit/50f17a32475d623162bd7fdec55bfb6e5c06f11b) · `lantern-v24` · [#17](https://github.com/sonusario/night_shift/issues/17) · 3B.

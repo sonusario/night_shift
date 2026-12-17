@@ -5,13 +5,13 @@ import * as world from './world.js'
 import {play,volume} from './sound.js'
 import {cases} from './cases.js'
 import {schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate,upgradeMotion} from './model.js'
-import {createShift,update,endShift,useTool,toolsFor,tag,respond,answer,submitCase,closeCase,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
+import {createShift,update,endShift,useTool,toolsFor,tag,respond,answer,casePrompt,pendingPrompts,replyToCase,submitCase,closeCase,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
 import {clients,tools,controls,campaigns,stageNames} from './threats.js'
 import {debugSetup,editProgress,advanceDebug} from './debug.js'
 import {playIntro} from './intro.js'
 import {variant,docs,decisions,grade as gradeFinding,dawn,lineText} from './investigation.js'
 import {recorder,LOG_KEY} from './playtest.js'
-import {frame as frameAsk} from './framing.js'
+import {frame as frameAsk,frameCase} from './framing.js'
 import {playtests,feedback,review} from './playtest-ui.js'
 import {BUILD,version,checkUpdate,reloadApp,changeLog,REPO_URL,HUB_URL} from './about.js'
 
@@ -549,7 +549,8 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
-  y=P.small('v27 · With more than 40 cards overdue, the night becomes a review shift and the next case waits until the pile is cleared.',x,y,w,theme.soft)
+  y=P.small('v28 · With more than 40 cards overdue, the night becomes a review shift and the next case waits until the pile is cleared.',x,y,w,theme.soft)
+  y=P.small('v27 · Reply to optional client messages in a featured case. Look for Case messages in the case details.',x,y,w,theme.soft)
   y=P.small('v26 · Client questions say what the contact is working on. Patch management now slows only poisoned updates, which is what it can stop.',x,y,w,theme.soft)
   y=P.small('v25 · Client questions now mix in cards you haven’t met, often from tonight’s case. Debug and playtest panels lose their all-caps labels.',x,y,w,theme.soft)
   y=P.small('v24 · Test your controller in the menu. Losing the active controller pauses the shift.',x,y,w,theme.soft)
@@ -769,6 +770,7 @@ function finishShift(){
  open('Shift report · night '+(s.night-1),(x,y,w)=>{
   y=P.h(sum.impacts?sum.impacts+' client'+(sum.impacts>1?'s':'')+' hit':'No client was hit',x,y,w)
   y=P.p(sum.handled+' alerts handled, '+sum.accuracy+'% right. Tags '+sum.tagAccuracy+'% right. '+sum.answered+' of '+sum.asked+' client questions answered. '+sum.expired+' items expired.',x,y,w)
+  if(sum.caseReplies)y=P.small('Case messages · '+sum.caseCorrect+' of '+sum.caseReplies+' replies correct',x,y,w,theme.mint)
   y=P.small('+'+sum.rep+' reputation · '+s.rep+' total',x,y,w,theme.gold)
   for(const c of sum.campaigns)y=P.small(c.actor+' at '+clients[c.client].short+': '+(c.beaten?'gave up':c.hit?'hit the client':'reached '+stageNames[c.stage].toLowerCase()),x,y,w,c.beaten?theme.mint:c.hit?theme.red:theme.soft)
   if(caseResult){
@@ -944,6 +946,58 @@ function drawQueue(x,y,w,h){
   return yy
  },{contentHeight:rows.reduce((height,row)=>height+row.ih+8,0)})
 }
+// One optional conversation per featured case. Closing it keeps the
+// checklist, scroll position and the current unanswered message intact.
+function caseInbox(a,x,y,w){
+ const left=pendingPrompts(sh,a).length
+ if(!left)return sh.stats.caseReplies?P.small('All case messages answered.',x,y,w,theme.mint):y
+ const [on,end]=P.btn('caseInbox','Case messages · '+left+' left',x,y,w,{
+  key:'f',sub:ui.hint('F to open · Optional practice','Optional practice','Optional practice')})
+ if(on)caseChat(a)
+ return end
+}
+function caseChat(a){
+ const contact=clients[a.client],name=contact.host.split(' ')[0]
+ let prompt=casePrompt(sh,a),reply=null
+ const panel=open('Case messages',(x,y,w)=>{
+  const card=cards[prompt.card],{lead,ask}=frameCase(card,contact,sh.caseRow.id)
+  y=P.small(contact.host+' · '+contact.name,x,y,w,theme.mint)
+  y=P.small(sh.caseRow.id+' · '+sh.caseRow.title,x,y,w,theme.gold)
+  const message='“'+lead,question=ask+'”'
+  const height=ui.textHeight(message,w-28,15)+ui.textHeight(question,w-28,17,600)+32
+  ui.rect(x,y,w,height,theme.raised,12)
+  const bottom=ui.text(message,x+14,y+12,w-28,{size:15})
+  ui.text(question,x+14,bottom+8,w-28,{size:17,weight:600,color:theme.text})
+  y+=height+14
+  if(reply){
+   y=P.small(reply.right?'Correct reply':'Your reply needs a correction',x,y,w,reply.right?theme.mint:theme.amber)
+   y=P.p(reply.choice,x,y,w)
+   y=P.p(name+(reply.right?' · “Thanks, I’ll use that.”':' · “I checked our notes. We need this answer.”'),x,y,w)
+   if(!reply.right)y=P.h(card[4],x,y,w)
+   y=P.small('Objective '+card[0]+' · '+objectives[card[0]],x,y,w)
+   const left=pendingPrompts(sh,a).length
+   if(left){
+    const [next,end]=P.btn('another','Next message · '+left+' left',x,y,w,{kind:'primary',key:'Enter'})
+    if(next){prompt=casePrompt(sh,a);reply=null;ui.focus=null;ui.resetScroll(panel.id);return end}
+    y=end
+   }
+  }else{
+   y=P.small('Optional · Replies count toward review. They won’t change the case outcome.',x,y,w)
+   for(const [i,choice] of prompt.choices.entries()){
+    const [hit,end]=P.btn('reply'+i,(i+1)+'. '+choice,x,y,w,{key:String(i+1)})
+    y=end
+    if(hit){
+     const right=replyToCase(sh,a,prompt,choice)
+     if(right!=null){reply={right,choice};cue(right?'done':'held');ui.focus=null;ui.resetScroll(panel.id)}
+     return y
+    }
+   }
+  }
+  const [done,end]=P.btn('backCase','Back to case',x,y,w,{key:'Enter'})
+  if(done)close()
+  return end
+ },{onClose:()=>{if(ui.device==='keyboard'||ui.device==='gamepad')ui.focus='caseInbox'}})
+}
 function drawDetail(x,y,w,h,now){
  const a=sh.queue.find(q=>q.id===sel),paused=a?.type==='case'
  let top=panel(x,y,w,h,paused?(w<260?'Case':'Featured case'):'Alert')
@@ -983,6 +1037,7 @@ function drawDetail(x,y,w,h,now){
    yy=ui.text(ev,X,yy,W,{size:14,family:ui.mono,color:'#9df9eb',lh:1.5})+10
    yy=P.p(app+' · '+goal+' Pick every action that belongs and none that don’t.',X,yy,W)
    acts.forEach((t,i)=>{const on=a.picked.includes(t);const [hit,ny]=P.btn('k'+i,(on?'☑ ':'☐ ')+t,X,yy,W,{selected:on});yy=ny;if(hit)a.picked=on?a.picked.filter(z=>z!==t):[...a.picked,t]})
+   yy=caseInbox(a,X,yy,W)
    const [go,ny]=P.btn('sub','Submit the change',X,yy+4,W,{kind:'primary',disabled:!a.picked.length});yy=ny
    if(go){const ok=submitCase(sh,a);cue(ok?'done':'held');result={title:c.title,good:ok,head:ok?'Case closed correctly.':'Closed with mistakes.',text:why,more:'Needed: '+yes.split(';').join(' · ')}}
    return yy
@@ -998,7 +1053,7 @@ function drawDetail(x,y,w,h,now){
   if(ts.length){const bw=(W-8*(ts.length-1))/ts.length;ts.forEach((k,i)=>{const free=k==='hash'&&sh.owned.has('edr')
    if(ui.button('tool'+k,X+i*(bw+8),yy,bw,48,tools[k],{sub:free?'free':'1 focus',disabled:!free&&sh.focus<1,size:14}))if(useTool(sh,a,k))cue('turn')});yy+=56}
   if(a.step==='tag'){
-   yy=ui.text('Tag it. What is this?',X,yy,W,{size:16,weight:700,color:theme.text})+8
+   yy=ui.text(clients[a.client].host.split(' ')[0]+(a.camp?' · “I’m filing the incident. Which tag fits the evidence?”':' · “I’m updating the work log. Which tag should I use?”'),X,yy,W,{size:16,weight:700,color:theme.text})+8
    a.choices.forEach((c,i)=>{const [on,ny]=P.btn('t'+i,(i+1)+'. '+c,X,yy,W,{key:String(i+1)});yy=ny;if(on){const ok=tag(sh,a,c);cue(ok?'turn':'held')}})
    return yy
   }
@@ -1243,7 +1298,7 @@ function investigationDetail(a,X,yy,W){
  yy=P.small('The shift stays paused during travel and at the workstation. Choose Back to queue to resume.',X,yy,W)
  let [go,ny]=P.btn('goSite','Drive to Copperline',X,yy+4,W,{kind:inv.have.has('bag')?'':'primary'});yy=ny;if(go)goSite()
  ;[go,ny]=P.btn('goDesk','Open workstation',X,yy,W,{kind:inv.have.has('bag')?'primary':''});yy=ny;if(go)goDesk()
- return yy
+ return caseInbox(a,X,yy,W)
 }
 
 // Offer every current action a keyboard shortcut, including controls below
