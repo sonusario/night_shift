@@ -27,7 +27,7 @@ for(const [k,a] of Object.entries({...alerts,...noise})){
 }
 
 import {reach} from './reach.mjs'
-const met=reach(5,40)
+const met=reach(5,40),skipped=reach(5,40,false)
 const out=[]
 const live=new Set(campaigns.flatMap(c=>c.stages))
 for(const o of Object.keys(objectives)){
@@ -59,7 +59,10 @@ lines.push('','## Checks','',
 '- Tag choices: '+(tagProblems.length?'problems in '+tagProblems.join(', '):'every alert and noise template offers exactly one right tag.'),
 '- Cards without a scene link: '+(unl.length?unl.map(i=>i+' ('+cards[i][1]+')').join(', ')+'. They are still asked and drilled.':'none.'),
 '- Case rows: '+rows.length+' ('+scenes.slice(0,40).length+' story, '+scenes.slice(40).length+' tickets).',
-'- Cards met in play (plan 2G): about '+Math.round(met.mean)+' of '+met.total+' ('+Math.round(100*met.share)+'%) over a simulated 40-night campaign, as alert tags and client questions. Drills reach the rest. Run `node tools/reach.mjs`.','')
+'- Cards graded in play (2G) across five simulated 40-night campaigns with correct answers and one shift per day. Run `node tools/reach.mjs`.','',
+'| Optional case replies | Mean unique cards | Range | Share of deck |',
+'| --- | ---: | ---: | ---: |',
+...[skipped,met].map((r,i)=>'| '+(i?'Answer all':'Skip all')+' | '+r.mean.toFixed(1)+' of '+r.total+' | '+r.min+'–'+r.max+' | '+(100*r.share).toFixed(1)+'% |'),'')
 const text=lines.join('\n')
 const main=process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href
 if(!main){}
@@ -67,4 +70,4 @@ else if(process.argv.includes('--check')){
  const now=readFileSync(new URL('../COVERAGE.md',import.meta.url),'utf8')
  if(now!==text){console.error('COVERAGE.md is stale. Run: node tools/coverage.mjs > COVERAGE.md');process.exit(1)}
 }else process.stdout.write(text)
-export {out,choiceProblems,tagProblems,unl,met}
+export {out,choiceProblems,tagProblems,unl,met,skipped}
