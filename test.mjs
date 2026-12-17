@@ -316,8 +316,10 @@ for(const suite of ['controls','debug','clients','investigation','s03','input','
 // Plan 2D: every objective turns up in the queue and in a case, and
 // COVERAGE.md matches the data.
 {
- const {out,choiceProblems,tagProblems,met,skipped}=await import('./tools/coverage.mjs')
+ const {out,choiceProblems,tagProblems,met,skipped,noDrills}=await import('./tools/coverage.mjs')
  // Plan 2G: half the client questions reach cards not yet met. v23 met 11%.
+ assert.equal(met.maxReviews,0,'daily drills should keep cases available')
+ assert(noDrills.every(r=>r.meanReviews>0&&r.maxReviews<=20),'check review pacing without drills')
  assert(skipped.share>=.17,'queue-only reach regressed')
  assert(met.min>=met.total*.40,'cards met in play fell to '+Math.round(100*met.share)+'%')
  assert.deepEqual(choiceProblems,[]);assert.deepEqual(tagProblems,[])

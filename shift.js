@@ -1,5 +1,6 @@
 // The night queue simulation. Pure logic: no DOM, so tests can run a whole
 // shift. Time is in seconds of real play; a shift is 22:00 to 06:00.
+import {LATE} from './model.js'
 import {alerts,noise,campaigns,controls,clients,tools,stageNames} from './threats.js'
 
 export const SHIFT=360 // seconds of play per night
@@ -86,6 +87,13 @@ function spawnAsk(sh){
   const scene=sceneId(sh)
   const linked=fresh.filter(i=>sh.cards[i][2]?.includes(scene))
   pool=linked.length?linked:fresh
+ }
+ // Spend due slots on cards that count toward the hold. A tag already
+ // graded tonight will be rescheduled at dawn, so prefer a different card.
+ if(pool===due){
+  const graded=new Set(sh.reviews.map(([id])=>id))
+  const late=due.filter(i=>sh.seen[i].due<=sh.wall-LATE&&!graded.has(i))
+  if(late.length)pool=[late.reduce((a,b)=>sh.seen[b].due<sh.seen[a].due?b:a)]
  }
  const card=pickOne(sh.r,pool),client=Math.floor(sh.r()*clients.length)
  sh.asked[card]={at:sh.t,right:false}
