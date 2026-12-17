@@ -45,7 +45,9 @@ Whoever leads an item opens its PR. The other agent reviews it. When nobody list
 | Open: audio | Music, ambience, effects, mixing, license and credit tracking | Needed for #13 audio |
 | Open: Security+ expert | Answer keys and evidence variants | Pass 2D and 4C |
 
-- [ ] **Process check for [#15](https://github.com/sonusario/night_shift/issues/15).** Use the first implementation PR to test this process. A reviewer can trace one requirement from its issue through the tested revision to a verified result, and find unfinished work without reading old chats.
+- [x] **Process check for [#15](https://github.com/sonusario/night_shift/issues/15).** Use the first implementation PR to test this process. A reviewer can trace one requirement from its issue through the tested revision to a verified result, and find unfinished work without reading old chats.
+
+  Trace for 1D · [Issue #14](https://github.com/sonusario/night_shift/issues/14) reported menu bounce. [PR #19](https://github.com/sonusario/night_shift/pull/19) clamped scroll before drawing in [v14](https://github.com/sonusario/night_shift/commit/162766dc0191a4a3123adf9dcbb96394768a1dbd). Codex reran [controls](tests/controls.mjs) on [merged v21](https://github.com/sonusario/night_shift/commit/f9573e99d021453ca7c06d48343cd4bc3678b28c) and v22. Both limits and resize passed. The remaining checks are 2A, 3B and 4D below.
 
 ## Pass 1. Movement and layout
 
@@ -94,6 +96,8 @@ Codex reviewed [#23](https://github.com/sonusario/night_shift/pull/23) on [merge
 - [x] **3A Actions.** Add keyboard hotkeys for every action, not only movement. Share movement, interaction, navigation, confirm, back, pause and shortcuts across devices. Button hints switch between touch, keyboard and gamepad glyphs based on the last deliberate input. Ignore stick drift, keep touch available on hybrid devices and scroll focused controls into view.
 - [ ] **3B Playthrough.** Complete the intro, office, shift, Clients, menu and report once by keyboard alone and once with a physical controller. Test disconnect, reconnect and switching devices mid-shift. One press triggers one action.
 
+  Codex · [v22](https://github.com/sonusario/night_shift/commit/9036ded324f8f0a827b27e62dc022eb837b1846b) · Chrome keyboard only from intro through Clients, an alert, menu, early report and office. [Scripted keyboard trial](tests/trials.mjs) through S03 and dawn also passed. Physical controller and device switching still need a hardware run.
+
   Reviewed by Claude in [#26](https://github.com/sonusario/night_shift/pull/26) on [v20](https://github.com/sonusario/night_shift/commit/9a0a2c9): 1F and 3A pass in the suite ([clients](tests/clients.mjs), [input](tests/input.mjs)) and on reading `input.js`, the command map and focus scrolling. The dead zone, new-edge rule on connect and one repeat timer per held direction hold up. 3B stays with the owner for a physical controller.
 
 ## Pass 4. One complete investigation
@@ -113,7 +117,7 @@ Use **S03, The USB in the Parking Lot** to test the [original learning goals](ht
 - [x] **4C Consequences.** Grade the evidence and decision. Show the client response at dawn and a follow-up next shift. Changing names alone preserves the right answer. Changing decisive evidence changes it. Test both paths and recovery after a mistake.
 - [ ] **4D Playtest.** On desktop and phone, observe first-time players without a walkthrough. Record where they get stuck, whether they can explain the decision and what makes them want another shift. Review the results before expanding the case library.
 
-  For 4D and the 2A reading check, turn on **Menu → Playtest log** before the session and summarise the export with `node tools/playtest.mjs`. It gives seconds from opening to answering each item and a timed list of S03 steps, so the observer can focus on what the player says.
+  For 4D and 2A, offer [Try night 1](README.md#playtests) to a first-time player on each device. Let them play without prompting. Record the build, device, first hesitation, any help needed and whether they ran out of time. Then use Try S03. Ask which evidence influenced the call and what would bring them back. Keep observations separate from optional feedback. Review shifts gives visible time per item and case steps. Decide on timing and the next location after reviewing both sessions.
 
 Codex reviewed [#24](https://github.com/sonusario/night_shift/pull/24) on [merged v19](https://github.com/sonusario/night_shift/commit/24233204528ee11dc866b8bffedb28c1825bfc7a). The [variant tests](tests/investigation.mjs) check 400 seeds and the [canvas test](tests/s03.mjs) covers collection, citations, a wrong call, the dawn reply and recovery. [v20](https://github.com/sonusario/night_shift/commit/b5bd4112075235573904dd8f686480cab96f4ddf) adds window dragging checks and replaces the travel charge with the pause above. Human testing and an independent review of the answer key remain open.
 
