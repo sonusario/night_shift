@@ -286,6 +286,26 @@ console.log('PASS night queue: alert tags resolve, nights 1, 3 and 6 play to the
 
 // Run the game loop with its own window and clock, isolated from simulation tests.
 import {execFileSync} from 'node:child_process'
+// Plan 2E: every card reads as the contact's question about real work.
+{
+ const {frame,framedObjectives}=await import('./framing.js')
+ const {clients}=await import('./threats.js')
+ const {createShift,update}=await import('./shift.js')
+ const data=JSON.parse(fs.readFileSync('content.json','utf8'))
+ for(const o of new Set(data.cards.map(c=>c[0])))assert(framedObjectives.includes(o),'no framing line for objective '+o)
+ for(const c of data.cards){
+  const {lead,ask}=frame(c,clients[0])
+  assert(lead.includes(clients[0].short)&&/[.?]$/.test(lead),'lead for '+c[1])
+  assert(ask.endsWith('?')||ask.includes('___'),'ask for '+c[1]+': '+ask)
+  assert(!/\?\?$|\.\?$/.test(ask),'doubled punctuation for '+c[1])
+ }
+ let asks=0
+ for(let seed=1;asks<200;seed++){
+  const sh=createShift({night:1+seed%12,cards:data.cards,seed})
+  while(!sh.done){update(sh,.25);for(const a of [...sh.queue])if(a.type==='ask'){asks++;const f=frame(data.cards[a.card],clients[a.client]);assert(f.lead.includes(clients[a.client].short));sh.queue.splice(sh.queue.indexOf(a),1)}}
+ }
+ console.log('PASS 2E framing: all 690 cards and',asks,'sampled client questions read as the contact’s work')
+}
 // Plan 1G: no all-caps eyebrow labels above headings in shipped screens.
 for(const file of fs.readdirSync('.').filter(f=>f.endsWith('.js'))){
  const hit=fs.readFileSync(file,'utf8').match(/'[A-Z][A-Z ]{3,}\s+\/\s+[^']*'|P\.small\('[A-Z][A-Z ]{4,}'/)
