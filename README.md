@@ -42,6 +42,8 @@ Between campaign alerts, routine items turn up: false alarms and everyday work s
 
 Client questions draw on due cards first. A card you answer correctly is not asked again that night while others remain, and a missed card returns after a short wait. Each card gets one grade per shift, and a miss counts over a correct answer. The featured case is due at 05:00. If it's wrong or missed, it returns the next night as a follow-up with your earlier picks shown. Closing the follow-up correctly wins back some trust. If the follow-up also fails, the report shows the right steps and the story moves on. Find completed case explanations in Records → Case history.
 
+S03, The USB in the Parking Lot, is a full investigation. Its case card in the queue offers **Drive to Copperline** and **Open workstation**. The drive costs about 11 minutes of shift time each way, and the queue keeps running. At the lot, Walt hands over his record and the bagged drive waits by the cone. Compare the two before you take the drive to the lab. The workstation is a small desktop with windows for the handoff record, the evidence bag, the sandbox report, the threat feed and the removable media policy. Click or tap a line to cite it, then write the finding: choose a call and submit. A finding passes when the call is right and at least two of the three deciding lines are cited. Each night draws its own details (label, seal, digest, address, file names) and two deciding facts: whether the seal matches Walt's record and whether the drive is malicious. Renaming details never changes the answer, but changing a deciding fact does. Copperline replies in the dawn report. A wrong call comes back the next night as a follow-up with the same evidence. investigation.js holds the logic, and tests/investigation.mjs and tests/s03.mjs check it.
+
 ## Storage and updates
 
 Progress lives under lantern.v2 in localStorage. Study progress from a lantern.v1 save (cards seen, reviews, exams, story position) is carried over on first load. Export a JSON save before moving between origins. After changing any file, bump the cache name in sw.js and BUILD in about.js together (the tests check they match). Add new static assets to the precache list. Host separate copies on separate origins if independent saves are needed.
@@ -56,6 +58,7 @@ Progress lives under lantern.v2 in localStorage. Study progress from a lantern.v
 - sound.js synthesizes the effects on device. Adjust their volume in the menu.
 - world.js draws the cast and furniture in depth order on an offscreen canvas that game.js scales into the screen. It follows paths, handles direct steering and animates the office.
 - about.js holds the About panel: links, the live change log, Check for update and Reload.
+- investigation.js builds the S03 evidence variants, grades findings and writes Copperline's dawn reply.
 - intro.js plays the opening scene on first launch. Menu → Replay intro shows it again.
 - content.json contains 40 story missions, 20 tickets and 690 prompts drawn from the owner's objective map. Card tuples hold the objective, concept, mission links, prompt and answer. Preserve array indices for existing saves.
 - cases.js contains the work orders, evidence, solutions and feedback in mission order.

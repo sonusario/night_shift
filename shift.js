@@ -190,7 +190,12 @@ export function answer(sh,a,choice){
 export function submitCase(sh,a){
  const [,,,yes,no]=sh.caseRow.row,need=yes.split(';'),bad=no.split(';')
  const right=need.every(x=>a.picked.includes(x))&&!a.picked.some(x=>bad.includes(x))
- remove(sh,a);sh.caseDone=right?'right':'wrong';sh.casePicked=[...a.picked]
+ return closeCase(sh,a,right,a.picked)
+}
+// Close the featured case, whoever graded it (the checklist above, or the
+// S03 investigation in investigation.js).
+export function closeCase(sh,a,right,picked){
+ remove(sh,a);sh.caseDone=right?'right':'wrong';sh.casePicked=[...picked]
  if(right){sh.rep+=5;sh.trust[a.client]+=4}else sh.trust[a.client]-=2
  return right
 }
