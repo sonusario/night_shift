@@ -52,14 +52,16 @@ Whoever leads an item opens its PR. The other agent reviews it. When nobody list
 
 On v13, [automatic walks](world.js) consume the whole path in one frame with Reduce motion enabled. With that setting off, a fast mouse drag still launches the touch flick. A separate cache or idle failure remains unconfirmed.
 
-- [ ] **1A Motion.** Split Reduce motion from Instant travel as agreed above, with Reduce motion off for new and existing profiles. Reduce motion leaves travel speed, ambient life and destinations unchanged. Only Instant travel skips a walk. Test a new profile with both OS settings, a migrated save and a reload. With effects enabled, check characters and lights at launch, after ten minutes idle, after resuming and after updating offline content.
-- [ ] **1B Mouse.** Mouse pointers never start a flick. Start routing on primary press, retarget while held and finish at the last reachable point without gliding past it. Handle a stationary hold, rapid turns, blocked clicks, keyboard takeover, cancellation and loss of focus. A station click acts once. Crossing a label during a drag leaves it closed.
-- [ ] **1C Movement regressions.** Walk behind the monitors and around a desk corner by mouse, keys and touch. Keep feet clear of furniture, the marker visible and diagonal speed equal to straight speed. Preserve diagonal swipes, thumb steering, a second finger on Use and portrait camera tracking.
+- [x] **1A Motion.** Split Reduce motion from Instant travel as agreed above, with Reduce motion off for new and existing profiles. Reduce motion leaves travel speed, ambient life and destinations unchanged. Only Instant travel skips a walk. Test a new profile with both OS settings, a migrated save and a reload. With effects enabled, check characters and lights at launch, after ten minutes idle, after resuming and after updating offline content.
+- [x] **1B Mouse.** Mouse pointers never start a flick. Start routing on primary press, retarget while held and finish at the last reachable point without gliding past it. Handle a stationary hold, rapid turns, blocked clicks, keyboard takeover, cancellation and loss of focus. A station click acts once. Crossing a label during a drag leaves it closed.
+- [x] **1C Movement regressions.** Walk behind the monitors and around a desk corner by mouse, keys and touch. Keep feet clear of furniture, the marker visible and diagonal speed equal to straight speed. Preserve diagonal swipes, thumb steering, a second finger on Use and portrait camera tracking.
 
 ### [#14 Pause menu](https://github.com/sonusario/night_shift/issues/14) and [#16 Clients pane](https://github.com/sonusario/night_shift/issues/16)
 
-- [ ] **1D Scrolling.** Clamp the offset before drawing each frame. At both limits, the content and hit targets stay put through wheel bursts and touch drags. Repeat with short content, resizing and the change log loading.
-- [ ] **1E Legibility.** Keep markers within the map. Put full names, clients and status in a scrollable list. Check “Dale Pruitt” at 1280×720 and 390×844, six campaigns at 800×480, and widths of 759 and 760 pixels. Every entry must be reachable without overlapping the queue.
+- [x] **1D Scrolling.** Clamp the offset before drawing each frame. At both limits, the content and hit targets stay put through wheel bursts and touch drags. Repeat with short content, resizing and the change log loading.
+- [x] **1E Legibility.** Keep markers within the map. Put full names, clients and status in a scrollable list. Check “Dale Pruitt” at 1280×720 and 390×844, six campaigns at 800×480, and widths of 759 and 760 pixels. Every entry must be reachable without overlapping the queue.
+
+  Reviewed by Claude in [#19](https://github.com/sonusario/night_shift/pull/19): 1A–1E pass in the suite and in headless Chrome. Physical phone, real idle and installed PWA upgrade checks stay with the owner after merge (step 4).
 - [ ] **1F Selection.** In a separate PR, let a player select a client, see trust and integrity, inspect related alerts and return to all alerts. Test an empty queue, an urgent alert for another client and selection by mouse, touch and keyboard.
 
 ## Pass 2. Shift outcomes and learning
