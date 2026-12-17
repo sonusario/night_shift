@@ -5,7 +5,7 @@ import * as world from './world.js'
 import {play,volume} from './sound.js'
 import {cases} from './cases.js'
 import {reviewLoad,REVIEW_LIMITS,oldestDue,schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate,upgradeMotion} from './model.js'
-import {createShift,update,endShift,useTool,toolsFor,tag,respond,answer,casePrompt,pendingPrompts,replyToCase,submitCase,closeCase,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
+import {createShift,update,endShift,useTool,toolsFor,tag,respond,answer,casePrompt,pendingPrompts,replyToCase,submitCase,closeCase,toggleFlag,submitDuty,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
 import {clients,tools,controls,campaigns,stageNames} from './threats.js'
 import {debugSetup,editProgress,advanceDebug} from './debug.js'
 import {playIntro} from './intro.js'
@@ -581,6 +581,7 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v30 · A duty rotates in each night beside the queue: a port baseline check, a door and camera log, or a firewall rule review. Flag what breaks the rule.',x,y,w,theme.soft)
   y=P.small('v29 · Review shifts and drills target the oldest cards first. Adjust the limit at Drills or catch up before clocking in.',x,y,w,theme.soft)
   y=P.small('v28 · With more than 40 cards three days overdue, the night becomes a review shift and the next case waits until the pile is cleared. Drills keep it clear.',x,y,w,theme.soft)
   y=P.small('v27 · Reply to optional client messages in a featured case. Look for Case messages in the case details.',x,y,w,theme.soft)
@@ -777,7 +778,10 @@ function startShift(){
   const [on,ny]=P.btn('go','Clock in',x,y,w,{kind:'primary',key:'Enter'});if(on)close();return ny
  })
 }
-const kindColor=a=>a.type==='case'?theme.gold:a.type==='ask'?theme.mint:'#7fa8ff'
+const kindColor=a=>a.type==='case'?theme.gold:a.type==='ask'?theme.mint:a.type==='duty'?theme.soft:'#7fa8ff'
+// Queue titles shared by the list, client profiles, the playtest log and speech.
+const itemTitle=a=>a.type==='alert'?a.tpl.title:a.type==='ask'?clients[a.client].host.split(' ')[0]+' has a question':a.type==='duty'?a.duty.title:(a.followUp?'Follow-up · ':'Case · ')+sh.caseRow.title
+const itemKind=a=>a.type==='alert'?'Alert':a.type==='ask'?'Question':a.type==='duty'?'Duty':'Featured case'
 // A wrong or missed featured case comes back once the next night as a
 // follow-up. Getting the follow-up right wins back some trust.
 function settleCase(sum){
@@ -807,6 +811,7 @@ function finishShift(){
    const load=reviewLoad(s)
    y=P.small('Review shift · '+lateCount(load)+'. '+(load.excess?'Work '+cardCount(load.excess)+' more to resume cases.':(s.story<40?scenes[s.story].id:'The next ticket')+' is available again.'),x,y,w,load.excess?theme.amber:theme.mint)
   }
+  if(sum.duty)y=P.small('Duty · '+{ports:'Port baseline check',doors:'Door and camera log',rules:'Firewall rule review'}[sum.duty.kind]+': '+{right:'done right',partial:'partly done',wrong:'wrong',missed:'not done'}[sum.duty.grade]+'.',x,y,w,sum.duty.grade==='right'?theme.mint:theme.amber)
   if(sum.caseReplies)y=P.small('Case messages · '+sum.caseCorrect+' of '+sum.caseReplies+' replies correct',x,y,w,theme.mint)
   y=P.small('+'+sum.rep+' reputation · '+s.rep+' total',x,y,w,theme.gold)
   for(const c of sum.campaigns)y=P.small(c.actor+' at '+clients[c.client].short+': '+(c.beaten?'gave up':c.hit?'hit the client':'reached '+stageNames[c.stage].toLowerCase()),x,y,w,c.beaten?theme.mint:c.hit?theme.red:theme.soft)
@@ -936,7 +941,7 @@ function clientProfile(i){
   }
   if(items.length){
    y=P.p('Open work',x,y+6,w,{weight:700,color:theme.text})
-   for(const a of items)y=P.small(clockAt(a.born+a.ttl)+' · '+(a.type==='case'?sh.caseRow.title:a.type==='ask'?'Client question':a.tpl.title),x,y,w,urgent(a)?theme.red:theme.soft)
+   for(const a of items)y=P.small(clockAt(a.born+a.ttl)+' · '+(a.type==='case'?sh.caseRow.title:a.type==='ask'?'Client question':itemTitle(a)),x,y,w,urgent(a)?theme.red:theme.soft)
   }
   const [back,end]=P.btn('profileBack','Back to map',x,y+8,w,{kind:'primary'})
   if(back)close()
@@ -964,8 +969,7 @@ function drawQueue(x,y,w,h){
  }
  // Measure both lines. Client names and deadlines may wrap on narrow desks.
  const rows=items.map(a=>{
-  const title=a.type==='alert'?a.tpl.title:a.type==='ask'?clients[a.client].host.split(' ')[0]+' has a question':(a.followUp?'Follow-up · ':'Case · ')+sh.caseRow.title
-  const kind=a.type==='alert'?'Alert':a.type==='ask'?'Question':'Featured case'
+  const title=itemTitle(a),kind=itemKind(a)
   const sub=(urgent(a)?'Urgent · ':'')+clients[a.client].short+' · '+kind+' · act by '+clockAt(a.born+a.ttl)
   const ih=ui.textHeight(title,w-44,15,600)+ui.textHeight(sub,w-44,12)+26
   return {a,title,sub,ih}
@@ -1035,9 +1039,33 @@ function caseChat(a){
   return end
  },{onClose:()=>{if(ui.device==='keyboard'||ui.device==='gamepad')ui.focus='caseInbox'}})
 }
+// Plan 5A: a duty is a list of entries to flag against a stated rule.
+// Number keys toggle entries, Enter submits; the clock keeps running.
+function dutyDetail(a,X,yy,W,left){
+ const d=a.duty,host=clients[a.client].host
+ yy=P.small(clients[a.client].name+' · duty · act by '+clockAt(a.born+a.ttl),X,yy,W,theme.soft);ui.bar(X,yy,W,4,left,left<.3?theme.red:theme.amber);yy+=12
+ yy=ui.text(d.title,X,yy,W,{size:20,weight:700,color:theme.text})+6
+ yy=P.p(host.split(' ')[0]+' · “'+d.lead+'”',X,yy,W,{color:theme.soft})
+ yy=P.p(d.rule,X,yy,W)
+ d.items.forEach((it,i)=>{const on=a.flags.includes(i)
+  const [hit,ny]=P.btn('f'+i,(on?'☑ ':'☐ ')+it.text,X,yy,W,{selected:on,key:i<9?String(i+1):undefined});yy=ny
+  if(hit)toggleFlag(a,i)})
+ yy=P.small(a.flags.length?a.flags.length+' flagged':'Nothing flagged yet',X,yy,W,theme.muted)
+ const [go,ny]=P.btn('dutySubmit','Send the review',X,yy+4,W,{kind:'primary',key:'Enter',disabled:!a.flags.length});yy=ny
+ if(go){const flags=[...a.flags],g=submitDuty(sh,a)
+  if(g){cue(g.grade==='right'?'done':'held')
+   const lines=d.items.map((it,i)=>{const on=flags.includes(i);if(!it.bad&&!on)return null
+    return [(it.bad?(on?'Found · ':'Missed · '):'Not a problem · ')+it.text.replace(/\s+/g,' ')+'. '+it.why,it.bad&&on?theme.mint:theme.amber]}).filter(Boolean)
+   result={title:d.title,good:g.grade==='right',partial:g.grade==='partial',
+    head:g.grade==='right'?'All '+g.total+' found, nothing extra. '+host.split(' ')[0]+' sends it on.':g.grade==='partial'?g.hits+' of '+g.total+' found'+(g.falses?', '+g.falses+' flagged by mistake':'')+'. Partly done.':'This review would mislead '+host.split(' ')[0]+'.',
+    lines,more:objectiveLine(d)}}}
+ return yy
+}
+const objectiveLine=d=>{const ids=[...new Set([d.card,...d.items.map(it=>it.card)].filter(Boolean))].map(c=>cards[cardIndexOf(c)]?.[0]).filter(Boolean);return 'Objectives '+[...new Set(ids)].sort().join(', ')}
+const cardIndexOf=concept=>cards.findIndex(c=>c[1]===concept)
 function drawDetail(x,y,w,h,now){
  const a=sh.queue.find(q=>q.id===sel),paused=a?.type==='case'
- let top=panel(x,y,w,h,paused?(w<260?'Case':'Featured case'):'Alert')
+ let top=panel(x,y,w,h,paused?(w<260?'Case':'Featured case'):a?.type==='duty'?'Duty':'Alert')
  if(paused||ui.W<760){
   if(ui.button('returnQueue',x+w-132,y+5,124,38,'Back to queue',{size:13,align:'center'}))backToQueue()
   top=y+50
@@ -1047,7 +1075,8 @@ function drawDetail(x,y,w,h,now){
   if(result){
    yy=ui.text(result.title,X,yy,W,{size:19,weight:700,color:theme.text})+8
    yy=ui.text(result.head,X,yy,W,{size:16,weight:700,color:result.good?theme.mint:result.partial?theme.amber:theme.red})+6
-   yy=P.p(result.text,X,yy,W)
+   if(result.lines)for(const [t,color] of result.lines)yy=P.p(t,X,yy,W,{color})
+   else yy=P.p(result.text,X,yy,W)
    if(result.more)yy=P.small(result.more,X,yy,W)
    const n=queueItems()[0]
    const [on,ny]=P.btn('nextq',n?'Next in queue':'Return to queue',X,yy+4,W,{kind:'primary',key:'Enter'})
@@ -1065,6 +1094,7 @@ function drawDetail(x,y,w,h,now){
     if(on){const ok=answer(sh,a,c);cue(ok?'done':'held');result={title:host.split(' ')[0]+'’s question',good:ok,head:ok?'Right. '+host.split(' ')[0]+' thanks you.':'Not quite.',text:'Answer: '+ans+'.',more:'Objective '+o+' · '+objectives[o]}}})
    return yy
   }
+  if(a.type==='duty')return dutyDetail(a,X,yy,W,left)
   if(a.type==='case'&&sh.inv)return investigationDetail(a,X,yy,W)
   if(a.type==='case'){
    const c=sh.caseRow,[app,ev,goal,yes,no,why]=c.row,acts=a.acts||(a.acts=caseActions(sh))
@@ -1440,7 +1470,7 @@ function pauseButton(){
 function playView(){
  const inv=sh?.inv,visible=sh?.place!=='console'||ui.W>=760||tab==='alert'
  const labels={}
- for(const a of sh?.queue??[])labels[a.id]={kind:a.type,title:a.type==='alert'?a.tpl.title:a.type==='case'?sh.caseRow.title:'Client question'}
+ for(const a of sh?.queue??[])labels[a.id]={kind:a.type,title:a.type==='alert'?a.tpl.title:a.type==='case'?sh.caseRow.title:a.type==='duty'?a.duty.title:'Client question'}
  return {mode,night:s.night,story:sh?.story,t:sh?.t,modal:modals.at(-1)?.title,
   build:BUILD,layout:ui.W+'×'+ui.H,device:ui.lastInput,pad:ui.padConnected,
   sel:visible?sel:null,...labels[sel],labels,early:sh?.done&&sh.t<SHIFT,
@@ -1474,7 +1504,7 @@ function frame(now){
  drawModal()
  if(playtest.on&&!debug)playtest.observe(playView())
  if(!modals.length&&mode==='hub')ui.say('Night '+s.night+'. Lantern Security office. Stations: '+stationNames.join(', ')+'. Use the arrow keys to walk and E to use the nearest station, or Tab to the station labels.')
- else if(!modals.length&&mode==='shift'){const a=sh?.queue.find(q=>q.id===sel);ui.say(a?(a.type==='alert'?a.tpl.title+'. '+a.tpl.lines.join('. '):'Selected item'):(clients[sh.clientFilter]?.name||'Shift console')+'. '+queueItems().length+' items in the queue.')}
+ else if(!modals.length&&mode==='shift'){const a=sh?.queue.find(q=>q.id===sel);ui.say(a?(a.type==='alert'?a.tpl.title+'. '+a.tpl.lines.join('. '):a.type==='duty'?a.duty.title+'. '+a.duty.rule:'Selected item'):(clients[sh.clientFilter]?.name||'Shift console')+'. '+queueItems().length+' items in the queue.')}
  ui.end()
  lastNow=now
 }
