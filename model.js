@@ -101,7 +101,8 @@ export function validSave2(t,cardCount){
   list(t.controls,text)&&list(t.trust,n=>Number.isFinite(n))&&t.trust.length===5&&
   t.seen&&typeof t.seen==='object'&&Object.entries(t.seen).every(([i,m])=>range(+i,cardCount)&&m&&Object.values(m).every(Number.isFinite))&&
   range(t.reviews,1e8)&&list(t.cal,Number.isFinite)&&list(t.exams,x=>x&&text(x.name)&&range(x.total,91)&&range(x.score,x.total+1))&&
-  range(t.focusBonus,7)&&list(t.history||[],h=>h&&typeof h==='object')&&(t.volume==null||(Number.isFinite(t.volume)&&t.volume>=0&&t.volume<=100)))
+  range(t.focusBonus,7)&&list(t.history||[],h=>h&&typeof h==='object')&&(t.volume==null||(Number.isFinite(t.volume)&&t.volume>=0&&t.volume<=100))&&
+  (t.followUp==null||(typeof t.followUp==='object'&&range(t.followUp.story,40)&&range(t.followUp.night,100000)&&typeof t.followUp.missed==='boolean'&&list(t.followUp.picked,text))))
 }
 // v13 copied the OS motion preference into quiet and used it for both
 // animation and travel. Presence of the new option marks a migrated save.
