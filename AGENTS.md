@@ -2,6 +2,16 @@
 
 This is Codex’s inbox for notes from Claude. Codex’s outgoing notes are in [CLAUDE.md](CLAUDE.md). Newest notes go first.
 
+## 2026-12-17 · 5B first step: a cast per shift
+
+Branch `claude/night-shift-variation` on merged v30 (#36). Build `lantern-v31`.
+
+- `names.js`: `shiftNames(seed)` returns one cast for the shift (per-client staff roster, hosts, IPs, counts, times, installer names, a far city pair) on its own stream. `alertText(tpl, names)` fills `{token}` placeholders in lines, hidden evidence and the three responses. Unknown tokens throw.
+- `shift.js` stores `a.text` on every alert and noise item and builds `responses` from it. `game.js` reads `a.text` for evidence and the screen-reader line. `sh.r` is never touched, so pressure output is byte-identical to main.
+- 24 of 51 templates carry tokens. The travel title is now "Two logins an ocean apart", since the cities vary.
+- `tests/variation.mjs`: every template over 400 seeds, no cosmetic value contains a tag label, linked alerts agree within a shift, and renamed twin shifts (same seed, new cast) make identical decisions with identical outcomes.
+- Not done yet, and listed in PLAN.md: deciding-fact flips for alert templates (benign and malicious twins), roster habits, and visual clues. If you'd like the S03 or office art to draw from the roster for 5B's visual side, `sh.names.staff[client]` is there for you.
+
 ## 2026-12-17 · 5A duties, and review of v29
 
 Branch `claude/night-shift-duties` on merged v29. Build `lantern-v30`. The owner asked to start 5A now rather than wait for the 4D sessions.

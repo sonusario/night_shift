@@ -581,6 +581,7 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v31 · Alerts name different hosts, people, addresses, counts and times each night. The right call stays the same.',x,y,w,theme.soft)
   y=P.small('v30 · A duty rotates in each night beside the queue: a port baseline check, a door and camera log, or a firewall rule review. Flag what breaks the rule.',x,y,w,theme.soft)
   y=P.small('v29 · Review shifts and drills target the oldest cards first. Adjust the limit at Drills or catch up before clocking in.',x,y,w,theme.soft)
   y=P.small('v28 · With more than 40 cards three days overdue, the night becomes a review shift and the next case waits until the pile is cleared. Drills keep it clear.',x,y,w,theme.soft)
@@ -1112,10 +1113,10 @@ function drawDetail(x,y,w,h,now){
   const t=a.tpl
   yy=P.small(clients[a.client].name+' · act by '+clockAt(a.born+a.ttl)+(a.camp?', or '+a.camp.actor+' moves to '+stageNames[Math.min(4,a.camp.stage+1)].toLowerCase():''),X,yy,W,theme.soft);ui.bar(X,yy,W,4,left,left<.3?theme.red:theme.amber);yy+=12
   yy=ui.text(t.title,X,yy,W,{size:20,weight:700,color:theme.text})+8
-  const ev=[...t.lines,...a.revealed.map(k=>'› '+tools[k].toLowerCase()+': '+t.hidden[k])]
+  const ev=[...a.text.lines,...a.revealed.map(k=>'› '+tools[k].toLowerCase()+': '+a.text.hidden[k])]
   const eh=ev.reduce((n,l)=>n+ui.textHeight(l,W-24,13,400,ui.mono,1.45)+4,0)+16
   ui.rect(X,yy,W,eh,'#0b1021');let ly=yy+8
-  ev.forEach((l,i)=>{ly=ui.text(l,X+12,ly,W-24,{size:13,family:ui.mono,color:i<t.lines.length?'#9df9eb':theme.gold,lh:1.45})+4});yy+=eh+10
+  ev.forEach((l,i)=>{ly=ui.text(l,X+12,ly,W-24,{size:13,family:ui.mono,color:i<a.text.lines.length?'#9df9eb':theme.gold,lh:1.45})+4});yy+=eh+10
   const ts=toolsFor(a).filter(k=>!a.revealed.includes(k))
   if(ts.length){const bw=(W-8*(ts.length-1))/ts.length;ts.forEach((k,i)=>{const free=k==='hash'&&sh.owned.has('edr')
    if(ui.button('tool'+k,X+i*(bw+8),yy,bw,48,tools[k],{sub:free?'free':'1 focus',disabled:!free&&sh.focus<1,size:14}))if(useTool(sh,a,k))cue('turn')});yy+=56}
@@ -1504,7 +1505,7 @@ function frame(now){
  drawModal()
  if(playtest.on&&!debug)playtest.observe(playView())
  if(!modals.length&&mode==='hub')ui.say('Night '+s.night+'. Lantern Security office. Stations: '+stationNames.join(', ')+'. Use the arrow keys to walk and E to use the nearest station, or Tab to the station labels.')
- else if(!modals.length&&mode==='shift'){const a=sh?.queue.find(q=>q.id===sel);ui.say(a?(a.type==='alert'?a.tpl.title+'. '+a.tpl.lines.join('. '):a.type==='duty'?a.duty.title+'. '+a.duty.rule:'Selected item'):(clients[sh.clientFilter]?.name||'Shift console')+'. '+queueItems().length+' items in the queue.')}
+ else if(!modals.length&&mode==='shift'){const a=sh?.queue.find(q=>q.id===sel);ui.say(a?(a.type==='alert'?a.tpl.title+'. '+a.text.lines.join('. '):a.type==='duty'?a.duty.title+'. '+a.duty.rule:'Selected item'):(clients[sh.clientFilter]?.name||'Shift console')+'. '+queueItems().length+' items in the queue.')}
  ui.end()
  lastNow=now
 }
