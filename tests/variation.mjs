@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {alerts,noise} from '../threats.js'
 import {shiftNames,alertText,fill} from '../names.js'
-import {createShift,update,tag,respond,answer,label} from '../shift.js'
+import {createShift,update,tag,respond,answer,label,TWIN_SHARE} from '../shift.js'
 
 const {cards}=JSON.parse(readFileSync(new URL('../content.json',import.meta.url)))
 const all={...alerts,...noise}
@@ -59,4 +59,28 @@ for(const seed of [3,42,200]){
  assert.deepEqual([a.rep,a.trust,a.stopped],[b.rep,b.trust,b.stopped])
  assert(a.log.some((x,i)=>x[4]!==b.log[i][4]),'renaming changed no text for seed '+seed)
 }
-console.log('PASS 5B variation: '+varied.length+' of '+Object.keys(all).length+' templates vary over 400 seeds, no token leaks a tag, linked alerts agree, renamed twin shifts play identically')
+// Twins: same title, tag and cast, one deciding fact flipped, a different right call.
+const twins=Object.entries(noise).filter(([,t])=>t.twin)
+assert(twins.length>=5,'at least five twins')
+for(const [k,t] of twins){
+ assert(!t.twin.title&&!t.twin.tag,k+' twin must look the same in the queue')
+ const merged={...t,...t.twin,hidden:{...t.hidden,...t.twin.hidden}}
+ assert.deepEqual(Object.keys(merged.hidden).sort(),Object.keys(t.hidden).sort(),k+' twin uses the same tools')
+ for(let seed=1;seed<=400;seed++){
+  const n=shiftNames(seed),a=alertText(t,n),b=alertText(merged,n)
+  const ev=x=>[...x.lines,...Object.values(x.hidden)]
+  assert(ev(a).some((l,i)=>l!==ev(b)[i]),k+' twin has no flipped fact')
+  assert.notEqual(a.fix[0],b.fix[0],k+' twin keeps the same right call')
+  for(const x of [...a.lines,...b.lines,...Object.values(a.hidden),...Object.values(b.hidden)])assert(!/[{}]/.test(x),k)
+ }
+}
+{
+ let base=0,flipped=0
+ for(let seed=1;seed<=200;seed++){
+  const sh=createShift({night:6,cards,seed})
+  while(!sh.done){update(sh,1);for(const a of [...sh.queue])if(a.type==='alert'&&!a.camp&&a.tpl.title){if(noise[a.key].twin)a.twin?flipped++:base++;sh.queue.splice(sh.queue.indexOf(a),1)}}
+ }
+ const share=flipped/(base+flipped)
+ assert(Math.abs(share-TWIN_SHARE)<.08,'twin share '+share.toFixed(2))
+}
+console.log('PASS 5B variation: '+varied.length+' of '+Object.keys(all).length+' templates vary over 400 seeds, '+twins.length+' twins flip one fact and the right call, no token leaks a tag, linked alerts agree, renamed twin shifts play identically')
