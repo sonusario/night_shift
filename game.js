@@ -7,7 +7,7 @@ import {cases} from './cases.js'
 import {schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate,upgradeMotion} from './model.js'
 import {createShift,update,endShift,useTool,toolsFor,tag,respond,answer,submitCase,closeCase,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
 import {clients,tools,controls,campaigns,stageNames} from './threats.js'
-import {debugSetup,advanceDebug} from './debug.js'
+import {debugSetup,editProgress,advanceDebug} from './debug.js'
 import {playIntro} from './intro.js'
 import {variant,docs,decisions,grade as gradeFinding,dawn,lineText} from './investigation.js'
 import {BUILD,version,checkUpdate,reloadApp,changeLog,REPO_URL,HUB_URL} from './about.js'
@@ -511,35 +511,56 @@ addEventListener('storage',e=>{
  if(e.key===KEY&&e.newValue===null&&e.storageArea===localStorage)location.reload()
 })
 
+function debugEnv(){
+ return {ui,P,open,close,scenes,fresh,normal:debug?.normal.s??s}
+}
 function configureDebug(){
- const config=debug?.config??{story:s.story===40?null:s.story,night:s.night,seed:1,preset:0}
- debugSetup({ui,P,open,close,scenes,config,launch:launchDebug})
+ const story=storyCase()?.index??null
+ debugSetup(debugEnv(),{
+  story,profile:s,
+  seed:debug?.config.seed??(s.followUp?.night||1),variant:debug?.config.variant??0
+ },launchDebug)
 }
 function clearPanels(){
  for(const m of modals)ui.scrolls.delete(m.id)
  modals.length=0;ui.focus=null
 }
-function launchDebug(config,start){
- // Keep the live shift, including its RNG closure and pending choices.
- // Give the test run entirely fresh nested objects and no storage writes.
- const normal=debug?.normal??{s,sh,mode,sel,tab,result,seenLog}
- debug={normal,config,paused:true,elapsed:0}
+function revealCase(place='case'){
+ if(sh.storyAt!==Infinity)advanceDebug(sh,sh.storyAt-sh.t)
+ const item=sh.queue.find(a=>a.type==='case')
+ if(!item)return
+ if(sh.clientFilter!=null&&sh.clientFilter!==item.client)filterClient(null)
+ seenLog=sh.log.length;toasts=[];sel=item.id;tab='alert';result=null;ui.resetScroll('detail')
+ if(place==='site'&&sh.inv)goSite()
+ else if(place==='desk'&&sh.inv){
+  sh.inv.have.add('handoff');sh.inv.have.add('bag')
+  goDesk();openWin('handoff')
+ }else if(sh.place!=='console')goConsole()
+}
+function launchDebug(config,place){
+ const normal=debug?.normal??{s,sh,mode,sel,tab,result,seenLog,position:world.position(),camX}
+ debug={normal,config,place,paused:true,elapsed:0}
  clearPanels()
- s={...fresh(),night:config.night,story:config.story,intro:true,
-  sound:s.sound,quiet:s.quiet,instantTravel:s.instantTravel,volume:s.volume,
-  rep:config.preset===1?100:0,controls:config.preset===2?controls.map(c=>c.id):[]}
- sh=sel=result=null;mode='hub';toasts=[];shake=-1e9
- if(start)startShift()
+ s={...structuredClone(config.profile),story:config.story,intro:true,
+  sound:s.sound,quiet:s.quiet,instantTravel:s.instantTravel,volume:s.volume}
+ sh=sel=result=null;mode='hub';toasts=[];shake=-1e9;camX=null
+ officeWorld();world.reset()
+ if(place!=='office'){
+  startShift()
+  if(place!=='shift')revealCase(place)
+ }
 }
 function exitDebug(){
  clearPanels()
- ;({s,sh,mode,sel,tab,result,seenLog}=debug.normal)
+ const normal=debug.normal
+ ;({s,sh,mode,sel,tab,result,seenLog,camX}=normal)
  debug=null;toasts=[];shake=-1e9
  world.setReducedMotion(s.quiet);volume(s.sound,s.volume);syncWorld()
+ world.restorePosition(...normal.position)
  if(mode==='shift')menu()
 }
 function debugButton(key){
- const label=mode==='hub'?'DEBUG':debug.paused||workingCase()?'DEBUG Ⅱ':'DEBUG ▶'
+ const label=mode==='hub'?'DEBUG':(debug.paused||workingCase())?'DEBUG Ⅱ':'DEBUG ▶'
  return ui.button('menu',ui.W-98,5,90,38,label,{key,selected:true,align:'center',size:13})
 }
 function debugPanel(x,y,w){
@@ -550,7 +571,8 @@ function debugPanel(x,y,w){
   return on
  }
  const scene=s.story==null?'Free shift':scenes[s.story].id
- y=P.small('Night '+s.night+' · '+scene+' · seed '+debug.config.seed+' · unsaved',x,y,w,theme.mint)
+ y=P.small('Night '+s.night+' · '+scene+' · seed '+debug.config.seed+' · temporary',x,y,w,theme.mint)
+ y=P.small('Exit restores your game on night '+debug.normal.s.night+'. Restart discards changes since launch.',x,y,w)
  if(mode==='shift'){
   const jump=seconds=>{
    debug.paused=true;debug.elapsed=0
@@ -570,13 +592,12 @@ function debugPanel(x,y,w){
   }
   y+=52
   if(sh.caseRow&&!sh.caseDone&&button('jumpCase','Go to case',()=>{
-   jump(sh.storyAt===Infinity?0:sh.storyAt-sh.t)
-   if(sh.clientFilter!=null&&sh.clientFilter!==sh.caseRow.client)filterClient(null)
-   sel=sh.queue.find(a=>a.type==='case')?.id;tab='alert';result=null;ui.resetScroll('detail')
+   debug.paused=true;debug.elapsed=0;close();revealCase()
   }))return y
   if(button('dawn','Advance to dawn',()=>jump(SHIFT-sh.t)))return y
  }
- if(button('again','Restart scenario',()=>launchDebug(debug.config,true)))return y
+ if(button('edit','Edit progress',()=>editProgress(debugEnv(),s,sh)))return y
+ if(button('again','Restart scenario',()=>launchDebug(debug.config,debug.place)))return y
  if(button('setup','Change scenario',configureDebug))return y
  button('exitDebug','Exit debug mode',exitDebug,{selected:true})
  return y+6
@@ -942,7 +963,8 @@ function drawMap(x,y,w,h,now){
 function newInvestigation(c){
  if(c?.id!=='S03')return null
  const seed=debug?.config.seed??(s.followUp?.story===c.index?s.followUp.night:s.night)
- return {v:variant(seed),have:new Set(['policy']),cited:[],decision:null,wins:[],drag:null,graded:null}
+ const options=[{},{custody:'broken'},{custody:'intact',malicious:true},{custody:'intact',malicious:false}]
+ return {v:variant(seed,options[debug?.config.variant??0]),have:new Set(['policy']),cited:[],decision:null,wins:[],drag:null,graded:null}
 }
 function syncWorld(){
  if(sh?.place!=='site')return officeWorld()
@@ -1038,13 +1060,16 @@ function drawDesk(now){
  const areaX=wide?dockW+16:8,areaY=wide?top:top+Math.ceil(deskApps.length/cols)*(bh+6)+4,areaW=ui.W-areaX-8,areaH=ui.H-areaY-8
  if(!inv.wins.length){ui.text(wide?'Open a document from the dock. Click any line to cite it in your finding.':'Pick a document above. Tap a line to cite it.',areaX+12,areaY+12,areaW-24,{size:14,color:theme.muted});drawToasts(now);return}
  // Narrow screens show the front window filling the area.
- const rect=w=>wide?{x:areaX+Math.max(0,Math.min(w.x,areaW-160)),y:areaY+Math.max(0,Math.min(w.y,areaH-60)),w:Math.min(w.w,areaW),h:Math.min(w.h,areaH)}:{x:areaX,y:areaY,w:areaW,h:areaH}
- const t=ui.tap,front=inv.wins.at(-1)
+ const rect=w=>wide?{
+  x:areaX+Math.max(0,Math.min(w.x,areaW-w.w)),y:areaY+Math.max(0,Math.min(w.y,areaH-w.h)),
+  w:Math.min(w.w,areaW),h:Math.min(w.h,areaH)
+ }:{x:areaX,y:areaY,w:areaW,h:areaH}
+ const t=ui.inert?null:ui.tap,front=inv.wins.at(-1)
  // A tap on a window behind the front one brings it forward first.
  if(wide&&t){const fr=rect(front);if(!(t.x>=fr.x&&t.x<=fr.x+fr.w&&t.y>=fr.y&&t.y<=fr.y+fr.h)){const hit=[...inv.wins].reverse().find(w=>{const r=rect(w);return t.x>=r.x&&t.x<=r.x+r.w&&t.y>=r.y&&t.y<=r.y+r.h});if(hit&&hit!==front){openWin(hit.id);ui.tap=null}}}
  // Drag the front window by its title bar.
  const p=ui.pointer
- if(wide&&p&&p.type!=='touch'){
+ if(!ui.inert&&wide&&p&&p.type!=='touch'){
   const fr=rect(front)
   if(!inv.drag&&p.sy>=fr.y&&p.sy<=fr.y+30&&p.sx>=fr.x&&p.sx<=fr.x+fr.w-40)inv.drag={id:front.id,dx:p.sx-fr.x,dy:p.sy-fr.y}
   if(inv.drag?.id===front.id){front.x=p.x-inv.drag.dx-areaX;front.y=p.y-inv.drag.dy-areaY}

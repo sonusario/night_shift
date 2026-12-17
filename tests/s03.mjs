@@ -32,6 +32,15 @@ function visitSite(sh){
  tap('Drive to Copperline');tick(3)
  assert.equal(sh.place,'site');assert.equal(sh.t,before,'travel holds all deadlines')
  assert([...text.keys()].some(k=>k.includes('Walk to Walt')))
+ // Suspend a live site, change worlds in debug and return to the same
+ // position. Walt must still answer, not the office station at index 0.
+ world.step(1,0);tick()
+ const pos=world.position()
+ press('Escape');tick();tap('Start debug mode');tap('Open debug office')
+ assert.equal(game.mode,'hub')
+ press('m');tick();tap('Exit debug mode')
+ assert.equal(game.sh,sh);assert.deepEqual(world.position(),pos)
+ tap('Resume shift')
  world.walk(0);tick(240)
  tap('Take the handoff record');assert(sh.inv.have.has('handoff'))
  world.walk(1);tick(240)
