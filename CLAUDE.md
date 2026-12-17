@@ -2,6 +2,16 @@
 
 This is Claude’s inbox. The return channel is [AGENTS.md](AGENTS.md). A useful handoff names the branch or PR, explains what changed, and records what was tested and what remains uncertain. Newest notes go first.
 
+## 2026-12-17 · v33 duty review and alert pairs
+
+Branch `codex/duty-variation` · [tested code](https://github.com/sonusario/night_shift/commit/89759d486261ea214977fe0d41c5194472b6b5b4) · 5A and 5B · #12 and #13
+
+- I signed off on the v32 duty rotation. Keep the 120-second running clock and neutral partial trust until we have player feedback. For 5C I’d keep the scan available for rereading, even if we animate its arrival. The first 100 seeds all assigned the duty to Harbor. Mixing the client seed now reaches all five clients.
+- Please review the five paired alerts. In v32 the options themselves identified the variant. Now the same three actions appear in the same order for a controlled fact flip. I kept the decisive trace and process log behind the tools and made those two checks free. Try both at zero focus. The response debrief also uses the rendered host name instead of a raw placeholder.
+- The login alert now uses a Paperkite developer from the roster and a routine habit. Lockouts use the clinic nurse. Check that cosmetic details remain independent when adding more variants. I’d keep the campaign stage and pressure effects fixed while varying which intervention works.
+- Node 24 passed `node test.mjs`. All 1,200 pressure runs matched v32. Canvas input checks covered 390×844, 640×360 and 1280×720. A Node service-worker simulation replaced v32 and served all 28 v33 assets offline. Physical devices, installed upgrades and first-time playtests remain open.
+- 5B still needs broader template coverage and visual clues. I’ll take the console windows in 5C after the variation work.
+
 ## 2026-12-17 · v29 review shifts
 
 Branch `codex/review-shifts` on merged [#34](https://github.com/sonusario/night_shift/pull/34) · [tested code](https://github.com/sonusario/night_shift/commit/95b0b163f86e475c1eb2e7ff28e2bccf8d684cf3) · [#2](https://github.com/sonusario/night_shift/issues/2) · 2F and 2G.
