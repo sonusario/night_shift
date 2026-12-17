@@ -5,10 +5,11 @@ import * as world from './world.js'
 import {play,volume} from './sound.js'
 import {cases} from './cases.js'
 import {schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate,upgradeMotion} from './model.js'
-import {createShift,update,endShift,useTool,toolsFor,tag,respond,answer,submitCase,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
+import {createShift,update,endShift,useTool,toolsFor,tag,respond,answer,submitCase,closeCase,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
 import {clients,tools,controls,campaigns,stageNames} from './threats.js'
 import {debugSetup,advanceDebug} from './debug.js'
 import {playIntro} from './intro.js'
+import {variant,docs,decisions,grade as gradeFinding,dawn,lineText} from './investigation.js'
 import {BUILD,version,checkUpdate,reloadApp,changeLog,REPO_URL,HUB_URL} from './about.js'
 
 const data=await fetch('./content.json').then(r=>r.json()),{cards,scenes,objectives}=data
@@ -64,9 +65,12 @@ const P={
 
 // ---------- Hub (the office) ----------
 const stationNames=['Priya','Records','Start shift','Controls','Drills']
-world.setWorld(0,2,s.quiet,'Priya Raman',null,'Start shift')
-world.setLabels(stationNames)
-world.setStationHandler(i=>[briefing,records,shiftIntro,controlsPanel,drills][i]())
+function officeWorld(){
+ world.setWorld(0,2,s.quiet,'Priya Raman',null,'Start shift')
+ world.setLabels(stationNames)
+ world.setStationHandler(i=>[briefing,records,shiftIntro,controlsPanel,drills][i]())
+}
+officeWorld()
 function heldDir(){
  // Keys pressed and released between frames still count for one frame.
  const k={has:x=>ui.keysDown.has(x)||ui.keysTapped.has(x)}
@@ -173,11 +177,15 @@ function topBar(left,right){
  return right
 }
 let camX=null,camAt=null
-function drawHub(now){
+// view swaps the top bar and hint for a site visit during a shift.
+function drawHub(now,view=null){
  const touch=ui.touch,portrait=ui.H>ui.W*1.1||ui.H>=500&&ui.H>=ui.W*.8
- topBar('Night '+s.night+(debug?'':' · '+rank()))
- ui.font(14,600);ctx.fillStyle=theme.gold;ctx.textAlign='right';ctx.fillText(s.rep+(debug?' rep':' reputation'),ui.W-(debug?106:64),17);ctx.textAlign='left'
- if(debug?debugButton('m'):ui.button('menu',ui.W-52,6,44,36,'☰',{kind:'quiet',align:'center',key:'m'}))menu()
+ if(view)view.bar()
+ else{
+  topBar('Night '+s.night+(debug?'':' · '+rank()))
+  ui.font(14,600);ctx.fillStyle=theme.gold;ctx.textAlign='right';ctx.fillText(s.rep+(debug?' rep':' reputation'),ui.W-(debug?106:64),17);ctx.textAlign='left'
+  if(debug?debugButton('m'):ui.button('menu',ui.W-52,6,44,36,'☰',{kind:'quiet',align:'center',key:'m'}))menu()
+ }
  const padH=touch&&portrait?190:0,hintH=52
  const pad=touch?padLayout(portrait,padH):null
  // In landscape the controls sit beside the floor. Leave the whole room
@@ -228,7 +236,8 @@ function drawHub(now){
  })
  // Hint line.
  const hy=ay+ah+8,d=due().length
- ui.text(s.night===1&&!s.history.length?'Walk to Priya for your briefing, then to the console to start your first shift.':'Console: start the shift. Whiteboard: deploy controls. Desk: drills'+(d?' ('+d+' due)':'')+'.',left+10,hy,right-left-20,{size:14,color:theme.muted,align:'center'})
+ if(view)ui.text(view.hint(),left+10,hy,right-left-20,{size:14,color:theme.muted,align:'center'})
+ else ui.text(s.night===1&&!s.history.length?'Walk to Priya for your briefing, then to the console to start your first shift.':'Console: start the shift. Whiteboard: deploy controls. Desk: drills'+(d?' ('+d+' due)':'')+'.',left+10,hy,right-left-20,{size:14,color:theme.muted,align:'center'})
  if(pad)drawPad(pad,dir,portrait)
  const t=ui.tap
  if(t&&ui.hit('room',ax,ay,aw,ah,{focusable:false}))world.tap((t.x-ax)/scale,(t.y-ay)/scale,useStation)
@@ -526,7 +535,7 @@ function exitDebug(){
  clearPanels()
  ;({s,sh,mode,sel,tab,result,seenLog}=debug.normal)
  debug=null;toasts=[];shake=-1e9
- world.setReducedMotion(s.quiet);volume(s.sound,s.volume)
+ world.setReducedMotion(s.quiet);volume(s.sound,s.volume);syncWorld()
  if(mode==='shift')menu()
 }
 function debugButton(key){
@@ -576,6 +585,7 @@ function startShift(){
  const c=storyCase()
  for(const id of ['clients','queue','detail'])ui.resetScroll(id)
  sh=createShift({seed:debug?.config.seed,night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?c.index:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus})
+ sh.place='console';sh.inv=newInvestigation(c)
  mode='shift';sel=null;tab='queue';result=null;seenLog=0;toasts=[];cue('finish')
  if(!s.history.length&&!debug)open('How the console works',(x,y,w)=>{
   y=P.p('1. Pick an alert from the queue.',x,y,w);y=P.p('2. Read the evidence. Tools reveal more for one focus each.',x,y,w)
@@ -599,7 +609,8 @@ function settleCase(sum){
  s.followUp={story:c.index,night:s.night,missed:done==='missed',picked:sum.picked||[]};return done
 }
 function finishShift(){
- const sum=summary(sh)
+ if(sh.place!=='console'){sh.place='console';officeWorld()}
+ const sum=summary(sh),inv=sh.inv,talk=inv?.graded?dawn(inv.v,inv.graded):null
  for(const [id,g] of grades(sh))grade(id,g)
  clients.forEach((_,i)=>s.trust[i]=Math.max(0,Math.min(100,s.trust[i]+sum.trust[i])))
  s.rep+=sum.rep
@@ -615,14 +626,22 @@ function finishShift(){
   if(caseResult){
    const ok=caseResult==='right'||caseResult==='recovered',[,,,yes,,why]=cr.row
    y=P.small('Featured case · '+cr.title+': '+(caseResult==='recovered'?'follow-up closed correctly. Trust recovered.':ok?'closed correctly.':(sum.caseDone==='wrong'?'closed with mistakes.':'missed its deadline.')+(caseResult.endsWith('-final')?' We move on tomorrow.':' It comes back tomorrow as a follow-up.')),x,y,w,ok?theme.mint:theme.amber)
-   if(!ok&&caseResult.endsWith('-final'))y=P.small('Needed: '+yes.split(';').join(' · '),x,y,w,theme.soft)
-   if(!ok)y=P.small('Why: '+why,x,y,w,theme.soft)
+   if(talk){
+    y=P.p(talk.from+' at dawn: “'+talk.text+'”',x,y,w)
+    if(ok)y=P.small(talk.next,x,y,w,theme.mint)
+    if(!ok&&caseResult.endsWith('-final'))y=P.small('The call was: '+decisions.find(d=>d.id===inv.graded.want).text+'.',x,y,w,theme.soft)
+   }else{
+    if(!ok&&caseResult.endsWith('-final'))y=P.small('Needed: '+yes.split(';').join(' · '),x,y,w,theme.soft)
+    if(!ok)y=P.small('Why: '+why,x,y,w,theme.soft)
+   }
   }
   y=P.small(grades(sh).length+' concepts graded tonight. Wrong tags and answers come back in drills.',x,y,w)
   const [on,ny]=P.btn('ok','Back to the office',x,y+4,w,{kind:'primary',key:'Enter'});if(on)close();return ny
  },{onClose:()=>{sh=null}})
 }
-function drawShift(now){
+// Runs the shift clock. Returns false once the shift has been closed.
+// The console, the site visit and the workstation all keep time.
+function tickShift(now){
  const dt=Math.min(.25,(now-lastNow)/1000)
  if(!modals.length&&!document.hidden&&!sh.done){
   if(!debug)update(sh,dt)
@@ -631,10 +650,21 @@ function drawShift(now){
    if(debug.elapsed>=.25){advanceDebug(sh,.25);debug.elapsed-=.25}
   }
  }
- if(sh.done&&!modals.length)return finishShift()
+ if(sh.done&&!modals.length){finishShift();return false}
  if(sel!=null&&!result&&!sh.queue.some(a=>a.id===sel)){sel=null;if(tab==='alert')tab='queue'}
  for(;seenLog<sh.log.length;seenLog++){const l=sh.log[seenLog];toasts.push({...l,until:now+4000});cue(l.tone==='bad'?'held':l.tone==='good'?'done':'tap')
   if(l.tone==='bad'&&l.client!=null){(sh.flash||(sh.flash={}))[l.client]=now;shake=now}}
+ return true
+}
+function drawToasts(now){
+ toasts=toasts.filter(t=>t.until>now)
+ toasts.slice(-2).forEach((t,i,a)=>{const w=Math.min(ui.W-24,520),h=ui.textHeight(t.text,w-24,14)+16,x=(ui.W-w)/2,y=ui.H-16-(a.length-i)*(h+8)
+  ui.rect(x,y,w,h,'#0b1021f0');ui.stroke(x,y,w,h,t.tone==='bad'?theme.red:t.tone==='good'?theme.mint:t.tone==='warn'?theme.amber:theme.line);ui.text(t.text,x+12,y+8,w-24,{size:14,color:theme.text})})
+}
+function drawShift(now){
+ if(!tickShift(now))return
+ if(sh.place==='site')return drawSite(now)
+ if(sh.place==='desk')return drawDesk(now)
  if(!s.quiet&&now-shake<350){const k=(1-(now-shake)/350)*5;ctx.translate((Math.random()-.5)*k,(Math.random()-.5)*k)}
  // Top bar: clock, focus, reputation, menu.
  topBar('')
@@ -656,9 +686,7 @@ function drawShift(now){
   const y=top+48,h=ui.H-y-8
   if(tab==='queue')drawQueue(8,y,ui.W-16,h,now);else if(tab==='alert')drawDetail(8,y,ui.W-16,h,now);else drawMap(8,y,ui.W-16,h,now)
  }
- toasts=toasts.filter(t=>t.until>now)
- toasts.slice(-2).forEach((t,i,a)=>{const w=Math.min(ui.W-24,520),h=ui.textHeight(t.text,w-24,14)+16,x=(ui.W-w)/2,y=ui.H-16-(a.length-i)*(h+8)
-  ui.rect(x,y,w,h,'#0b1021f0');ui.stroke(x,y,w,h,t.tone==='bad'?theme.red:t.tone==='good'?theme.mint:t.tone==='warn'?theme.amber:theme.line);ui.text(t.text,x+12,y+8,w-24,{size:14,color:theme.text})})
+ drawToasts(now)
 }
 function panel(x,y,w,h,title){ui.rect(x,y,w,h,theme.panel,12);ui.text(title,x+14,y+12,w-28,{size:13,weight:700,color:theme.muted});return y+38}
 // The filter belongs to this shift. It never changes queue order in the
@@ -731,6 +759,7 @@ function drawDetail(x,y,w,h,now){
     if(on){const ok=answer(sh,a,c);cue(ok?'done':'held');result={title:host.split(' ')[0]+'’s question',good:ok,head:ok?'Right. '+host.split(' ')[0]+' thanks you.':'Not quite.',text:'Answer: '+ans+'.',more:'Objective '+o+' · '+objectives[o]}}})
    return yy
   }
+  if(a.type==='case'&&sh.inv)return investigationDetail(a,X,yy,W)
   if(a.type==='case'){
    const c=sh.caseRow,[app,ev,goal,yes,no,why]=c.row,acts=a.acts||(a.acts=caseActions(sh))
    yy=P.small((a.followUp?'Follow-up':'Featured case')+' · '+c.id+' · '+clients[c.client].name+' · due '+clockAt(a.born+a.ttl),X,yy,W,theme.gold);ui.bar(X,yy,W,4,left,theme.gold);yy+=12
@@ -843,6 +872,157 @@ function drawMap(x,y,w,h,now){
   })
   return yy
  },{key:compact,inputTop:top})
+}
+
+// ---------- S03 investigation: site visit and workstation (plan 4B, 4C) ----------
+// The shift keeps running through all of it. sh.place is 'console' (the
+// queue), 'site' (Copperline's parking lot) or 'desk' (the workstation).
+const TRAVEL=8 // seconds of shift time each way, about 11 minutes on the clock
+function newInvestigation(c){
+ if(c?.id!=='S03')return null
+ const seed=debug?.config.seed??(s.followUp?.story===c.index?s.followUp.night:s.night)
+ return {v:variant(seed),have:new Set(['policy']),cited:[],decision:null,wins:[],drag:null,graded:null}
+}
+function travel(){for(let t=0;t<TRAVEL&&!sh.done;t+=.25)update(sh,.25)}
+function syncWorld(){if(sh?.place==='site')world.setWorld(2,0,s.quiet,'Walt Brennan','Parking lot','Walt');else officeWorld()}
+function goSite(){travel();sh.place='site';world.stop();syncWorld();world.reset();world.setStationHandler(siteStation);cue('turn')}
+function goDesk(){if(sh.place==='site')travel();sh.place='desk';officeWorld();cue('turn')}
+function goConsole(){if(sh.place==='site')travel();sh.place='console';officeWorld();cue('turn')}
+function siteStation(i){
+ const inv=sh.inv,v=inv.v
+ if(i===0)open('Walt Brennan · Copperline facilities',(x,y,w)=>{
+  y=P.p('“Found it by bay '+v.bay+' on my '+v.time+' round. I didn’t plug it in. Bagged it and wrote it up, like the poster says.”',x,y,w)
+  for(const l of v.lines.handoff)y=ui.text(l.text,x,y,w,{size:14,family:ui.mono,color:'#9df9eb',lh:1.45})+4
+  const got=inv.have.has('handoff')
+  const [on,ny]=P.btn('takeHandoff',got?'You have the handoff record':'Take the handoff record',x,y+8,w,{kind:got?'':'primary',disabled:got})
+  if(on){inv.have.add('handoff');cue('done');close()}
+  return ny
+ })
+ else open('Evidence bag · by the cone',(x,y,w)=>{
+  y=P.p('A sealed bag sits on top of the cone where Walt left it.',x,y,w)
+  for(const l of v.lines.bag)y=ui.text(l.text,x,y,w,{size:14,family:ui.mono,color:'#9df9eb',lh:1.45})+4
+  const got=inv.have.has('bag')
+  y=P.small('Compare the label and seal with Walt’s handoff record before you take it.',x,y+4,w)
+  const [on,ny]=P.btn('takeBag',got?'Delivered to the lab':'Take it to the lab',x,y+4,w,{kind:got?'':'primary',disabled:got})
+  if(on){inv.have.add('bag');cue('done');close()}
+  return ny
+ })
+}
+function investigationBar(title){
+ topBar('')
+ ui.font(20,700,ui.mono);ctx.fillStyle=theme.text;ctx.textBaseline='top';ctx.fillText(clockAt(sh.t),14,12)
+ const n=queueItems().length,soon=sh.queue.filter(a=>a.type!=='case').map(a=>a.born+a.ttl).sort((a,b)=>a-b)[0]
+ const info=ui.W<560?n+' in queue':title+' · '+n+' in queue'+(soon!=null?' · next deadline '+clockAt(soon):'')
+ const bw=ui.W>=560?150:104,right=ui.W-(debug?110:60)-bw-8
+ if(right>110)ui.text(info,100,15,right-100,{size:14,color:theme.soft})
+ if(ui.button('back',right+4,6,bw,36,sh.place==='site'?'Drive back':'Console',{align:'center',size:14,kind:'primary'}))goConsole()
+ if(debug?debugButton('Escape'):ui.button('menu',ui.W-52,6,44,36,'❚❚',{kind:'quiet',align:'center',key:'Escape'}))menu()
+}
+function drawSite(now){
+ const inv=sh.inv,point=inv.have.has('handoff')?1:0
+ world.setWorld(2,point,s.quiet,'Walt Brennan','Parking lot',point?'USB drive':'Walt')
+ world.setLabels(['Walt','USB drive'])
+ drawHub(now,{bar:()=>investigationBar('Copperline parking lot'),
+  hint:()=>!inv.have.has('handoff')?'Walk to Walt for his handoff record.':!inv.have.has('bag')?'Check the bag by the cone against Walt’s record, then take it to the lab.':'Done here. Drive back and open the workstation.'})
+}
+// The workstation: an in-canvas desktop. Windows open from the dock, can be
+// dragged by the title bar on wide screens, and only the front one takes input.
+const deskApps=[...docs.map(d=>({id:d.id,title:d.title,from:d.from,needs:d.needs})),{id:'finding',title:'Write finding',from:'Submit to Copperline'}]
+function openWin(id){
+ const inv=sh.inv,w=inv.wins.find(x=>x.id===id)
+ if(w){inv.wins=[...inv.wins.filter(x=>x!==w),w];return}
+ const n=inv.wins.length%5
+ inv.wins.push({id,x:24+n*28,y:24+n*24,w:id==='finding'?480:420,h:id==='finding'?600:300})
+}
+function citeRow(id,text,X,yy,W,live){
+ const inv=sh.inv,on=inv.cited.includes(id),h=ui.textHeight(text,W-34,13,400,ui.mono,1.45)+10
+ ui.rect(X,yy,W,h,on?'#3a3320':'#0b1021',6)
+ ui.stroke(X+8,yy+h/2-6,12,12,on?theme.gold:'#5d6d86',3);if(on)ui.rect(X+11,yy+h/2-3,6,6,theme.gold,2)
+ ui.text(text,X+28,yy+5,W-34,{size:13,family:ui.mono,color:on?'#ffe1a2':'#9df9eb',lh:1.45})
+ if(live&&ui.hit('cite'+id,X,yy,W,h,{focusable:true,label:(on?'Uncite: ':'Cite: ')+text})){inv.cited=on?inv.cited.filter(x=>x!==id):[...inv.cited,id];cue('tap')}
+ return yy+h+6
+}
+function winBody(id,X,yy,W,live){
+ const inv=sh.inv,v=inv.v,app=deskApps.find(a=>a.id===id)
+ if(id==='finding'){
+  yy=P.small('Cite the lines that support your call. '+(ui.touch?'Tap':'Click')+' a line in any window to cite it.',X,yy,W)
+  if(!inv.cited.length)yy=P.small('Nothing cited yet.',X,yy,W,theme.amber)
+  for(const c of inv.cited)yy=citeRow(c,lineText(v,c),X,yy,W,live)
+  yy=ui.text('Your call',X,yy+4,W,{size:15,weight:700,color:theme.text})+6
+  decisions.forEach((d,i)=>{const [on,ny]=P.btn('dec'+d.id,(inv.decision===d.id?'● ':'○ ')+d.text,X,yy,W,{selected:inv.decision===d.id});yy=ny;if(on&&live)inv.decision=d.id})
+  const [go,ny]=P.btn('submitInv','Submit finding',X,yy+4,W,{kind:'primary',disabled:!inv.decision||!inv.cited.length})
+  if(go&&live)submitInvestigation()
+  return ny
+ }
+ if(!inv.have.has(app.needs||id))return P.small(app.needs?'Waiting for the drive. Bring it from the lot to the lab first.':'Not collected yet. Get it from '+app.from.toLowerCase()+'.',X,yy,W,theme.amber)
+ yy=P.small(app.from,X,yy,W)
+ for(const l of v.lines[id])yy=citeRow(l.id,l.text,X,yy,W,live)
+ return yy
+}
+function drawDesk(now){
+ const inv=sh.inv
+ investigationBar('Workstation')
+ const wide=ui.W>=760,top=56
+ ui.rect(0,49,ui.W,ui.H-49,'#0c1220',0)
+ ctx.fillStyle='#ffffff0c';for(let gx=12;gx<ui.W;gx+=24)for(let gy=60;gy<ui.H;gy+=24)ctx.fillRect(gx,gy,1,1)
+ // Dock: apps down the left on wide screens, a grid on top otherwise.
+ const dockW=wide?180:ui.W-16,cols=wide?1:3,bh=wide?52:44,bw=(dockW-(cols-1)*6)/cols
+ deskApps.forEach((a,i)=>{
+  const x=8+(i%cols)*(bw+6),y=top+Math.floor(i/cols)*(bh+6),ready=a.id==='finding'||inv.have.has(a.needs||a.id)
+  if(ui.button('app'+a.id,x,y,bw,bh,a.title,{sub:wide?(ready?a.from:'Not available yet'):null,size:wide?14:12,selected:inv.wins.at(-1)?.id===a.id}))openWin(a.id)
+ })
+ const areaX=wide?dockW+16:8,areaY=wide?top:top+Math.ceil(deskApps.length/cols)*(bh+6)+4,areaW=ui.W-areaX-8,areaH=ui.H-areaY-8
+ if(!inv.wins.length){ui.text(wide?'Open a document from the dock. Click any line to cite it in your finding.':'Pick a document above. Tap a line to cite it.',areaX+12,areaY+12,areaW-24,{size:14,color:theme.muted});drawToasts(now);return}
+ // Narrow screens show the front window filling the area.
+ const rect=w=>wide?{x:areaX+Math.max(0,Math.min(w.x,areaW-160)),y:areaY+Math.max(0,Math.min(w.y,areaH-60)),w:Math.min(w.w,areaW),h:Math.min(w.h,areaH)}:{x:areaX,y:areaY,w:areaW,h:areaH}
+ const t=ui.tap,front=inv.wins.at(-1)
+ // A tap on a window behind the front one brings it forward first.
+ if(wide&&t){const fr=rect(front);if(!(t.x>=fr.x&&t.x<=fr.x+fr.w&&t.y>=fr.y&&t.y<=fr.y+fr.h)){const hit=[...inv.wins].reverse().find(w=>{const r=rect(w);return t.x>=r.x&&t.x<=r.x+r.w&&t.y>=r.y&&t.y<=r.y+r.h});if(hit&&hit!==front){openWin(hit.id);ui.tap=null}}}
+ // Drag the front window by its title bar.
+ const p=ui.pointer
+ if(wide&&p&&p.type!=='touch'){
+  const fr=rect(front)
+  if(!inv.drag&&p.sy>=fr.y&&p.sy<=fr.y+30&&p.sx>=fr.x&&p.sx<=fr.x+fr.w-40)inv.drag={id:front.id,dx:p.sx-fr.x,dy:p.sy-fr.y}
+  if(inv.drag?.id===front.id){front.x=p.x-inv.drag.dx-areaX;front.y=p.y-inv.drag.dy-areaY}
+ }else inv.drag=null
+ const shown=wide?inv.wins:[front]
+ shown.forEach(w=>{
+  const live=w===inv.wins.at(-1),r=rect(w),app=deskApps.find(a=>a.id===w.id),was=ui.inert
+  ui.inert=was||!live
+  ui.rect(r.x,r.y,r.w,r.h,theme.panel,8);ui.stroke(r.x,r.y,r.w,r.h,live?'#6f86a8':theme.edge,8)
+  ui.rect(r.x,r.y,r.w,30,live?'#22304a':'#1a2232',8)
+  ui.text(app.title,r.x+12,r.y+7,r.w-60,{size:14,weight:700,color:live?theme.text:theme.muted})
+  if(ui.button('close'+w.id,r.x+r.w-36,r.y+2,32,26,'✕',{kind:'quiet',align:'center',size:13})){inv.wins=inv.wins.filter(x=>x!==w)}
+  ui.scroll('win'+w.id,r.x+12,r.y+38,r.w-24,r.h-46,yy=>winBody(w.id,r.x+12,yy,r.w-24,live)+4)
+  ui.inert=was
+ })
+ drawToasts(now)
+}
+function submitInvestigation(){
+ const inv=sh.inv,a=sh.queue.find(q=>q.type==='case');if(!a)return
+ const g=gradeFinding(inv.v,inv.decision,inv.cited)
+ inv.graded=g
+ closeCase(sh,a,g.right,[inv.decision,...inv.cited])
+ cue(g.right?'done':'held')
+ const call=decisions.find(d=>d.id===g.want).text
+ result={title:sh.caseRow.title,good:g.right,partial:g.rightCall&&!g.right,
+  head:g.right?'Finding accepted.':g.rightCall?'Right call, thin evidence.':'Wrong call.',
+  text:(g.rightCall?'':'The call was: '+call+'. ')+'Key evidence: '+g.hits.length+' of 3 cited.'+(g.missed.length?' Missed: '+g.missed.map(id=>lineText(inv.v,id)).join(' · ')+'.':''),
+  more:g.extra.length?g.extra.length+' other line'+(g.extra.length>1?'s':'')+' cited. They don’t decide this case.':null}
+ sel=a.id;tab='alert';inv.wins=[];sh.place='console';ui.resetScroll('detail')
+}
+function investigationDetail(a,X,yy,W){
+ const inv=sh.inv,c=sh.caseRow,left=1-(sh.t-a.born)/a.ttl
+ yy=P.small((a.followUp?'Follow-up':'Featured case')+' · '+c.id+' · '+clients[c.client].name+' · due '+clockAt(a.born+a.ttl),X,yy,W,theme.gold);ui.bar(X,yy,W,4,left,theme.gold);yy+=12
+ if(a.followUp)yy=P.small(a.followUp.missed?'It ran past its deadline last time.':'Last time: '+(decisions.find(d=>d.id===a.followUp.picked[0])?.text||a.followUp.picked.join(' · '))+'. The evidence is the same tonight. Check it again.',X,yy,W,theme.amber)
+ yy=ui.text(c.title,X,yy,W,{size:20,weight:700,color:theme.text})+6
+ yy=P.p('Femi Adeyemi: “Walt found a USB drive in our lot tonight and bagged it. Can you check it before the branch opens?”',X,yy,W)
+ const steps=[['Meet Walt at the lot for the handoff record',inv.have.has('handoff')],['Check the bag and take the drive to the lab',inv.have.has('bag')],['Review the lab report, threat feed and policy at the workstation',inv.wins.length>0||inv.cited.length>0],['Submit a finding with evidence',!!inv.graded]]
+ for(const [t,done] of steps)yy=P.small((done?'Done · ':'To do · ')+t,X,yy,W,done?theme.mint:theme.soft)
+ yy=P.small('Driving to the lot takes about '+Math.round(TRAVEL/SHIFT*480)+' minutes each way. The queue keeps running.',X,yy,W)
+ let [go,ny]=P.btn('goSite','Drive to Copperline',X,yy+4,W,{kind:inv.have.has('bag')?'':'primary'});yy=ny;if(go)goSite()
+ ;[go,ny]=P.btn('goDesk','Open workstation',X,yy,W,{kind:inv.have.has('bag')?'primary':''});yy=ny;if(go)goDesk()
+ return yy
 }
 
 // ---------- Main loop ----------
