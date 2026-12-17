@@ -581,6 +581,7 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v32 · Some routine alerts have a twin that looks the same but has one fact changed. Check the evidence before you dismiss.',x,y,w,theme.soft)
   y=P.small('v31 · Alerts name different hosts, people, addresses, counts and times each night. The right call stays the same.',x,y,w,theme.soft)
   y=P.small('v30 · A duty rotates in each night beside the queue: a port baseline check, a door and camera log, or a firewall rule review. Flag what breaks the rule.',x,y,w,theme.soft)
   y=P.small('v29 · Review shifts and drills target the oldest cards first. Adjust the limit at Drills or catch up before clocking in.',x,y,w,theme.soft)

@@ -51,7 +51,7 @@ export function createShift({night=1,controls:owned=[],cards,seen={},story=null,
  const active=mix(r,pool).slice(0,count).map((c,i)=>({...c,stage:0,timer:20+i*35+r()*20,beaten:false,hit:false,resolve:2}))
  return {night,r,caseRandom:rng(seed^0x5a92bc61),index,cards,seen,owned:new Set(owned),t:0,done:false,
   focus:6+focusBonus,rep:0,streak:0,best:0,integrity:clients.map(()=>100),trust:clients.map(()=>0),
-  campaigns:active,queue:[],next:1,names:shiftNames(seed^0x3c6ef372),dutyAt:DUTY_AT,dutySeed:seed,noiseAt:25,askAt:review?20:45,review,storyAt:story==null?Infinity:60,story,caseRow,followUp,wall:now,asked:{},
+  campaigns:active,queue:[],next:1,names:shiftNames(seed^0x3c6ef372),variantRandom:rng(Math.imul(seed^0x1b873593,0x9e3779b1)),dutyAt:DUTY_AT,dutySeed:seed,noiseAt:25,askAt:review?20:45,review,storyAt:story==null?Infinity:60,story,caseRow,followUp,wall:now,asked:{},
   stats:{handled:0,right:0,tags:0,tagsRight:0,stopped:0,impacts:0,asked:0,answered:0,caseReplies:0,caseCorrect:0,expired:0,duty:null},
   reviews:[],log:[]}
 }
@@ -72,14 +72,19 @@ function spawnAlert(sh,camp){
  return a
 }
 function spawnNoise(sh){
- const key=pickOne(sh.r,Object.keys(noise)),tpl=noise[key],card=sh.index.get(tpl.tag),text=alertText(tpl,sh.names)
- const a=push(sh,{type:'alert',key,tpl,text,client:tpl.client??Math.floor(sh.r()*clients.length),camp:null,card,ttl:70,choices:conceptChoices(sh.cards,card,sh.r),responses:mix(sh.r,[['fix',...text.fix],['weak',...text.weak],['bad',...text.bad]])})
+ const key=pickOne(sh.r,Object.keys(noise)),base=noise[key],card=sh.index.get(base.tag)
+ // Plan 5B: some routine items have a twin with one fact flipped. Which one
+ // turns up comes from its own stream, so the campaign stream is untouched.
+ const twin=base.twin&&sh.variantRandom()<TWIN_SHARE
+ const tpl=twin?{...base,...base.twin,hidden:{...base.hidden,...base.twin.hidden},twin:undefined}:base,text=alertText(tpl,sh.names)
+ const a=push(sh,{type:'alert',key,twin,tpl,text,client:tpl.client??Math.floor(sh.r()*clients.length),camp:null,card,ttl:70,choices:conceptChoices(sh.cards,card,sh.r),responses:mix(sh.r,[['fix',...text.fix],['weak',...text.weak],['bad',...text.bad]])})
  if(sh.owned.has('siem'))a.revealed.push(Object.keys(tpl.hidden)[0])
 }
 // A client host asks a quick question: a card from the deck, due ones first.
 // Tonight's answers count too. A card answered right is not asked again
 // while others remain, and a missed one waits RETRY seconds for a retry.
 export const RETRY=90
+export const TWIN_SHARE=.4
 function spawnAsk(sh){
  const ids=sh.cards.map((_,i)=>i).filter(i=>{const q=sh.asked[i];return !q||(!q.right&&sh.t-q.at>=RETRY)})
  const due=ids.filter(i=>sh.seen[i]?.due<=sh.wall&&!sh.asked[i]),retry=ids.filter(i=>sh.asked[i]),fresh=ids.filter(i=>!sh.seen[i]?.last&&!sh.asked[i])

@@ -1,7 +1,7 @@
 // About panel logic: the change log with one line per merged pull request,
 // Check for update and Reload. The game draws the panel. BUILD must match
 // cacheName in sw.js.
-export const BUILD='lantern-v31'
+export const BUILD='lantern-v32'
 const REPO='sonusario/night_shift',PREFIX='lantern-'
 export const REPO_URL='https://github.com/sonusario/night_shift',HUB_URL='https://sonusario.github.io/'
 let log=null
