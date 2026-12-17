@@ -110,3 +110,43 @@ assert(game.s.followUp==null)
 assert.equal(game.s.history.at(-1).caseIndex,null)
 assert.equal(game.modals.at(-1).title,'Shift report · night 12')
 console.log('PASS six campaigns on desktop, portrait, landscape and both sides of the layout breakpoint')
+
+// The report, save file and Records must agree about what happened.
+const {submitCase}=await import('../shift.js')
+const {validSave2}=await import('../model.js')
+const startNight=()=>{
+ world.walk(2);tick(90);press('Enter');tick()
+ assert.equal(game.mode,'shift')
+}
+const waitForCase=()=>{
+ while(game.sh.t<61){text.clear();frame(now+=250)}
+ return game.sh.queue.find(a=>a.type==='case')
+}
+const endNight=()=>{press('Escape');tick();clickLabel('End the shift now');tick()}
+press('Enter');tick()
+startNight()
+const missed=waitForCase()
+missed.picked=[game.sh.caseRow.row[4].split(';')[0]]
+assert(!submitCase(game.sh,missed))
+endNight()
+const backup=JSON.parse(saved)
+assert(validSave2(backup,690));assert.equal(backup.followUp.story,2)
+assert.equal(backup.history.at(-1).caseIndex,2)
+assert.deepEqual(backup.followUp.picked,missed.picked)
+press('Enter');tick()
+world.walk(1);tick(100)
+wheel(5000)
+clickLabel('Night 13 · The USB in the Parking Lot')
+assert.equal(game.modals.at(-1).title,'Case review · S03')
+assert(text.has('Needed actions'))
+press('Escape');tick();press('Escape');tick()
+startNight()
+const follow=waitForCase()
+assert.deepEqual(follow.followUp,backup.followUp)
+follow.picked=game.sh.caseRow.row[3].split(';')
+assert(submitCase(game.sh,follow))
+const client=follow.client,before=game.s.trust[client],shift=game.sh
+endNight()
+assert.equal(game.s.trust[client],before+shift.trust[client]+3)
+assert.equal(game.s.story,3);assert.equal(game.s.followUp,null)
+console.log('PASS early exit, pause, S03 case history and next-night recovery')
