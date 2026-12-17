@@ -28,6 +28,8 @@ Match the numbered markers on the Clients map to the campaign list below it. Scr
 
 Every alert shows when you must act. If you miss it, its attacker moves one stage closer and comes back soon. A full fix pushes the attacker back. A partial fix holds them at their current stage for a while. A bad call moves them on at once. On later nights the windows are shorter, so ignored campaigns can reach a client before dawn. The Clients list shows each campaign's next deadline, and the clock stops while a menu is open.
 
+Between campaign alerts, routine items turn up: false alarms and everyday work such as a change with no rollback, a contractor who was never offboarded or a privacy request near its deadline. Each of the 28 exam objectives has at least one queue item and one featured case. [COVERAGE.md](COVERAGE.md) lists them and is regenerated with `node tools/coverage.mjs > COVERAGE.md` (the tests fail when it is stale). After the 40 story cases, the 20 tickets rotate as the nightly case.
+
 Client questions draw on due cards first. A card you answer correctly is not asked again that night while others remain, and a missed card returns after a short wait. Each card gets one grade per shift, and a miss counts over a correct answer. The featured case is due at 05:00. If it's wrong or missed, it returns the next night as a follow-up with your earlier picks shown. Closing the follow-up correctly wins back some trust. If the follow-up also fails, the report shows the right steps and the story moves on.
 
 ## Storage and updates

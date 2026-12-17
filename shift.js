@@ -68,7 +68,7 @@ function spawnAlert(sh,camp){
 }
 function spawnNoise(sh){
  const key=pickOne(sh.r,Object.keys(noise)),tpl=noise[key],card=sh.index.get(tpl.tag)
- const a=push(sh,{type:'alert',key,tpl,client:Math.floor(sh.r()*clients.length),camp:null,card,ttl:70,choices:conceptChoices(sh.cards,card,sh.r),responses:mix(sh.r,[['fix',...tpl.fix],['weak',...tpl.weak],['bad',...tpl.bad]])})
+ const a=push(sh,{type:'alert',key,tpl,client:tpl.client??Math.floor(sh.r()*clients.length),camp:null,card,ttl:70,choices:conceptChoices(sh.cards,card,sh.r),responses:mix(sh.r,[['fix',...tpl.fix],['weak',...tpl.weak],['bad',...tpl.bad]])})
  if(sh.owned.has('siem'))a.revealed.push(Object.keys(tpl.hidden)[0])
 }
 // A client host asks a quick question: a card from the deck, due ones first.

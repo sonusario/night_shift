@@ -53,7 +53,7 @@ assert.equal(manifest.id,'/night_shift/')
 for(const icon of manifest.icons)assert(read(icon.src))
 const files=read('sw.js').split('\n')[1].match(/'\.\/[^']+'/g)
 for(let f of files)assert(read(f.slice(3,-1)))
-for(const file of fs.readdirSync('.'))if(!file.startsWith(".")&&!file.endsWith('.md')&&!['sw.js','test.mjs','tests','LICENSE'].includes(file))assert(files.includes("'./"+file+"'"))
+for(const file of fs.readdirSync('.'))if(!file.startsWith(".")&&!file.endsWith('.md')&&!['sw.js','test.mjs','tests','tools','LICENSE'].includes(file))assert(files.includes("'./"+file+"'"))
 console.log('PASS',scenes.length,'cases,',cards.length,'prompts,',Object.keys(layouts).length,'assignment boards,',Object.keys(decisions).length,'story decisions, all five exam domains, scheduling and PWA assets')
 const world=read('world.js')
 for(const name of ['walk','setWorld','reset','step','closest'])assert(world.includes('export function '+name+'('))
@@ -252,3 +252,17 @@ console.log('PASS night queue: alert tags resolve, nights 1, 3 and 6 play to the
 // Run the game loop with its own window and clock, isolated from simulation tests.
 import {execFileSync} from 'node:child_process'
 execFileSync(process.execPath,['tests/controls.mjs'],{stdio:'inherit'})
+
+// Plan 2D: every objective turns up in the queue and in a case, and
+// COVERAGE.md matches the data.
+{
+ const {out,choiceProblems,tagProblems}=await import('./tools/coverage.mjs')
+ assert.deepEqual(choiceProblems,[]);assert.deepEqual(tagProblems,[])
+ for(const r of out){
+  assert(r.alertKeys.length+r.noiseKeys.length,'objective '+r.o+' has a queue item')
+  assert(r.story.length+r.tickets.length,'objective '+r.o+' has a case')
+  assert.deepEqual(r.unlinked,[],'objective '+r.o+' cards link to a scene')
+ }
+ execFileSync(process.execPath,['tools/coverage.mjs','--check'],{stdio:'inherit'})
+ console.log('PASS coverage: all',out.length,'objectives appear in the queue and in a case, and COVERAGE.md is current')
+}
