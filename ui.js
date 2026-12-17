@@ -3,6 +3,8 @@
 // click or key that arrived since the last frame. Text is drawn at device
 // resolution so it stays sharp while the pixel art scales up.
 
+import {gamepads} from './input.js'
+
 export const theme={bg:'#0c101a',panel:'#141b29',raised:'#1b2435',edge:'#2a3549',line:'#344157',text:'#eef3ff',soft:'#c1cadd',muted:'#a3afc3',gold:'#ffca68',mint:'#6ae6cc',red:'#ff8f7d',amber:'#ffb454',ink:'#211a10'}
 const sans='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',mono='ui-monospace,"SF Mono",Menlo,Consolas,monospace'
 
@@ -17,6 +19,9 @@ export function createUI(canvas,live){
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  }
  resize();addEventListener('resize',resize)
+ ui.device=ui.touch?'touch':'mouse'
+ ui.poll=gamepads(ui)
+ ui.hint=(keys,pad,touch,mouse=touch)=>({keyboard:keys,gamepad:pad,touch,mouse})[ui.device]
 
  // Pointer: a short press is a tap; a longer move is a drag (scroll or walk).
  // Several fingers can be down at once (hold the pad, tap Use). ui.pointer
@@ -25,6 +30,8 @@ export function createUI(canvas,live){
  canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'&&e.button!==0)return
   if(e.pointerType==='touch')ui.touch=true
+  ui.device=e.pointerType==='mouse'?'mouse':'touch'
+  ui.focus=null
   canvas.setPointerCapture?.(e.pointerId)
   const p={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now(),moved:false,id:e.pointerId,type:e.pointerType}
   ui.pointers.set(e.pointerId,p);if(!ui.pointer)ui.pointer=p
@@ -78,13 +85,16 @@ export function createUI(canvas,live){
  },{passive:false})
  addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return
-  if(e.repeat&&(e.key==='Enter'||e.key===' '||e.key==='Escape'))return
+  if(e.repeat&&!['Tab','PageDown','PageUp','Backspace'].includes(e.key)&&!e.key.startsWith('Arrow'))return
+  ui.device='keyboard'
   ui.keysDown.add(e.key.toLowerCase());ui.keysTapped.add(e.key.toLowerCase())
-  if(['Tab','Enter',' ','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)||/^[1-9]$/.test(e.key))e.preventDefault()
-  ui.key=e.key;ui.shift=e.shiftKey
+  if(['Tab','Enter',' ','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Backspace','PageUp','PageDown','/'].includes(e.key)||/^[1-9]$/.test(e.key))e.preventDefault()
+  ui.key=e.key.length===1?e.key.toLowerCase():e.key;ui.shift=e.shiftKey
  })
  addEventListener('keyup',e=>ui.keysDown.delete(e.key.toLowerCase()))
+ addEventListener('focus',()=>{ui.blurred=false})
  addEventListener('blur',()=>{
+  ui.blurred=true
   ui.keysDown.clear();ui.keysTapped.clear();ui.pointers.clear()
   ui.pointer=ui.mouseDrag=ui.tap=ui.key=ui.fling=ui.swipe=null
   ui.cancelWalk=true
@@ -92,6 +102,8 @@ export function createUI(canvas,live){
  function scrollAt(x,y){for(const s of ui.scrolls.values())if(s.live&&x>=s.x&&x<=s.x+s.w&&y>=s.inputTop&&y<=s.y+s.h)return s;return null}
 
  ui.begin=()=>{
+  ui.activate=ui.nextAction;ui.nextAction=null;ui.layer=undefined
+  ui.previous=ui.regions.filter(r=>r.focusable)
   ctx.setTransform(ui.dpr,0,0,ui.dpr,0,0);ui.regions=[];ui.clip=null;ui.oy=0
   for(const s of ui.scrolls.values())s.live=false
   ctx.fillStyle=theme.bg;ctx.fillRect(0,0,ui.W,ui.H)
@@ -99,10 +111,23 @@ export function createUI(canvas,live){
  // Keyboard focus moves through this frame's focusable widgets in order.
  ui.end=()=>{
   const list=ui.regions.filter(r=>r.focusable)
-  if(ui.key==='Tab'&&list.length){
-   let i=list.findIndex(r=>r.id===ui.focus);i=ui.shift?(i<=0?list.length-1:i-1):(i+1)%list.length
-   const item=list[i],scroll=item.scroll
-   ui.focus=item.id;ui.key=null
+  if(ui.key==='PageUp'||ui.key==='PageDown'){
+   const scroll=list.find(r=>r.id===ui.focus)?.scroll||[...ui.scrolls.values()].reverse().find(s=>s.live&&s.content>s.h)
+   if(scroll){setOffset(scroll,scroll.offset+(ui.key==='PageUp'?-1:1)*scroll.h*.8);ui.focus=null}
+  }
+  // A pane shortcut can reveal controls that didn't exist last frame.
+  let item
+  if(ui.focusFirst){
+   item=list.find(r=>ui.focusFirst.test(r.id))
+   ui.focusFirst=null;ui.focus=null
+  }else if(ui.key==='Tab'&&list.length){
+   const i=list.findIndex(r=>r.id===ui.focus)
+   item=list[ui.shift?(i<=0?list.length-1:i-1):(i+1)%list.length]
+   ui.key=null
+  }
+  if(item){
+   const scroll=item.scroll
+   ui.focus=item.id
    if(scroll){
     const above=item.y-scroll.y-3,below=item.y+item.h-scroll.y-scroll.h+3
     if(above<0||item.h>=scroll.h)setOffset(scroll,scroll.offset+above)
@@ -114,7 +139,7 @@ export function createUI(canvas,live){
   ui.cursor(list)
  }
  ui.cursor=()=>{
-  const h=ui.hover,over=h&&ui.regions.some(r=>r.act&&h.x>=r.x&&h.x<=r.x+r.w&&h.y>=r.y&&h.y<=r.y+r.h)
+  const h=ui.hover,over=h&&ui.regions.some(r=>r.act&&(!r.scroll||h.y>=r.scroll.y&&h.y<r.scroll.y+r.scroll.h)&&h.x>=r.x&&h.x<=r.x+r.w&&h.y>=r.y&&h.y<=r.y+r.h)
   canvas.style.cursor=over?'pointer':'default'
  }
  ui.consumeKey=k=>{if(ui.key===k){ui.key=null;return true}return false}
@@ -122,13 +147,14 @@ export function createUI(canvas,live){
 
  function inClip(x,y){const c=ui.clip;return !c||(x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h)}
  // A clickable area. Returns true when activated this frame.
- ui.hit=(id,x,y,w,h,{key,focusable=true}={})=>{
+ ui.hit=(id,x,y,w,h,{key,focusable=true,label=id}={})=>{
   y+=ui.oy
-  const r={id,x,y,w,h,scroll:ui.clip,focusable:focusable&&!ui.inert,act:!ui.inert};ui.regions.push(r)
+  const r={id,x,y,w,h,label,key,layer:ui.layer,scroll:ui.clip,focusable:focusable&&!ui.inert,act:!ui.inert};ui.regions.push(r)
   if(ui.inert)return false
   const t=ui.tap
   if(t&&t.x>=x&&t.x<=x+w&&t.y>=y&&t.y<=y+h&&inClip(t.x,t.y)){ui.tap=null;ui.focus=null;return true}
-  if(key&&ui.key===key){ui.key=null;return true}
+  if(ui.activate===id){ui.activate=null;return true}
+  if(key&&ui.key===key&&(!ui.focus||!['Enter',' '].includes(key))){ui.key=null;return true}
   if(ui.focus===id&&(ui.key==='Enter'||ui.key===' ')){ui.key=null;return true}
   return false
  }
@@ -160,8 +186,8 @@ export function createUI(canvas,live){
  ui.textHeight=(text,w,size=15,weight=400,family=sans,lh=1.4)=>ui.wrap(text,w,size,weight,family).length*Math.round(size*lh)
 
  // Buttons. kind: 'primary' (gold), 'quiet' (no fill), default (raised).
- ui.button=(id,x,y,w,h,label,{kind='',key,disabled=false,selected=false,size=15,align='left',sub}={})=>{
-  const on=!disabled&&ui.hit(id,x,y,w,h,{key,focusable:!disabled})
+ ui.button=(id,x,y,w,h,label,{kind='',key,disabled=false,selected=false,size=15,align='left',sub,description}={})=>{
+  const on=!disabled&&ui.hit(id,x,y,w,h,{key,focusable:!disabled,label:description||label})
   const hov=!disabled&&ui.hovered(x,y,w,h),foc=ui.focused(id)
   const fill=kind==='danger'?(hov?'#672f37':'#462731'):kind==='primary'?(hov?'#ffe0a0':theme.gold):selected?'#173636':kind==='quiet'?(hov?'#ffffff10':'transparent'):hov?'#26354a':theme.raised
   ui.rect(x,y,w,h,fill)
@@ -173,7 +199,7 @@ export function createUI(canvas,live){
   let ty=y+(h-total)/2
   ui.font(size,600);ctx.fillStyle=color;ctx.textBaseline='top';ctx.textAlign=align
   for(const l of lines){ctx.fillText(l,align==='center'?x+w/2:x+pad,ty+ui.oy);ty+=lh}
-  if(sub){ui.font(Math.round(size*.85),400);ctx.fillStyle=kind==='primary'?'#5a4520':theme.muted;ctx.fillText(sub,align==='center'?x+w/2:x+pad,ty+ui.oy)}
+  if(sub){ui.font(Math.round(size*.85),400);ctx.fillStyle=kind==='primary'?'#5a4520':theme.muted;ctx.fillText(sub,align==='center'?x+w/2:x+pad,ty+ui.oy,tw)}
   ctx.textAlign='left'
   return on
  }

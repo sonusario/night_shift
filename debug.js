@@ -27,7 +27,8 @@ function number({ui,P,open,close},title,current,min,max,apply){
  })
 }
 
-const resources=p=>p.rep+' rep · '+p.controls.length+' controls · '+p.reviews+' reviews'
+const count=(n,unit)=>n+' '+unit+(n===1?'':'s')
+const resources=p=>p.rep+' rep · '+count(p.controls.length,'control')+' · '+count(p.reviews,'review')
 export function editProgress(env,p,shift=null,draft=null){
  const {ui,P,open,close,normal}=env
  open('Edit progress',(x,y,w)=>{
@@ -123,9 +124,10 @@ export function debugSetup(env,config,launch){
   }
   const p=next.profile,usb=next.story===2
   y=P.small('TEMPORARY SESSION   /   SAVE PROTECTED',x,y,w,theme.mint)
-  y=P.small('Test a copy of your progress. Exit to discard edits and resume your game.',x,y,w,theme.soft)
+  y=P.small('Time starts paused. Exit discards your edits.',x,y,w,theme.soft)
   button('choose',sceneName(next.story),picker,{selected:true,sub:'Choose a story case, ticket or free shift'})
-  y=P.small(usb?'S03 is the only site visit. Collect evidence in the lot or skip to the lab.':next.story==null?'Practice the live queue without a featured case.':(next.story>=40?'Ticket':'Story case')+' · review the evidence and choose actions at the console.',x,y,w)
+  y=P.small(usb?'Collect evidence in the lot or skip to the lab.':next.story==null?'Practice the live queue without a featured case.':(next.story>=40?'Ticket':'Story case')+' · review the evidence and choose actions at the console.',x,y,w)
+  if(!usb)y=P.small('Choose S03 for the parking lot and workstation.',x,y,w,theme.mint)
   const bw=(w-8)/2
   if(ui.button('night',x,y,bw,44,'Night '+p.night,{size:14}))number(env,'Set night',p.night,1,99999,n=>p.night=n)
   if(ui.button('seed',x+bw+8,y,bw,44,'Seed '+next.seed,{size:13}))number(env,'Set seed',next.seed,1,4294967295,n=>next.seed=n)
@@ -150,8 +152,11 @@ export function debugSetup(env,config,launch){
   }
   y=P.small('START AT',x,y+2,w,theme.mint)
   if(next.story!=null)button('direct','Open featured case',()=>launch(next,'case'),{kind:'primary'})
-  button('begin','Start paused shift',()=>launch(next,'shift'),{kind:next.story==null?'primary':''})
-  button('office','Open debug office',()=>launch(next,'office'))
+  const paired=bw>=160
+  if(ui.button('begin',x,y,paired?bw:w,44,'Start paused shift',{size:14,kind:next.story==null?'primary':''}))launch(next,'shift')
+  if(!paired)y+=52
+  if(ui.button('office',paired?x+bw+8:x,y,paired?bw:w,44,'Open debug office',{size:14}))launch(next,'office')
+  y+=52
   if(usb){
    button('lot','Visit parking lot',()=>launch(next,'site'))
    button('lab','Open S03 workstation',()=>launch(next,'desk'),{sub:'Handoff and evidence bag supplied'})

@@ -40,16 +40,19 @@ function grade(id,g){s.seen[id]=schedule(s.seen[id],g);s.reviews++}
 // A panel is {title, draw(x,y,w) → bottom y, closable}. The top one gets input.
 const modals=[]
 let panelSeq=0
-function open(title,draw,opts={}){const m={title,draw,id:'p'+(panelSeq++),closable:true,...opts};modals.push(m);cue('open');return m}
-function close(){const m=modals.pop();if(m)ui.scrolls.delete(m.id);m?.onClose?.()}
+function open(title,draw,opts={}){ui.focus=null;const m={title,draw,id:'p'+(panelSeq++),closable:true,...opts};modals.push(m);cue('open');return m}
+function close(){ui.focus=null;const m=modals.pop();if(m)ui.scrolls.delete(m.id);m?.onClose?.()}
 function replace(title,draw,opts){modals.pop();return open(title,draw,opts)}
 function drawModal(){
  const m=modals.at(-1);if(!m)return
+ ui.layer=m.id
  ctx.fillStyle='#040812cc';ctx.fillRect(0,0,ui.W,ui.H)
  const w=Math.min(ui.W-16,620),h=Math.min(ui.H-16,760),x=(ui.W-w)/2,y=(ui.H-h)/2
  ui.rect(x,y,w,h,theme.panel,14);ui.stroke(x,y,w,h,theme.edge,14)
  ui.font(17,700);ctx.fillStyle=theme.text;ctx.textBaseline='top'
- ctx.fillText(debug?'DEBUG · '+m.title:m.title,x+18,y+16,w-80)
+ ctx.fillText(debug?'DEBUG · '+m.title:m.title,x+18,y+7,w-80)
+ ui.font(11,500);ctx.fillStyle=theme.muted
+ ctx.fillText(ui.hint('Tab select    Enter confirm    Esc back    / actions','D-pad select    A confirm    B back    Y actions','Tap to select    ·    Swipe to scroll','Click to select    ·    / shortcuts'),x+18,y+32,w-76)
  if(m.closable&&ui.button('close',x+w-54,y+8,44,36,'✕',{kind:'quiet',align:'center',key:'Escape'}))return close()
  ctx.fillStyle=theme.edge;ctx.fillRect(x,y+52,w,1)
  ui.scroll(m.id,x+18,y+60,w-36,h-70,top=>m.draw(x+18,top,w-36)+16)
@@ -76,7 +79,7 @@ function heldDir(){
  const k={has:x=>ui.keysDown.has(x)||ui.keysTapped.has(x)}
  const dx=Number(k.has('d')||k.has('arrowright'))-Number(k.has('a')||k.has('arrowleft'))
  const dy=Number(k.has('s')||k.has('arrowdown'))-Number(k.has('w')||k.has('arrowup'))
- return dx||dy?[dx,dy]:null
+ return dx||dy?[dx,dy]:ui.stick
 }
 
 const directions=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]]
@@ -184,7 +187,7 @@ function drawHub(now,view=null){
  else{
   topBar('Night '+s.night+(debug?'':' · '+rank()))
   ui.font(14,600);ctx.fillStyle=theme.gold;ctx.textAlign='right';ctx.fillText(s.rep+(debug?' rep':' reputation'),ui.W-(debug?106:64),17);ctx.textAlign='left'
-  if(debug?debugButton('m'):ui.button('menu',ui.W-52,6,44,36,'☰',{kind:'quiet',align:'center',key:'m'}))menu()
+  if(debug?debugButton('m'):ui.button('menu',ui.W-60,6,54,36,ui.hint('M','Start','☰'),{kind:'quiet',align:'center',size:14,key:'m',description:'Open menu'}))menu()
  }
  const padH=touch&&portrait?190:0,hintH=52
  const pad=touch?padLayout(portrait,padH):null
@@ -232,11 +235,15 @@ function drawHub(now,view=null){
   ctx.fillStyle=l.objective?theme.ink:l.near?theme.mint:'#f1f6ff';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(l.text,bx+tw/2,by+h/2+1);ctx.textAlign='left';ctx.textBaseline='top'
   ctx.beginPath();ctx.moveTo(x-5,by+h);ctx.lineTo(x+5,by+h);ctx.lineTo(x,by+h+6);ctx.fillStyle=l.objective?theme.gold:'#b9c8dd';ctx.fill()
   ctx.globalAlpha=1
-  if(ui.hit('st'+i,bx-3,by-3,tw+6,h+8))useStation(i)
+  if(ui.focused('st'+i))ui.stroke(bx-2,by-2,tw+4,h+4,theme.mint,8,2)
+  if(ui.hit('st'+i,bx-3,by-3,tw+6,h+8,{label:'Walk to '+l.text}))useStation(i)
  })
  // Hint line.
  const hy=ay+ah+8,d=due().length
  if(view)ui.text(view.hint(),left+10,hy,right-left-20,{size:14,color:theme.muted,align:'center'})
+ else if(ui.device==='gamepad'||ui.device==='keyboard'){
+  ui.text(ui.hint('WASD move · E use · 1–5 stations · M menu · / shortcuts','Left stick moves · X uses · D-pad selects · A confirms · Start opens menu',''),left+10,hy,right-left-20,{size:13,color:theme.mint,align:'center'})
+ }
  else ui.text(s.night===1&&!s.history.length?'Walk to Priya for your briefing, then to the console to start your first shift.':'Console: start the shift. Whiteboard: deploy controls. Desk: drills'+(d?' ('+d+' due)':'')+'.',left+10,hy,right-left-20,{size:14,color:theme.muted,align:'center'})
  if(pad)drawPad(pad,dir,portrait)
  const t=ui.tap
@@ -270,7 +277,7 @@ function briefing(){
    if(s.followUp)y=P.p('“'+(s.followUp.missed?'We never got to this one last night.':'Last night’s change at '+clients[c.client].short+' went in wrong.')+' It’s back in the queue. Get it right this time.”',x,y,w)
    y=P.p(c.title+(c.summary&&c.summary!==c.title?'. '+c.summary:'')+'.',x,y,w)}
   if(c?.ticket&&!debug)y=P.small('The story cases are done. Each night brings one of the open tickets instead.',x,y,w)
-  const [on,ny]=P.btn('go','Got it',x,y+6,w,{kind:'primary'});if(on)close();return ny
+  const [on,ny]=P.btn('go','Got it',x,y+6,w,{kind:'primary',key:'Enter'});if(on)close();return ny
  })
 }
 function shiftIntro(){
@@ -435,6 +442,9 @@ function menu(){
    y=next
    if(start)configureDebug()
   }
+  const [help,afterHelp]=P.btn('help','Controls and shortcuts',x,y,w)
+  y=afterHelp
+  if(help)shortcuts()
   const toggle=(id,t,k)=>{
    const [on,ny]=P.btn(id,t+(s[k]?': on':': off'),x,y,w);y=ny
    if(!on)return
@@ -468,11 +478,18 @@ function menu(){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v20 · Client profiles open in place. Featured cases pause the shift. Edit a debug copy or press / for shortcuts.',x,y,w,theme.soft)
   y=P.small('v17 · Select a client to see trust, integrity and related work. Urgent items stay visible.',x,y,w,theme.soft)
   y=P.small('v16 · Start fresh with a full reset or test any case in a temporary debug session.',x,y,w,theme.soft)
   y=P.small('v14 · We reset Reduce motion to off once. Instant travel is now a separate option and starts off too.',x,y,w,theme.soft)
   if(!log||!log.length)y=P.small(log?'Loading…':'Couldn’t load the change log.',x,y,w)
-  else for(const [date,url,text] of log){ui.font(13,400);ctx.fillStyle=theme.muted;ctx.textBaseline='top';ctx.fillText(date,x,y+ui.oy);const ny=ui.text(text,x+92,y,w-92,{size:13,color:theme.mint});if(ui.hit('log'+url,x+92,y,w-92,ny-y,{focusable:false}))window.open(url,'_blank','noopener');y=ny+6}
+  else for(const [date,url,text] of log){
+   ui.font(13,400);ctx.fillStyle=theme.muted;ctx.textBaseline='top';ctx.fillText(date,x,y+ui.oy)
+   const ny=ui.text(text,x+92,y,w-92,{size:13,color:theme.mint})
+   if(ui.focused('log'+url))ui.stroke(x+90,y,w-90,ny-y,theme.mint,4)
+   if(ui.hit('log'+url,x+92,y,w-92,ny-y,{label:date+' · '+text}))window.open(url,'_blank','noopener')
+   y=ny+6
+  }
   return y
  })
 }
@@ -714,8 +731,11 @@ function drawShift(now){
  const right=ui.W-(debug?110:70),streak=sh.streak>=3&&right>=400
  if(streak){ctx.fillStyle=theme.text;ctx.fillText('Streak '+sh.streak+' · ×'+mult(sh),262,16)}
  const bx=streak?390:270
- if(right>bx+30)ui.bar(bx,21,right-bx,5,sh.t/SHIFT,'#4b5d80')
- if(debug?debugButton('Escape'):ui.button('menu',ui.W-52,6,44,36,'❚❚',{kind:'quiet',align:'center',key:'Escape'}))menu()
+ if(right-bx>280&&['gamepad','keyboard'].includes(ui.device)){
+  ui.font(13,500);ctx.fillStyle=theme.muted
+  ctx.fillText(ui.hint('Q Queue    R Alert    C Clients    / Actions','LB / RB panes    A select    B back    Y actions',''),bx,16,right-bx)
+ }else if(right>bx+30)ui.bar(bx,21,right-bx,5,sh.t/SHIFT,'#4b5d80')
+ if(debug?debugButton('Escape'):pauseButton())menu()
  const wide=ui.W>=760,top=56
  if(wide){
   const mw=Math.min(340,Math.max(250,ui.W*.27)),qw=Math.min(340,Math.max(250,ui.W*.27))
@@ -743,7 +763,7 @@ function queueItems(){
 const liveTrust=i=>Math.max(0,Math.min(100,s.trust[i]+sh.trust[i]))
 function clientProfile(i){
  const c=clients[i],items=sh.queue.filter(a=>a.client===i),groups=sh.campaigns.filter(k=>k.client===i)
- const urgentCount=items.filter(urgent).length
+ const urgentCount=items.filter(urgent).length,priorFocus=ui.focus
  open('Client profile',(x,y,w)=>{
   y=P.h(c.name,x,y,w)
   y=P.p('Contact · '+c.host,x,y,w)
@@ -751,7 +771,7 @@ function clientProfile(i){
   for(const [j,[name,n]] of [['Trust',liveTrust(i)],['Integrity',sh.integrity[i]]].entries()){
    const X=x+j*(bw+12),color=n>=70?theme.mint:n>=40?theme.amber:theme.red
    ui.rect(X,y,bw,62,theme.raised)
-   ui.text(name+' '+pct(n),X+10,y+10,bw-20,{size:14,weight:700,color})
+   ui.text(name+' '+pct(n),X+10,y+10,bw-20,{size:bw<140?12:14,weight:700,color})
    ui.bar(X+10,y+39,bw-20,5,n/100,color)
   }
   y+=74
@@ -774,7 +794,7 @@ function clientProfile(i){
   const [filter,bottom]=P.btn('viewQueue','View filtered queue',x,end,w)
   if(filter){close();filterClient(i)}
   return P.small('Filtering also shows urgent items from other clients.',x,bottom,w)
- })
+ },{onClose:()=>{ui.focus=priorFocus}})
 }
 function filterClient(i){
  sh.clientFilter=i;tab='queue';sel=result=null
@@ -804,7 +824,7 @@ function drawQueue(x,y,w,h){
  ui.scroll('queue',x+8,top,w-16,h-(top-y)-8,yy=>{
   if(!rows.length)return ui.text(client?'No open items for '+client.short+'. Urgent items from other clients will appear here.':'Quiet for now. New alerts appear here.',x+12,yy,w-24,{size:14,color:theme.muted})
   for(const {a,title,sub,ih} of rows){
-   if(ui.button('q'+a.id,x+8,yy,w-16,ih,'',{selected:sel===a.id})){sel=a.id;result=null;tab='alert';ui.resetScroll('detail')}
+   if(ui.button('q'+a.id,x+8,yy,w-16,ih,'',{selected:sel===a.id,description:clients[a.client].short+' · '+title})){sel=a.id;result=null;tab='alert';ui.resetScroll('detail')}
    ui.rect(x+8,yy,4,ih,urgent(a)?theme.red:kindColor(a),2)
    const end=ui.text(title,x+22,yy+8,w-44,{size:15,weight:600,color:theme.text})
    ui.text(sub,x+22,end+3,w-44,{size:12,color:urgent(a)?theme.red:theme.muted})
@@ -816,9 +836,9 @@ function drawQueue(x,y,w,h){
 }
 function drawDetail(x,y,w,h,now){
  const a=sh.queue.find(q=>q.id===sel),paused=a?.type==='case'
- let top=panel(x,y,w,h,paused?'Featured case':'Alert')
+ let top=panel(x,y,w,h,paused?(w<260?'Case':'Featured case'):'Alert')
  if(paused||ui.W<760){
-  if(ui.button('returnQueue',x+w-123,y+5,115,38,'Back to queue',{size:13,align:'center'}))backToQueue()
+  if(ui.button('returnQueue',x+w-132,y+5,124,38,'Back to queue',{size:13,align:'center'}))backToQueue()
   top=y+50
  }
  ui.scroll('detail',x+14,top,w-28,h-(top-y)-10,yy=>{
@@ -910,7 +930,7 @@ function drawMap(x,y,w,h,now){
    const integ=sh.integrity[i],col=integ>70?theme.mint:integ>40?theme.amber:theme.red
    const flash=sh.flash?.[i]&&now-sh.flash[i]<900&&!s.quiet
    const id='client'+i,left=px-chip/2,active=sh.clientFilter===i
-   if(ui.hit(id,left,py-20,chip,40))clientProfile(i)
+   if(ui.hit(id,left,py-20,chip,40,{label:'Profile · '+c.name}))clientProfile(i)
    const over=ui.hovered(left,py-20,chip,40)
    ui.rect(left,py-15,chip,30,flash?'#5a1f1f':active?'#173636':over?'#26354a':theme.raised,6)
    ui.stroke(left,py-15,chip,30,active?theme.mint:over?theme.soft:theme.line,6)
@@ -947,7 +967,7 @@ function drawMap(x,y,w,h,now){
    const left=x+38,space=w-58,client=clients[k.client].name,caption=k.type+' · '+status
    const height=11+ui.textHeight(k.actor,space,14,700)+ui.textHeight(client,space,13)+ui.textHeight(caption,space,12)
    const id='campaign'+i
-   if(ui.button(id,x+9,yy+1,w-20,height-2,'',{kind:sh.clientFilter===k.client?'':'quiet',selected:sh.clientFilter===k.client}))clientProfile(k.client)
+   if(ui.button(id,x+9,yy+1,w-20,height-2,'',{kind:sh.clientFilter===k.client?'':'quiet',selected:sh.clientFilter===k.client,description:k.actor+' · '+client}))clientProfile(k.client)
    if(i)ui.rect(x+14,yy,w-34,1,theme.edge,0)
    badge(i,x+22,yy+15,color)
    yy=ui.text(k.actor,left,yy+5,space,{size:14,weight:700,color:theme.text})
@@ -1002,7 +1022,7 @@ function investigationBar(title){
  ui.font(13,600);ctx.fillStyle=theme.mint
  ctx.fillText(info,right<150?14:96,right<150?31:16,right<150?74:right-98)
  if(ui.button('back',right+4,6,bw,36,sh.place==='site'?'Drive back':'Console',{align:'center',size:14,kind:'primary'}))goConsole()
- if(debug?debugButton('Escape'):ui.button('menu',ui.W-52,6,44,36,'❚❚',{kind:'quiet',align:'center',key:'Escape'}))menu()
+ if(debug?debugButton('Escape'):pauseButton())menu()
 }
 function drawSite(now){
  const inv=sh.inv,point=inv.have.has('handoff')?1:0
@@ -1025,6 +1045,7 @@ function citeRow(id,text,X,yy,W,live){
  ui.rect(X,yy,W,h,on?'#3a3320':'#0b1021',6)
  ui.stroke(X+8,yy+h/2-6,12,12,on?theme.gold:'#5d6d86',3);if(on)ui.rect(X+11,yy+h/2-3,6,6,theme.gold,2)
  ui.text(text,X+28,yy+5,W-34,{size:13,family:ui.mono,color:on?'#ffe1a2':'#9df9eb',lh:1.45})
+ if(live&&ui.focused('cite'+id))ui.stroke(X,yy,W,h,theme.gold,6,2)
  if(live&&ui.hit('cite'+id,X,yy,W,h,{focusable:true,label:(on?'Uncite: ':'Cite: ')+text})){inv.cited=on?inv.cited.filter(x=>x!==id):[...inv.cited,id];cue('tap')}
  return yy+h+6
 }
@@ -1114,13 +1135,107 @@ function investigationDetail(a,X,yy,W){
  return yy
 }
 
+// Offer every current action a keyboard shortcut, including controls below
+// the fold. Freeze the list until dismissal, then activate its original ID
+// through normal hit testing. Disabled and background controls never enter it.
+function shortcuts(){
+ const layer=modals.at(-1)?.id
+ const actions=ui.previous.filter(r=>r.layer===layer)
+ if(!actions.length)return
+ let prefix=''
+ const code=i=>actions.length<=26?String.fromCharCode(97+i):
+  String.fromCharCode(97+Math.floor(i/26),97+i%26)
+ const run=id=>{close();ui.nextAction=id}
+ const panel=open('Controls and shortcuts',(x,y,w)=>{
+  if(ui.key?.match(/^[a-z]$/)){
+   ui.keysDown.delete(ui.key)
+   const letters=prefix+ui.key;ui.key=null
+   const i=actions.findIndex((_,i)=>code(i)===letters)
+   if(i>=0){run(actions[i].id);return y}
+   prefix=actions.some((_,i)=>code(i).startsWith(letters))?letters:''
+   ui.resetScroll(panel.id)
+  }
+  y=P.p(ui.hint('Type the letters beside an action, or use Tab and Enter.','Use the D-pad to choose an action. Press A to confirm and B to return.','Choose an action below.'),x,y,w)
+  y=P.small(ui.device==='gamepad'?'Left stick moves. X uses a station. LB and RB switch panes. Triggers scroll. Start pauses. Y opens this list.':'WASD moves. E uses a station. Q, R and C open Queue, Alert and Clients. Page Up and Down scroll. Esc pauses or closes. / opens this list.',x,y,w)
+  actions.forEach((a,i)=>{
+   const keys=code(i)
+   if(!keys.startsWith(prefix))return
+   const title=a.label==='✕'?'Close':a.label
+   const [on,end]=P.btn('shortcut'+i,keys.toUpperCase()+'  ·  '+title,x,y,w)
+   y=end
+   if(on)run(a.id)
+  })
+  return y
+ })
+ panel.shortcuts=true
+}
+function commands(){
+ const m=modals.at(-1),walk=!m&&(mode==='hub'||sh?.place==='site')
+ const k=ui.key
+ if(!k)return
+ if(k==='/'||k==='?'){
+  ui.key=null
+  if(m?.shortcuts)close();else shortcuts()
+  return
+ }
+ if(k==='Pause'||k==='m'&&!m){
+  ui.key=null
+  if(m){if(m.closable)close()}else menu()
+  return
+ }
+ if(k==='Back'||k==='Backspace'&&!m){
+  ui.key=null
+  if(m){if(m.closable)close()}
+  else if(mode==='hub')menu()
+  else if(sh.place!=='console')goConsole()
+  else if(sel!=null||result||tab!=='queue')backToQueue()
+  else menu()
+  return
+ }
+ if(k.startsWith('Arrow')&&(!walk||ui.device==='gamepad')){
+  ui.key='Tab';ui.shift=k==='ArrowLeft'||k==='ArrowUp'
+  return
+ }
+ if(m)return
+ if(walk){
+  if(heldDir())ui.focus=null
+  if(/^[1-5]$/.test(k)){ui.key=null;useStation(Number(k)-1)}
+  return
+ }
+ if(sh.place==='desk'){
+  if(/^[1-6]$/.test(k)){ui.key=null;openWin(deskApps[Number(k)-1].id)}
+  return
+ }
+ const tabs=['queue','alert','map']
+ const dest={q:'queue',r:'alert',c:'map'}[k]||
+  (k==='['||k===']'?tabs[(tabs.indexOf(tab)+(k==='['?2:1))%3]:null)
+ if(dest){
+  ui.key=null;tab=dest
+  if(dest==='queue'&&ui.W>=760)backToQueue()
+  ui.focusFirst={queue:/^q\d/,map:/^client\d/,alert:/^(tool|a\d|t\d|r\d|k\d|goSite|nextq|returnQueue)/}[dest]
+  ui.resetScroll({map:'clients',alert:'detail',queue:'queue'}[dest])
+ }else if(k==='e'){
+  ui.key=null
+  const next=queueItems()[0]
+  if(next){sel=next.id;result=null;tab='alert';ui.resetScroll('detail')}
+ }
+}
+function pauseButton(){
+ return ui.button('menu',ui.W-56,6,50,36,ui.hint('Esc','Start','❚❚'),{kind:'quiet',size:12,align:'center',key:'Escape',description:'Pause shift'})
+}
+
 // ---------- Main loop ----------
 let introPlaying=false
-function intro(){introPlaying=true;playIntro({reduced:s.quiet,cue:()=>cue('finish')}).then(()=>{introPlaying=false;s.intro=true;save();if(s.night===1&&!s.history.length&&!modals.length)briefing()})}
+function intro(){introPlaying=true;playIntro({ui,reduced:s.quiet,cue:()=>cue('finish')}).then(()=>{introPlaying=false;s.intro=true;save();if(s.night===1&&!s.history.length&&!modals.length)briefing()})}
 function frame(now){
  requestAnimationFrame(frame)
- if(introPlaying){lastNow=now;ui.key=null;ui.tap=null;return}
+ ui.poll(now,!introPlaying&&!modals.length&&(mode==='hub'||sh?.place==='site'))
+ if(introPlaying){
+  if(ui.device==='gamepad')ui.introCommand?.(ui.key)
+  lastNow=now;ui.key=null;ui.tap=null;ui.keysTapped.clear();return
+ }
  ui.begin()
+ commands()
  ui.inert=modals.length>0
  if(mode==='shift'&&sh)drawShift(now);else drawHub(now)
  ui.inert=false
