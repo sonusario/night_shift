@@ -163,7 +163,7 @@ function paintSky(){
 }
 function skyLife(t){
  for(const [x,y] of lit)if(hash(Math.floor(t/2400),x*31+y)<.05)box(x,y,2,3,'#1a1d3a')
- for(const [x,y] of beacons)if(Math.floor((t+x*13)/900)%2)box(x-1,y-1,3,3,'#ff5a63'),glow(x,y,6,'#ff5a6366')
+ for(const [x,y] of beacons)if(quiet||Math.floor((t+x*13)/900)%2)box(x-1,y-1,3,3,'#ff5a63'),glow(x,y,6,'#ff5a6366')
  for(let i=0;i<3;i++){let x=((t/90*(.6+i*.25)+i*170)%560)-90;g.globalAlpha=.32;box(x,10+i*13,60+i*18,5,'#2d3366');box(x+12,7+i*13,34,3,'#2d3366');g.globalAlpha=1}
  if(road)for(let i=0;i<4;i++){
   const dir=i%2?1:-1,x=dir>0?((t/22+i*150)%520)-40:472-((t/26+i*130)%520)
@@ -278,7 +278,7 @@ function reviewDesk(){
 function roomLife(t){
  if(outdoor){
   for(const x of [123,350]){const a=t/260+x;box(x+Math.cos(a)*7,86+Math.sin(a*1.3)*5,1,1,'#fff4c8')}
-  if(hash(Math.floor(t/140))>.93)box(400,76,20,90,'#00000044')
+  if(!quiet&&hash(Math.floor(t/140))>.93)box(400,76,20,90,'#00000044')
   return
  }
  if(site===0)for(let i=0;i<7;i++)box(355+27*(i%2),81+8*((i+Math.floor(t/650))%7),2,2,gold)
@@ -291,7 +291,7 @@ function roomLife(t){
   const p=Math.floor(t/90)%46;box(354,120,46,9,'#e9e2c8');for(let x=0;x<46;x++)box(354+x,124+Math.round(2*Math.sin((x+p)/4)),1,1,'#c0392b')
  }
  if(site===4){const ok=Math.floor(t/6000)%4!==3;box(237,99,28,8,ink);box(238,100,26,6,ok?'#1f6b45':'#7a2a2a');box(240,102,ok?20:9,2,ok?'#7be0a0':'#ff8a8a')}
- if(site===5&&hash(Math.floor(t/180))>.95)box(375,27,26,9,'#00000066')
+ if(!quiet&&site===5&&hash(Math.floor(t/180))>.95)box(375,27,26,9,'#00000066')
 }
 const glyphs=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001001001001','111101111101111','111101111001111']
 function digit(x,y,d,c){for(let i=0;i<15;i++)if(glyphs[d][i]==='1')box(x+(i%3)*2,y+Math.floor(i/3),2,1,c)}
@@ -456,9 +456,10 @@ export function setWorld(id,point,reduced,who,ext,action){
  })
 }
 export function setLabels(list){labelText=list}
+export function setReducedMotion(reduced){quiet=reduced}
 
 export const position=()=>[player.x,player.y]
-function move(u,v,callback){
+export function move(u,v,callback){
  stop()
  player.path=route(position(),[u,v],outdoor,site)
  const [a,b]=player.path.at(-1)??position()
@@ -479,11 +480,11 @@ export function step(dx,dy){
 }
 // A flick keeps walking that way until something blocks the player.
 export function flick(dx,dy){stop();if(dx||dy)glide=[dx,dy]}
-function advance(dt){
+function advance(dt,instantTravel){
  const dir=steering||glide
- if(!dir){ramp=0;return follow(player,quiet?Infinity:speed*dt)}
+ if(!dir){ramp=0;return follow(player,instantTravel?Infinity:speed*dt)}
  // Ease in over a few frames so a tap of the pad nudges and a hold runs.
- ramp=quiet?1:Math.min(1,ramp+dt/.12)
+ ramp=Math.min(1,ramp+dt/.12)
  const want=speed*dt*(.35+.65*ramp)
  const [x,y]=steer(position(),dir,want,outdoor,site)
  const moved=Math.hypot(player.x-x,player.y-y)
@@ -492,9 +493,10 @@ function advance(dt){
  return moved
 }
 // Taps arrive in stage coordinates (0..432, 0..288).
-export function tap(u,v){
- const index=stationAt(stations,u,v)
- if(index>=0)walk(index)
+export const stationAtPoint=(u,v)=>stationAt(stations,u,v)
+export function tap(u,v,select=walk){
+ const index=stationAtPoint(u,v)
+ if(index>=0)select(index)
  else move(u,v)
  return index
 }
@@ -510,7 +512,6 @@ export function hud(){
 
 // Someone else on shift strolls between spots and pauses at each.
 function stroll(now,dt){
- if(quiet)return
  if(walker.path.length){
   walker.phase+=follow(walker,56*dt)/4
   if(!walker.path.length)walker.until=now+2500+hash(Math.floor(now/53))*4000
@@ -522,18 +523,18 @@ function stroll(now,dt){
  walker.path=route([walker.x,walker.y],target,outdoor,site)
 }
 
-export function render(now){
+export function render(now,instantTravel=false){
  if(!painted)return stage
  // Cap the catch-up after a background tab or a paused game.
  const dt=lastFrame==null?0:Math.max(0,Math.min(.05,(now-lastFrame)/1000))
  lastFrame=now
- const moved=advance(dt)
+ const moved=advance(dt,instantTravel)
  player.phase+=moved/4
  stroll(now,dt)
- const t=quiet?0:now,x=Math.round(player.x),y=Math.round(player.y)
+ const t=now,x=Math.round(player.x),y=Math.round(player.y)
  g=stage.getContext('2d')
  g.drawImage(sky,0,0)
- if(!quiet)skyLife(t)
+ skyLife(t)
  g.drawImage(room,0,0)
  roomLife(t)
  if(player.path.length){
@@ -543,14 +544,14 @@ export function render(now){
    box(u+5*sign,v-1,1,3,light)
   }
  }
- const blinkAt=k=>!quiet&&(t+k*977)%4300<130
+ const blinkAt=k=>(t+k*977)%4300<130
  const actors=props.slice()
  const host=roles[guide]??2
- actors.push([151,()=>person(67,151-(!quiet&&Math.floor(t/1400)%2?1:0),host,false,blinkAt(1))])
+ actors.push([151,()=>person(67,151-Math.floor(t/1400)%2,host,false,blinkAt(1))])
  if(!outdoor)actors.push([operatorSeat[1]+5,()=>seated(...operatorSeat,seatedBy[site],t)])
  const who=outdoor?19:site===0&&host===1?2:walkerBy[site]
- actors.push([walker.y,()=>person(Math.round(walker.x),Math.round(walker.y),who,!quiet&&walker.path.length>0,blinkAt(2),walker.phase)])
- actors.push([player.y,()=>person(x,y,0,moved>0&&!quiet,blinkAt(3),player.phase)])
+ actors.push([walker.y,()=>person(Math.round(walker.x),Math.round(walker.y),who,walker.path.length>0,blinkAt(2),walker.phase)])
+ actors.push([player.y,()=>person(x,y,0,moved>0,blinkAt(3),player.phase)])
  actors.sort((a,b)=>a[0]-b[0]).forEach(([,draw])=>draw(t))
  // Keep the player easy to follow even behind a tall prop or another staffer.
  for(let i=0;i<4;i++)line(x-4+i,y-39+i,9-i*2,light)

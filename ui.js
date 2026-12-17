@@ -23,17 +23,26 @@ export function createUI(canvas,live){
  // is the oldest one still down; ui.pointers holds them all.
  ui.pointers=new Map()
  canvas.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return
   if(e.pointerType==='touch')ui.touch=true
   canvas.setPointerCapture?.(e.pointerId)
   const p={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now(),moved:false,id:e.pointerId,type:e.pointerType}
   ui.pointers.set(e.pointerId,p);if(!ui.pointer)ui.pointer=p
  })
+ function track(p,e){
+  const dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY
+  if(Math.hypot(p.x-p.sx,p.y-p.sy)>9)p.moved=true
+  if(p.moved&&!p.joy){
+   const s=scrollAt(p.sx,p.sy)
+   if(s&&(p.scrolled||Math.abs(p.x-p.sx)<=1.5*Math.abs(p.y-p.sy))){
+    setOffset(s,s.offset-dy);p.scrolled=true
+   }
+  }
+ }
  canvas.addEventListener('pointermove',e=>{
   ui.hover={x:e.clientX,y:e.clientY}
-  const p=ui.pointers.get(e.pointerId);if(!p)return
-  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY
-  if(Math.hypot(p.x-p.sx,p.y-p.sy)>9)p.moved=true
-  if(p.moved){const s=scrollAt(p.sx,p.sy);if(s&&!p.joy){s.offset-=dy;p.scrolled=true}}
+  const p=ui.pointers.get(e.pointerId)
+  if(p)track(p,e)
  })
  const release=p=>{
   ui.pointers.delete(p.id)
@@ -41,18 +50,32 @@ export function createUI(canvas,live){
  }
  const end=e=>{
   const p=ui.pointers.get(e.pointerId);if(!p)return
-  if(!p.moved&&!p.joy)ui.tap={x:e.clientX,y:e.clientY}
-  else if(!p.scrolled){
+  track(p,e)
+  release(p)
+  if(p.ignored||p.scrolled)return
+  if(!p.moved&&!p.joy)ui.tap=p
+  else if(p.type==='mouse')ui.mouseDrag=p // keep the final sample, even between frames
+  else if(p.type==='touch'||p.type==='pen'){
    const dx=p.x-p.sx,dy=p.y-p.sy
    // Any direction, diagonals included. The game decides what a fling means.
    ui.fling={dx,dy,sx:p.sx,sy:p.sy,ms:performance.now()-p.t,joy:!!p.joy,pad:!!p.pad}
    if(!p.joy&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)ui.swipe=dx<0?'left':'right'
   }
-  release(p)
  }
- canvas.addEventListener('pointerup',end);canvas.addEventListener('pointercancel',e=>{const p=ui.pointers.get(e.pointerId);if(p)release(p)})
+ const cancel=e=>{
+  const p=ui.pointers.get(e.pointerId)
+  if(p){release(p);if(!p.ignored)ui.cancelWalk=true}
+ }
+ canvas.addEventListener('pointerup',end)
+ canvas.addEventListener('pointercancel',cancel)
+ canvas.addEventListener('lostpointercapture',cancel)
  canvas.addEventListener('pointerleave',()=>ui.hover=null)
- canvas.addEventListener('wheel',e=>{const s=scrollAt(e.clientX,e.clientY);if(s){s.offset+=e.deltaY;e.preventDefault()}},{passive:false})
+ canvas.addEventListener('wheel',e=>{
+  const s=scrollAt(e.clientX,e.clientY)
+  if(!s)return
+  setOffset(s,s.offset+e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?s.h:1))
+  e.preventDefault()
+ },{passive:false})
  addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return
   ui.keysDown.add(e.key.toLowerCase());ui.keysTapped.add(e.key.toLowerCase())
@@ -60,8 +83,12 @@ export function createUI(canvas,live){
   ui.key=e.key;ui.shift=e.shiftKey
  })
  addEventListener('keyup',e=>ui.keysDown.delete(e.key.toLowerCase()))
- addEventListener('blur',()=>{ui.keysDown.clear();ui.pointer=null;ui.pointers.clear();ui.tap=null;ui.key=null})
- function scrollAt(x,y){for(const s of ui.scrolls.values())if(s.live&&x>=s.x&&x<=s.x+s.w&&y>=s.y&&y<=s.y+s.h)return s;return null}
+ addEventListener('blur',()=>{
+  ui.keysDown.clear();ui.keysTapped.clear();ui.pointers.clear()
+  ui.pointer=ui.mouseDrag=ui.tap=ui.key=ui.fling=ui.swipe=null
+  ui.cancelWalk=true
+ })
+ function scrollAt(x,y){for(const s of ui.scrolls.values())if(s.live&&x>=s.x&&x<=s.x+s.w&&y>=s.inputTop&&y<=s.y+s.h)return s;return null}
 
  ui.begin=()=>{
   ctx.setTransform(ui.dpr,0,0,ui.dpr,0,0);ui.regions=[];ui.clip=null;ui.oy=0
@@ -76,7 +103,7 @@ export function createUI(canvas,live){
    ui.focus=list[i].id;ui.key=null
   }
   if(ui.focus&&!list.some(r=>r.id===ui.focus))ui.focus=null
-  ui.tap=null;ui.key=null;ui.swipe=null;ui.fling=null;ui.keysTapped.clear()
+  ui.tap=null;ui.key=null;ui.swipe=null;ui.fling=null;ui.mouseDrag=null;ui.cancelWalk=false;ui.keysTapped.clear()
   ui.cursor(list)
  }
  ui.cursor=()=>{
@@ -146,19 +173,25 @@ export function createUI(canvas,live){
  ui.buttonHeight=(label,w,size=15,sub)=>Math.max(44,ui.textHeight(label,w-24,size,600,sans,1.3)+(sub?Math.round(size*.85*1.3):0)+20)
 
  // A scrolling region. The body draws at local y from 0 and returns its height.
- ui.scroll=(id,x,y,w,h,body)=>{
-  let s=ui.scrolls.get(id);if(!s){s={offset:0};ui.scrolls.set(id,s)}
-  Object.assign(s,{x,y,w,h,live:!ui.inert})
+ function setOffset(s,value){s.offset=Math.max(0,Math.min(Math.max(0,s.content-s.h),value))}
+ ui.scroll=(id,x,y,w,h,body,{key,contentHeight,inputTop=y}={})=>{
+  let s=ui.scrolls.get(id);if(!s){s={offset:0,content:0};ui.scrolls.set(id,s)}
+  // Reflow or a new page invalidates line positions. Clamp before placing
+  // both pixels and hit targets, including on a taller viewport.
+  if(s.w!==w||s.key!==key)s.offset=0
+  Object.assign(s,{x,y,w,h,key,inputTop,live:!ui.inert})
+  if(contentHeight!=null)s.content=contentHeight
+  setOffset(s,s.offset)
   ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip()
   const prevClip=ui.clip,prevOy=ui.oy;ui.clip={x,y,w,h};ui.oy=y-s.offset
   const content=body(0)
   ui.oy=prevOy;ui.clip=prevClip;ctx.restore()
-  s.max=Math.max(0,content-h);s.offset=Math.max(0,Math.min(s.max,s.offset))
-  if(s.max>0){const bh=Math.max(24,h*h/(content));ui.rect(x+w-4,y+(h-bh)*(s.offset/s.max),3,bh,'#ffffff30',2)}
+  s.content=content;setOffset(s,s.offset)
+  if(content>h){const bh=Math.min(h,Math.max(24,h*h/content));ui.rect(x+w-4,y+(h-bh)*(s.offset/(content-h)),3,bh,'#ffffff30',2)}
   return s
  }
  ui.resetScroll=id=>{const s=ui.scrolls.get(id);if(s)s.offset=0}
- ui.scrollTo=(id,y)=>{const s=ui.scrolls.get(id);if(s)s.offset=y}
+ ui.scrollTo=(id,y)=>{const s=ui.scrolls.get(id);if(s)setOffset(s,y)}
  ui.bar=(x,y,w,h,frac,color,back='#2d384b')=>{ui.rect(x,y,w,h,back,h/2);if(frac>0)ui.rect(x,y,Math.max(h,w*Math.min(1,frac)),h,color,h/2)}
  return ui
 }

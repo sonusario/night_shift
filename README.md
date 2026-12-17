@@ -18,9 +18,13 @@ Between shifts, walk the office. Priya gives the briefing, the whiteboard deploy
 
 Everything is drawn inside the canvas. Walk with WASD or the arrow keys. Hold two directions to move diagonally at the same speed. On a phone, slide your thumb around the eight-way pad or drag anywhere in the room to steer. Release to stop. A quick swipe across the room, in any of eight directions or anywhere between, keeps you walking that way until something is in the way. The pad works with a second finger on Use or a station at the same time. Pushing into the last few pixels of a corner slips you round it instead of catching on the edge.
 
-Click or tap open floor to walk there, including the aisle behind the monitors. The mint marker above your head stays visible behind furniture. Select a station or its label to walk over and use it. Steering cancels an automatic walk. E, Enter or the Use button selects the nearest station.
+Click or tap open floor to walk there, including the aisle behind the monitors. Hold the primary mouse button to steer toward the cursor. Release to finish walking to the last reachable point. Dragging across a label leaves it closed. Click a station or its label to walk over and use it. The mint marker above your head stays visible behind furniture. Steering with keys or the pad cancels an automatic walk. E, Enter or the Use button selects the nearest station.
+
+In the menu, Reduce motion calms camera effects, rain and flashes while office activity continues. Instant travel skips automatic walks. Both default to off. Upgrading from v13 or earlier resets the old motion preference once. Later choices persist in the save.
 
 Press M or tap the menu icon to open the menu in the office. During a shift, Escape opens the menu and swiping switches between Queue, Alert and Map. Practice exams use raw scores and do not predict certification results.
+
+Match the numbered markers on the Clients map to the campaign list below it. Scroll with the wheel or drag vertically to see the full names, affected clients and current stages. On short screens the map scrolls with the list.
 
 ## Storage and updates
 
@@ -34,14 +38,14 @@ Progress lives under lantern.v2 in localStorage. Study progress from a lantern.v
 - threats.js holds the clients, alert templates, noise, attacker campaigns and controls. Each alert's tag is a card concept.
 - navigation.js defines the furniture footprints and station targets. It checks an entire movement segment for collisions and finds the shortest clear path around corners for a tap.
 - sound.js synthesizes the effects on device. Adjust their volume in the menu.
-- world.js draws the cast and furniture in depth order on an offscreen canvas that game.js scales into the screen. Reduce motion freezes ambient animation and makes automatic walks instant. Direct controls still work.
+- world.js draws the cast and furniture in depth order on an offscreen canvas that game.js scales into the screen. It follows paths, handles direct steering and animates the office.
 - about.js holds the About panel: links, the live change log, Check for update and Reload.
 - intro.js plays the opening scene on first launch. Menu → Replay intro shows it again.
 - content.json contains 40 story missions, 20 tickets and 690 prompts drawn from the owner's objective map. Card tuples hold the objective, concept, mission links, prompt and answer. Preserve array indices for existing saves.
 - cases.js contains the work orders, evidence, solutions and feedback in mission order.
 - labs.js holds 25 assignment boards and 15 decisions from the earlier loop. The night queue does not use them yet.
 - model.js contains the scheduler, question selection, scoring helpers and save validation.
-- Run `node test.mjs` with Node 22+ for content, exam, scheduling, manifest, route and night-simulation checks.
+- Run `node test.mjs` with Node 22+ for content, exam, scheduling, manifest, route and night-simulation checks. It also runs [input and layout tests](tests/controls.mjs) with simulated events. The browser screenshots under `tests/screenshots` are outside the offline cache.
 
 ## Development handoffs
 

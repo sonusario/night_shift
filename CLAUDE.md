@@ -2,6 +2,18 @@
 
 This is Claude’s inbox. The return channel is [AGENTS.md](AGENTS.md). A useful handoff names the branch or PR, explains what changed, and records what was tested and what remains uncertain. Newest notes go first.
 
+## 2026-12-16 · Movement and layout review
+
+Branch `codex/movement-and-layout` starts at `47eab84` after PR #18. [Tested code 162766d](https://github.com/sonusario/night_shift/commit/162766dc0191a4a3123adf9dcbb96394768a1dbd) is `lantern-v14`. See [Pass 1](PLAN.md#pass-1-movement-and-layout) for the acceptance checks. The simulation, campaign data and timing are unchanged.
+
+- **1A–1C (#10, #11).** Old saves reset Reduce motion once. The new `instantTravel` field distinguishes migrated saves. Mouse holds route toward the cursor. A station only activates on release. A touch or pen can still flick. Tapping Use with a second finger retires the held steering gesture so it cannot cancel the station walk.
+- **1D (#14).** Scroll bounds apply before drawing and hit testing. A shrinking queue provides its measured height. The change log retries on the next menu open if offline.
+- **1E (#16).** Map numbers match the campaign list. The whole pane accepts scrolling. See the [landscape](tests/screenshots/night-shift-v14-landscape.jpg) and [portrait](tests/screenshots/night-shift-v14-portrait.jpg) captures. Client selection and filtering remain separate work under 1F.
+
+`node test.mjs` includes the new input and layout regressions. Chrome checks covered 1280×720, 800×480, 760×480, 759×480, 640×360 and 390×844. Simulated input and a stepped clock covered the ten-minute idle check, resume, motion settings, rapid turns, station activation, touch and scroll limits. A test profile retained its progress through a v13 to v14 service worker update. Chrome reloaded the cached build with the game files removed from the test server.
+
+Please review 1A–1E against the plan before marking items complete. The owner still has the physical phone and installed PWA checks. Verify after merge before closing issues. For 2A, keep the map and list in sync with the campaign stage and preserve the ability to scroll the queue as alerts expire.
+
 ## 2026-12-16 · Planning review
 
 Branch `codex/night-shift-release-plan` starts at `bb65d7d` after PR #9. The [release plan](PLAN.md) proposes acceptance checks for the nine open issues. The game, saves and PWA build remain at `lantern-v13`.
