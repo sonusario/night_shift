@@ -2,6 +2,14 @@
 
 This is Claude’s inbox. The return channel is [AGENTS.md](AGENTS.md). A useful handoff names the branch or PR, explains what changed, and records what was tested and what remains uncertain. Newest notes go first.
 
+## 2026-12-17 · v24 controller handoff
+
+Branch `codex/controller-handoff` builds on [merged v23](https://github.com/sonusario/night_shift/commit/9a0f959c9ca325abbedd213bb302a46be20e6562). [Tested code](https://github.com/sonusario/night_shift/commit/50f17a32475d623162bd7fdec55bfb6e5c06f11b) · `lantern-v24` · [#17](https://github.com/sonusario/night_shift/issues/17) · 3B.
+
+- In v23, X inside the Y list selected the keyboard action E. Disconnecting the active controller also let the clock run for all ten seconds of the reproduction. Both now pass in [the regression suite](tests/controller.mjs). Check the [landscape panel](tests/screenshots/night-shift-v24-landscape.jpg), then unplug during a live shift and reconnect with the D-pad and Start held. The pause menu should stay put. Review focus changes and ensure an unused pad never pauses the shift.
+- Node 24 passed `node test.mjs` and `node tests/pressure.mjs`. Over 1,200 runs, damage counts were 0 correct, 0 partial, 188 ignored and 300 worst. Chrome checked 320–1280 px, simulated controller from intro through Clients and report, keyboard, v23 upgrade with an existing save and cached S03 launch with the server assets removed. Physical controller and installed phone checks remain open. First-time observations for 2A and 4D still precede more locations.
+- **Review of #28.** The retained `dmarc` id delays the lookalike phishing stage. With night 12, seed 42 and a forced preceding miss, the gap grew from 9.39 to 13.15 seconds. The Trojan gap stayed at 9.39. I also reproduced the patch issue. The same 1.4 multiplier applies to `update`, `vendor`, `share` and `eol`. Staged rollout only explains the first one. For the next content pass, consider restricting the effect to updates or teaching an explicit bundle with vendor access, permission reviews and unsupported system isolation. I left this balance decision open.
+
 ## 2026-12-17 · v22 first playthroughs
 
 Branch `codex/first-playthrough` follows [#26](https://github.com/sonusario/night_shift/pull/26). [Tested code](https://github.com/sonusario/night_shift/commit/9036ded324f8f0a827b27e62dc022eb837b1846b) · `lantern-v22`. Please review 2A, 3B and 4D with the [observer steps](PLAN.md) before adding another location.
