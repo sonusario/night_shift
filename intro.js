@@ -90,7 +90,7 @@ export function playIntro({reduced=false,cue=()=>{},ui}={}){
   const drops=Array.from({length:70},(_,i)=>[(i*53)%W,(i*97)%H])
   function end(){if(ended)return;ended=true;if(ui)ui.introCommand=null;cancelAnimationFrame(raf);document.removeEventListener('keydown',key);shell.classList.add('out');setTimeout(()=>{shell.remove();resolve()},reduced?0:450)}
   function next(){const t=performance.now()-start+offset,n=shots.find(s=>s>t+50);if(n==null||n>=shots[4])return end();offset+=n-t}
-  if(ui)ui.introCommand=k=>{if(k==='Back'||k==='Pause')end();if(k==='Enter'||k==='e')next()}
+  if(ui)ui.introCommand=k=>{if(k==='Back'||k==='Pause')end();if(k==='Enter'||k==='Use')next()}
   function key(e){if(e.repeat)return;if(e.key==='Escape'){e.preventDefault();end()}else if(e.key===' '||e.key==='Enter'){e.preventDefault();next()}}
   document.addEventListener('keydown',key)
   canvas.onclick=e=>{const r=canvas.getBoundingClientRect(),u=(e.clientX-r.left)/r.width*W,v=(e.clientY-r.top)/r.height*H;if(u>W-70&&v<BAR)end();else next()}

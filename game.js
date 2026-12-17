@@ -56,7 +56,7 @@ function drawModal(){
  ui.font(17,700);ctx.fillStyle=theme.text;ctx.textBaseline='top'
  ctx.fillText((debug?'DEBUG · ':trial?'TEST · ':'')+m.title,x+18,y+7,w-80)
  ui.font(11,500);ctx.fillStyle=theme.muted
- ctx.fillText(ui.hint('Tab select    Enter confirm    Esc back    / actions','D-pad select    A confirm    B back    Y actions','Tap to select    ·    Swipe to scroll','Click to select    ·    / shortcuts'),x+18,y+32,w-76)
+ ctx.fillText(m.padTest?'B or Esc to return    ·    Gameplay paused':ui.hint('Tab select    Enter confirm    Esc back    / actions','D-pad select    A confirm    B back    Y actions','Tap to select    ·    Swipe to scroll','Click to select    ·    / shortcuts'),x+18,y+32,w-76)
  if(m.closable&&ui.button('close',x+w-54,y+8,44,36,'✕',{kind:'quiet',align:'center',key:'Escape'}))return close()
  ctx.fillStyle=theme.edge;ctx.fillRect(x,y+52,w,1)
  ui.scroll(m.id,x+18,y+60,w-36,h-70,top=>m.draw(x+18,top,w-36)+16)
@@ -429,10 +429,53 @@ function report(name,list,results){
  })
 }
 let updMsg='Version '+version(BUILD),log=null
-function menu(){
+// Exercise standard mapping without sending the test presses to the game.
+function controllerCheck(){
+ const status={
+  waiting:['Waiting for a controller','Connect a controller, focus the game and press a button. Release it before playing.'],
+  unavailable:['Gamepad API unavailable','Open the game directly in a browser with gamepad support over HTTPS or localhost.'],
+  blocked:['Controller access blocked','Try opening the game directly in a browser window and check site permissions.'],
+  unmapped:['Unrecognized layout','The browser sees a controller without a standard mapping. Try its standard or XInput mode, then reconnect.']
+ }
+ const labels=[[0,'A'],[2,'X'],[3,'Y'],[9,'Start'],[4,'LB'],[5,'RB'],[6,'LT'],[7,'RT'],[14,'Left'],[12,'Up'],[13,'Down'],[15,'Right']]
+ open('Controller check',(x,y,w)=>{
+  const pad=ui.padSample
+  if(!pad){
+   const [title,hint]=status[ui.padStatus]||status.waiting
+   y=P.h(title,x,y,w)
+   y=P.p(hint,x,y,w)
+  }else{
+   const [dx,dy]=pad.dir||[0,0]
+   const cx=x+32,cy=y+32
+   ui.rect(x,y,64,64,theme.bg,32)
+   ui.stroke(x,y,64,64,theme.line,32)
+   ui.rect(cx-26,cy-1,52,2,theme.line)
+   ui.rect(cx-1,cy-26,2,52,theme.line)
+   const scale=24/Math.max(1,Math.hypot(dx,dy))
+   ui.rect(cx-6+dx*scale,cy-6+dy*scale,12,12,theme.mint,6)
+   ui.text('Controller connected',x+78,y+7,w-78,{color:theme.mint,size:15,weight:700})
+   P.small(pad.dir?'Left stick moving':'Left stick centered',x+78,y+33,w-78)
+   y+=78
+   const bw=(w-18)/4
+   labels.forEach(([index,label],i)=>{
+    const xx=x+i%4*(bw+6),yy=y+Math.floor(i/4)*40,on=pad.pressed[index]
+    ui.rect(xx,yy,bw,34,on?theme.mint:theme.raised)
+    ui.stroke(xx,yy,bw,34,on?theme.mint:theme.line)
+    ui.text(label,xx,yy+7,bw,{color:on?theme.ink:theme.soft,size:14,weight:700,align:'center'})
+   })
+   y+=124
+   y=P.small('Hold a button to light it up. Move the left stick to check direction. B returns to the menu.',x,y,w)
+  }
+  const [done,end]=P.btn('donePad','Done',x,y,w,{key:'Enter',kind:'primary'})
+  if(done)close()
+  return end
+ },{padTest:true,onClose:ui.releasePad})
+}
+function menu(reason=''){
  // Retry an offline change log next time the menu opens, not every frame.
  if(!log){log=[];changeLog().then(l=>log=l).catch(()=>log=null)}
  open(debug?'Session controls':'Menu',(x,y,w)=>{
+  if(reason)y=P.p(reason+' Shift paused. Release the controls before resuming. You can also use touch or keyboard.',x,y,w,{color:theme.amber})
   if(debug){
    y=debugPanel(x,y,w)
    if(!debug||!modals.length)return y
@@ -462,6 +505,9 @@ function menu(){
    y=afterTests
    if(tests)playtests(testEnv(),mode==='hub'?startTrial:null)
   }
+  const [check,afterCheck]=P.btn('padTest','Controller check',x,y,w)
+  y=afterCheck
+  if(check)controllerCheck()
   const toggle=(id,t,k)=>{
    const [on,ny]=P.btn(id,t+(s[k]?': on':': off'),x,y,w);y=ny
    if(!on)return
@@ -494,6 +540,7 @@ function menu(){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v24 · Test your controller in the menu. Losing the active controller pauses the shift.',x,y,w,theme.soft)
   y=P.small('v23 · The anti-phishing control is now DNS filtering, which blocks lookalike domains. DMARC turns up as routine work.',x,y,w,theme.soft)
   y=P.small('v22 · Try night 1 or the USB case without changing your save. Review playtest results on this device.',x,y,w,theme.soft)
   y=P.small('v21 · An optional playtest log in the menu times each item and each step of a case for testers.',x,y,w,theme.soft)
@@ -1218,7 +1265,7 @@ function shortcuts(){
    const keys=code(i)
    if(!keys.startsWith(prefix))return
    const title=a.label==='✕'?'Close':a.label
-   const [on,end]=P.btn('shortcut'+i,keys.toUpperCase()+'  ·  '+title,x,y,w)
+   const [on,end]=P.btn('shortcut'+i,pad?title:keys.toUpperCase()+'  ·  '+title,x,y,w)
    y=end
    if(on)run(a.id)
   })
@@ -1228,6 +1275,9 @@ function shortcuts(){
 }
 function commands(){
  const m=modals.at(-1),walk=!m&&(mode==='hub'||sh?.place==='site')
+ if(m?.padTest&&ui.device==='gamepad'&&ui.key!=='Back'){ui.key=null;return}
+ // Keep X separate from the keyboard letter E inside action lists.
+ if(ui.key==='Use')ui.key=m?null:'e'
  const k=ui.key
  if(!k)return
  if(k==='/'||k==='?'){
@@ -1302,10 +1352,16 @@ function frame(now){
  requestAnimationFrame(frame)
  ui.poll(now,!introPlaying&&!modals.length&&(mode==='hub'||sh?.place==='site'))
  if(introPlaying){
+  ui.padPause=null
   if(ui.device==='gamepad')ui.introCommand?.(ui.key)
   lastNow=now;ui.key=null;ui.tap=null;ui.keysTapped.clear();return
  }
  ui.begin()
+ if(ui.padPause&&mode==='shift'&&!modals.length&&!sh.done){
+  ui.key=ui.tap=ui.activate=null
+  menu(ui.padPause)
+ }
+ ui.padPause=null
  commands()
  ui.inert=modals.length>0
  if(mode==='shift'&&sh)drawShift(now);else drawHub(now)

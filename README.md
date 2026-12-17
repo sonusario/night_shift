@@ -49,6 +49,10 @@ In the menu, Reduce motion calms camera effects, rain and flashes while office a
 
 Use **Menu → Controls and shortcuts** for the current screen. Press **/** or **?** anywhere in play to see the letter codes for available actions, including those below the fold. Type the displayed code to choose an action. On a standard gamepad, **Y** opens the same list. Hints follow your last input. Touch remains available when a controller is connected.
 
+Open **Menu → Controller check** to see whether the browser recognizes a standard gamepad. Press and release a button to wake it. Move the left stick and hold buttons to see them light up. B returns to the menu. If the browser reports an unrecognized layout, try standard or XInput mode on controllers that offer it.
+
+During controller play, disconnecting the active pad or leaving the game window pauses the shift. Reconnect, center the stick and release held buttons before resuming. You can also resume with touch or keyboard. Disconnecting a spare controller leaves the clock alone.
+
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
 | Advance or skip intro | Enter or Space, Esc to skip | A, B to skip |
