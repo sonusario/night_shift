@@ -59,7 +59,7 @@ export function createUI(canvas,live){
    const dx=p.x-p.sx,dy=p.y-p.sy
    // Any direction, diagonals included. The game decides what a fling means.
    ui.fling={dx,dy,sx:p.sx,sy:p.sy,ms:performance.now()-p.t,joy:!!p.joy,pad:!!p.pad}
-   if(!p.joy&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)ui.swipe=dx<0?'left':'right'
+   if(!p.joy&&Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5){ui.swipeY=p.sy;ui.swipe=dx<0?'left':'right'}
   }
  }
  const cancel=e=>{

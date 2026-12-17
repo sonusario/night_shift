@@ -33,7 +33,7 @@ assert.equal(game.sh.t,60);assert(queue.length>1)
 menu();tap('Restart scenario')
 menu();tap('Go to case')
 assert.deepEqual(events(),queue);assert(text.has('The USB in the Parking Lot'))
-menu();tap('Run clock');tick(60);assert(game.sh.t>60)
+menu();tap('Resume queue and clock');tick(60);assert(game.sh.t>60)
 menu();tap('Freeze clock')
 const freeze=game.sh.t
 tick(40);assert.equal(game.sh.t,freeze)

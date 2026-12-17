@@ -539,7 +539,7 @@ function exitDebug(){
  if(mode==='shift')menu()
 }
 function debugButton(key){
- const label=mode==='hub'?'DEBUG':debug.paused?'DEBUG Ⅱ':'DEBUG ▶'
+ const label=mode==='hub'?'DEBUG':debug.paused||workingCase()?'DEBUG Ⅱ':'DEBUG ▶'
  return ui.button('menu',ui.W-98,5,90,38,label,{key,selected:true,align:'center',size:13})
 }
 function debugPanel(x,y,w){
@@ -559,8 +559,11 @@ function debugPanel(x,y,w){
    seenLog=sh.log.length;toasts=[]
    close()
   }
-  y=P.h(clockAt(sh.t)+(debug.paused?' · Paused':' · Running'),x,y,w)
-  if(button('clock',debug.paused?'Run clock':'Freeze clock',()=>{debug.paused=!debug.paused;close()},{kind:'primary'}))return y
+  y=P.h(clockAt(sh.t)+(debug.paused||workingCase()?' · Paused':' · Running'),x,y,w)
+  if(workingCase()){
+   y=P.small('Case open. Only manual time jumps advance deadlines.',x,y,w,theme.gold)
+   if(button('clock','Resume queue and clock',()=>{goConsole();backToQueue();debug.paused=false;close()},{kind:'primary'}))return y
+  }else if(button('clock',debug.paused?'Run clock':'Freeze clock',()=>{debug.paused=!debug.paused;close()},{kind:'primary'}))return y
   const bw=(w-12)/3
   for(const [i,step] of [1,15,60].entries()){
    if(ui.button('step'+i,x+i*(bw+6),y,bw,44,'+'+step+' s',{align:'center'})){jump(step);return y+52}
@@ -591,7 +594,7 @@ function startShift(){
   y=P.p('1. Pick an alert from the queue.',x,y,w);y=P.p('2. Read the evidence. Tools reveal more for one focus each.',x,y,w)
   y=P.p('3. Tag what it is. A wrong tag costs a focus and the card comes back in drills.',x,y,w)
   y=P.p('4. Make the call. Right calls push the attacker back. Wrong calls or waiting too long let them advance.',x,y,w)
-  y=P.p('Select a client on the map to filter the queue and check trust and integrity. Urgent items stay visible. The clock is paused while this panel is open.',x,y,w,{color:theme.muted})
+  y=P.p('Select a client to see its profile. Filtering is optional. Time stops in menus and while you work a featured case.',x,y,w,{color:theme.muted})
   const [on,ny]=P.btn('go','Clock in',x,y,w,{kind:'primary',key:'Enter'});if(on)close();return ny
  })
 }
@@ -640,10 +643,18 @@ function finishShift(){
  },{onClose:()=>{sh=null}})
 }
 // Runs the shift clock. Returns false once the shift has been closed.
-// The console, the site visit and the workstation all keep time.
+// A visible featured case gets the whole player's attention. Hold the
+// simulation itself so deadlines, campaigns and focus all resume together.
+function workingCase(){
+ if(sh.place!=='console')return true
+ return (ui.W>=760||tab==='alert')&&sh.queue.some(a=>a.type==='case'&&a.id===sel)
+}
+function backToQueue(){
+ sel=result=null;tab='queue';ui.resetScroll('detail')
+}
 function tickShift(now){
  const dt=Math.min(.25,(now-lastNow)/1000)
- if(!modals.length&&!document.hidden&&!sh.done){
+ if(!modals.length&&!document.hidden&&!sh.done&&!workingCase()){
   if(!debug)update(sh,dt)
   else if(!debug.paused){
    debug.elapsed+=dt
@@ -651,7 +662,11 @@ function tickShift(now){
   }
  }
  if(sh.done&&!modals.length){finishShift();return false}
- if(sel!=null&&!result&&!sh.queue.some(a=>a.id===sel)){sel=null;if(tab==='alert')tab='queue'}
+ if(sel!=null&&!result&&!sh.queue.some(a=>a.id===sel)){
+  sel=null
+  result={title:'Item expired',head:'The deadline passed.',text:'Return to the queue to choose another item.',expired:true}
+  if(sh.place!=='console')goConsole()
+ }
  for(;seenLog<sh.log.length;seenLog++){const l=sh.log[seenLog];toasts.push({...l,until:now+4000});cue(l.tone==='bad'?'held':l.tone==='good'?'done':'tap')
   if(l.tone==='bad'&&l.client!=null){(sh.flash||(sh.flash={}))[l.client]=now;shake=now}}
  return true
@@ -669,7 +684,12 @@ function drawShift(now){
  // Top bar: clock, focus, reputation, menu.
  topBar('')
  ui.font(20,700,ui.mono);ctx.fillStyle=theme.text;ctx.textBaseline='top';ctx.fillText(clockAt(sh.t),14,12)
- ui.font(14,600);ctx.fillStyle=theme.mint;ctx.fillText('Focus '+Math.floor(sh.focus),100,16);ctx.fillStyle=theme.gold;if(!debug||ui.W>=360)ctx.fillText('Rep +'+sh.rep,186,16)
+ ui.font(14,600);ctx.fillStyle=theme.mint
+ if(workingCase())ctx.fillText('Queue paused',96,16)
+ else{
+  ctx.fillText('Focus '+Math.floor(sh.focus),100,16)
+  ctx.fillStyle=theme.gold;if(!debug||ui.W>=360)ctx.fillText('Rep +'+sh.rep,186,16)
+ }
  const right=ui.W-(debug?110:70),streak=sh.streak>=3&&right>=400
  if(streak){ctx.fillStyle=theme.text;ctx.fillText('Streak '+sh.streak+' · ×'+mult(sh),262,16)}
  const bx=streak?390:270
@@ -682,7 +702,7 @@ function drawShift(now){
  }else{
   const tabs=[['queue','Queue ('+queueItems().length+')'],['alert','Alert'],['map','Map']],tw=(ui.W-16)/3
   tabs.forEach(([k,t],i)=>{if(ui.button('tab'+k,8+i*tw,top,tw-6,40,t,{align:'center',selected:tab===k,size:14}))tab=k})
-  if(ui.swipe){const i=tabs.findIndex(t=>t[0]===tab);tab=tabs[Math.max(0,Math.min(2,i+(ui.swipe==='left'?1:-1)))][0]}
+  if(ui.swipe&&!ui.inert&&ui.swipeY>=top&&ui.swipeY<top+40){const i=tabs.findIndex(t=>t[0]===tab);tab=tabs[Math.max(0,Math.min(2,i+(ui.swipe==='left'?1:-1)))][0]}
   const y=top+48,h=ui.H-y-8
   if(tab==='queue')drawQueue(8,y,ui.W-16,h,now);else if(tab==='alert')drawDetail(8,y,ui.W-16,h,now);else drawMap(8,y,ui.W-16,h,now)
  }
@@ -699,6 +719,42 @@ function queueItems(){
  others.sort((a,b)=>(a.born+a.ttl)-(b.born+b.ttl))
  return others.concat(sh.queue.filter(a=>a.client===sh.clientFilter))
 }
+const liveTrust=i=>Math.max(0,Math.min(100,s.trust[i]+sh.trust[i]))
+function clientProfile(i){
+ const c=clients[i],items=sh.queue.filter(a=>a.client===i),groups=sh.campaigns.filter(k=>k.client===i)
+ const urgentCount=items.filter(urgent).length
+ open('Client profile',(x,y,w)=>{
+  y=P.h(c.name,x,y,w)
+  y=P.p('Contact · '+c.host,x,y,w)
+  const bw=(w-12)/2
+  for(const [j,[name,n]] of [['Trust',liveTrust(i)],['Integrity',sh.integrity[i]]].entries()){
+   const X=x+j*(bw+12),color=n>=70?theme.mint:n>=40?theme.amber:theme.red
+   ui.rect(X,y,bw,62,theme.raised)
+   ui.text(name+' '+pct(n),X+10,y+10,bw-20,{size:14,weight:700,color})
+   ui.bar(X+10,y+39,bw-20,5,n/100,color)
+  }
+  y+=74
+  const delta=liveTrust(i)-s.trust[i]
+  y=P.small('Trust '+(delta?(delta>0?'+':'')+delta+' this shift':'unchanged this shift')+' · '+items.length+' open · '+urgentCount+' urgent',x,y,w)
+  y=P.p('Campaigns',x,y+4,w,{weight:700,color:theme.text})
+  if(!groups.length)y=P.small('No campaigns targeting this client tonight.',x,y,w)
+  for(const k of groups){
+   const move=nextMove(sh,k)
+   const detail=k.beaten?'Stopped':k.hit?'Client hit':stageNames[k.stage]+(move.alert?' · act by ':' · quiet until ')+clockAt(move.t)
+   y=ui.text(k.actor+' · '+k.type,x,y,w,{size:14,weight:600,color:theme.soft})+2
+   y=P.small(detail,x,y,w,k.hit?theme.red:k.beaten?theme.mint:theme.muted)
+  }
+  if(items.length){
+   y=P.p('Open work',x,y+6,w,{weight:700,color:theme.text})
+   for(const a of items)y=P.small(clockAt(a.born+a.ttl)+' · '+(a.type==='case'?sh.caseRow.title:a.type==='ask'?'Client question':a.tpl.title),x,y,w,urgent(a)?theme.red:theme.soft)
+  }
+  const [back,end]=P.btn('profileBack','Back to map',x,y+8,w,{kind:'primary'})
+  if(back)close()
+  const [filter,bottom]=P.btn('viewQueue','View filtered queue',x,end,w)
+  if(filter){close();filterClient(i)}
+  return P.small('Filtering also shows urgent items from other clients.',x,bottom,w)
+ })
+}
 function filterClient(i){
  sh.clientFilter=i;tab='queue';sel=result=null
  ui.resetScroll('queue');ui.resetScroll('detail')
@@ -712,7 +768,7 @@ function drawQueue(x,y,w,h){
  sh.firstUrgent=first
  let top=panel(x,y,w,h,client?client.short:'Queue')
  if(client){
-  const trust=Math.max(0,Math.min(100,s.trust[i]+sh.trust[i]))
+  const trust=liveTrust(i)
   if(ui.button('allClients',x+w-114,y+6,104,40,'All clients',{align:'center',size:13}))filterClient(null)
   top=ui.text('Trust '+pct(trust)+'   ·   Integrity '+pct(sh.integrity[i]),x+14,y+49,w-28,{size:13,color:theme.mint,weight:600})+9
  }
@@ -738,7 +794,12 @@ function drawQueue(x,y,w,h){
  },{contentHeight:rows.reduce((height,row)=>height+row.ih+8,0)})
 }
 function drawDetail(x,y,w,h,now){
- const top=panel(x,y,w,h,'Alert'),a=sh.queue.find(q=>q.id===sel)
+ const a=sh.queue.find(q=>q.id===sel),paused=a?.type==='case'
+ let top=panel(x,y,w,h,paused?'Featured case':'Alert')
+ if(paused||ui.W<760){
+  if(ui.button('returnQueue',x+w-123,y+5,115,38,'Back to queue',{size:13,align:'center'}))backToQueue()
+  top=y+50
+ }
  ui.scroll('detail',x+14,top,w-28,h-(top-y)-10,yy=>{
   const X=x+14,W=w-28
   if(result){
@@ -746,7 +807,9 @@ function drawDetail(x,y,w,h,now){
    yy=ui.text(result.head,X,yy,W,{size:16,weight:700,color:result.good?theme.mint:result.partial?theme.amber:theme.red})+6
    yy=P.p(result.text,X,yy,W)
    if(result.more)yy=P.small(result.more,X,yy,W)
-   const [on,ny]=P.btn('nextq','Next in queue',X,yy+4,W,{kind:'primary',key:'Enter'});if(on){result=null;const n=queueItems()[0];sel=n?.id??null;if(!n)tab='queue'}
+   const n=queueItems()[0]
+   const [on,ny]=P.btn('nextq',n?'Next in queue':'Return to queue',X,yy+4,W,{kind:'primary',key:'Enter'})
+   if(on){if(n){result=null;sel=n.id}else backToQueue()}
    return ny
   }
   if(!a)return ui.text(queueItems().length?'Pick an item from the queue.':'Nothing selected.',X,yy,W,{size:14,color:theme.muted})
@@ -801,7 +864,7 @@ function drawDetail(x,y,w,h,now){
 // longer text in normal flowing rows so names never spill into the queue.
 function drawMap(x,y,w,h,now){
  const top=panel(x,y,w,h,'Clients')
- ui.text('Select a client',x+80,y+12,w-94,{size:12,align:'right',color:theme.muted})
+ ui.text('Client info',x+80,y+12,w-94,{size:12,align:'right',color:theme.muted})
  // Reserve whole three-line rows when possible. Longer names can wrap.
  const viewport=h-(top-y)-8,minMap=180
  const rows=Math.min(sh.campaigns.length,Math.floor((viewport-minMap-8)/66))
@@ -826,7 +889,7 @@ function drawMap(x,y,w,h,now){
    const integ=sh.integrity[i],col=integ>70?theme.mint:integ>40?theme.amber:theme.red
    const flash=sh.flash?.[i]&&now-sh.flash[i]<900&&!s.quiet
    const id='client'+i,left=px-chip/2,active=sh.clientFilter===i
-   if(ui.hit(id,left,py-20,chip,40))filterClient(i)
+   if(ui.hit(id,left,py-20,chip,40))clientProfile(i)
    const over=ui.hovered(left,py-20,chip,40)
    ui.rect(left,py-15,chip,30,flash?'#5a1f1f':active?'#173636':over?'#26354a':theme.raised,6)
    ui.stroke(left,py-15,chip,30,active?theme.mint:over?theme.soft:theme.line,6)
@@ -843,7 +906,7 @@ function drawMap(x,y,w,h,now){
     ctx.setLineDash([3,3]);line(ax,start,ax,end,k.beaten?'#377668':'#985253');ctx.setLineDash([])
     if(!k.beaten&&!k.hit&&!s.quiet)ui.rect(ax-1.5,ay+(end-ay)*((now/1400+j*.3)%1)-1.5,3,3,color,1)
     const idx=sh.campaigns.indexOf(k)
-    if(ui.hit('marker'+idx,ax-11,ay-11,22,22,{focusable:false}))filterClient(i)
+    if(ui.hit('marker'+idx,ax-11,ay-11,22,22,{focusable:false}))clientProfile(i)
     badge(idx,ax,ay,color)
    })
   })
@@ -863,7 +926,7 @@ function drawMap(x,y,w,h,now){
    const left=x+38,space=w-58,client=clients[k.client].name,caption=k.type+' · '+status
    const height=11+ui.textHeight(k.actor,space,14,700)+ui.textHeight(client,space,13)+ui.textHeight(caption,space,12)
    const id='campaign'+i
-   if(ui.button(id,x+9,yy+1,w-20,height-2,'',{kind:sh.clientFilter===k.client?'':'quiet',selected:sh.clientFilter===k.client}))filterClient(k.client)
+   if(ui.button(id,x+9,yy+1,w-20,height-2,'',{kind:sh.clientFilter===k.client?'':'quiet',selected:sh.clientFilter===k.client}))clientProfile(k.client)
    if(i)ui.rect(x+14,yy,w-34,1,theme.edge,0)
    badge(i,x+22,yy+15,color)
    yy=ui.text(k.actor,left,yy+5,space,{size:14,weight:700,color:theme.text})
@@ -875,19 +938,20 @@ function drawMap(x,y,w,h,now){
 }
 
 // ---------- S03 investigation: site visit and workstation (plan 4B, 4C) ----------
-// The shift keeps running through all of it. sh.place is 'console' (the
-// queue), 'site' (Copperline's parking lot) or 'desk' (the workstation).
-const TRAVEL=8 // seconds of shift time each way, about 11 minutes on the clock
+// Travel between the console, site and desk is part of the paused case.
 function newInvestigation(c){
  if(c?.id!=='S03')return null
  const seed=debug?.config.seed??(s.followUp?.story===c.index?s.followUp.night:s.night)
  return {v:variant(seed),have:new Set(['policy']),cited:[],decision:null,wins:[],drag:null,graded:null}
 }
-function travel(){for(let t=0;t<TRAVEL&&!sh.done;t+=.25)update(sh,.25)}
-function syncWorld(){if(sh?.place==='site')world.setWorld(2,0,s.quiet,'Walt Brennan','Parking lot','Walt');else officeWorld()}
-function goSite(){travel();sh.place='site';world.stop();syncWorld();world.reset();world.setStationHandler(siteStation);cue('turn')}
-function goDesk(){if(sh.place==='site')travel();sh.place='desk';officeWorld();cue('turn')}
-function goConsole(){if(sh.place==='site')travel();sh.place='console';officeWorld();cue('turn')}
+function syncWorld(){
+ if(sh?.place!=='site')return officeWorld()
+ world.setWorld(2,0,s.quiet,'Walt Brennan','Parking lot','Walt')
+ world.setStationHandler(siteStation)
+}
+function goSite(){sh.place='site';syncWorld();world.reset();cue('turn')}
+function goDesk(){sh.place='desk';officeWorld();cue('turn')}
+function goConsole(){sh.place='console';officeWorld();cue('turn')}
 function siteStation(i){
  const inv=sh.inv,v=inv.v
  if(i===0)open('Walt Brennan · Copperline facilities',(x,y,w)=>{
@@ -911,10 +975,10 @@ function siteStation(i){
 function investigationBar(title){
  topBar('')
  ui.font(20,700,ui.mono);ctx.fillStyle=theme.text;ctx.textBaseline='top';ctx.fillText(clockAt(sh.t),14,12)
- const n=queueItems().length,soon=sh.queue.filter(a=>a.type!=='case').map(a=>a.born+a.ttl).sort((a,b)=>a-b)[0]
- const info=ui.W<560?n+' in queue':title+' · '+n+' in queue'+(soon!=null?' · next deadline '+clockAt(soon):'')
- const bw=ui.W>=560?150:104,right=ui.W-(debug?110:60)-bw-8
- if(right>110)ui.text(info,100,15,right-100,{size:14,color:theme.soft})
+ const bw=ui.W>=560?150:104,right=ui.W-(debug?104:60)-bw-8
+ const info=right>=420?title+' · Queue paused':right>=200?'Queue paused':'Paused'
+ ui.font(13,600);ctx.fillStyle=theme.mint
+ ctx.fillText(info,right<150?14:96,right<150?31:16,right<150?74:right-98)
  if(ui.button('back',right+4,6,bw,36,sh.place==='site'?'Drive back':'Console',{align:'center',size:14,kind:'primary'}))goConsole()
  if(debug?debugButton('Escape'):ui.button('menu',ui.W-52,6,44,36,'❚❚',{kind:'quiet',align:'center',key:'Escape'}))menu()
 }
@@ -1019,7 +1083,7 @@ function investigationDetail(a,X,yy,W){
  yy=P.p('Femi Adeyemi: “Walt found a USB drive in our lot tonight and bagged it. Can you check it before the branch opens?”',X,yy,W)
  const steps=[['Meet Walt at the lot for the handoff record',inv.have.has('handoff')],['Check the bag and take the drive to the lab',inv.have.has('bag')],['Review the lab report, threat feed and policy at the workstation',inv.wins.length>0||inv.cited.length>0],['Submit a finding with evidence',!!inv.graded]]
  for(const [t,done] of steps)yy=P.small((done?'Done · ':'To do · ')+t,X,yy,W,done?theme.mint:theme.soft)
- yy=P.small('Driving to the lot takes about '+Math.round(TRAVEL/SHIFT*480)+' minutes each way. The queue keeps running.',X,yy,W)
+ yy=P.small('The shift stays paused during travel and at the workstation. Choose Back to queue to resume.',X,yy,W)
  let [go,ny]=P.btn('goSite','Drive to Copperline',X,yy+4,W,{kind:inv.have.has('bag')?'':'primary'});yy=ny;if(go)goSite()
  ;[go,ny]=P.btn('goDesk','Open workstation',X,yy,W,{kind:inv.have.has('bag')?'primary':''});yy=ny;if(go)goDesk()
  return yy
