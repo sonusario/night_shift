@@ -286,4 +286,4 @@ console.log('PASS night queue: alert tags resolve, nights 1, 3 and 6 play to the
 
 // Run the game loop with its own window and clock, isolated from simulation tests.
 import {execFileSync} from 'node:child_process'
-execFileSync(process.execPath,['tests/controls.mjs'],{stdio:'inherit'})
+for(const suite of ['controls','debug'])execFileSync(process.execPath,['tests/'+suite+'.mjs'],{stdio:'inherit'})

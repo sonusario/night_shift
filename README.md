@@ -8,6 +8,14 @@ Serve this folder over HTTP on localhost or HTTPS. With Python 3 run `python -m 
 
 For GitHub Pages, commit these files to the repository root with index.html at the top level. Choose Settings → Pages → Deploy from a branch → main → / (root). The app uses relative paths for repository subdirectories. Visit the HTTPS address online and wait for the service worker to cache the game before testing offline. Open the menu for save transfer. The browser controls installation availability.
 
+## Saves and developer tools
+
+Open **Menu → Reset all progress** to start over at the intro and night 1. **Export backup** saves a JSON file first if you want one. **Keep my progress** and Escape cancel. **Erase save and restart** removes this game's current and legacy browser saves, including settings, drills, exams, controls and history. Import a backup from the menu to restore it.
+
+For testing, choose **Menu → Start debug mode** in the office or during a shift. Pick any of the 40 story cases, 20 tickets or a free shift, then set the night, seed and starting resources. Use the keypad or type a number. Choose **Start paused shift** or **Open debug office**. In the console, **DEBUG** opens the clock controls. Run, freeze, step, jump to the case, advance to dawn or restart the same scenario. For a reproducible queue use the same settings and play the same actions at the same clock times. The seed controls shift events. Drills and exams still shuffle independently.
+
+**Exit debug mode** discards the temporary profile and returns to your game, including a suspended shift. Reloading exits to the last saved progress, which excludes unfinished shifts. Debug sessions cannot import, export, reset or write the regular save. On a keyboard, use M in the office or Escape during a shift, then Tab or Shift+Tab and Enter.
+
 ## How a night plays
 
 You work the night desk at Lantern Security. Attackers run campaigns against five clients, and each campaign moves through Recon, Access, Foothold, Spread and Impact. Every step shows up as an alert in your queue, mixed in with harmless noise.

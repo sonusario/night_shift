@@ -95,7 +95,13 @@ Review of [#20](https://github.com/sonusario/night_shift/pull/20). The [simulati
 
 Use **S03, The USB in the Parking Lot** to test the [original learning goals](https://github.com/sonusario/scratch_dump/blob/main/security_plus_game/01_vision_and_pillars.md) for #12 and #13. The exterior exists, but the live queue currently stays in the office.
 
+### Included in the next release at the owner’s request
+
+- [ ] **Reset.** Offer a cancellable confirmation and backup before erasing the current and legacy Night Shift saves. Verify first launch, old-save fallback, unrelated storage, import and offline use.
 - [ ] **4A Reproduction.** Provide a developer-only scenario picker with a seed, clock and progression controls. Use isolated saves. Exiting leaves the player's progress untouched.
+
+### Investigation
+
 - [ ] **4B Site and workstation.** Reach the lot through ordinary play, meet Walt and compare the item label with his handoff record. Keep office props and their interactions out of the lot. The workstation should feel like using a computer in the game, not filling in a web form: an in-canvas desktop with windows the player opens, such as a log viewer, a file browser and a sandbox report (#13). At it, compare the fictional lab report with policy, cite evidence and submit a decision while the shift remains visible.
 - [ ] **4C Consequences.** Grade the evidence and decision. Show the client response at dawn and a follow-up next shift. Changing names alone preserves the right answer. Changing decisive evidence changes it. Test both paths and recovery after a mistake.
 - [ ] **4D Playtest.** On desktop and phone, observe first-time players without a walkthrough. Record where they get stuck, whether they can explain the decision and what makes them want another shift. Review the results before expanding the case library.

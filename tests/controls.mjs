@@ -1,37 +1,8 @@
-// Exercise the real event handlers and animation loop without a browser
-// dependency. Record text positions, leaving pixel and font checks to Chrome.
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-
-const win=new EventTarget(),canvas=new EventTarget(),text=new Map()
-const gradient=()=>({addColorStop(){}})
-const ctx={
- createLinearGradient:gradient,createRadialGradient:gradient,
- measureText:t=>({width:t.length*7}),fillText:(t,x,y)=>text.set(t,[x,y])
-}
-for(const op of 'arc beginPath clearRect clip drawImage fill fillRect lineTo moveTo rect restore rotate roundRect save setLineDash setTransform stroke translate'.split(' '))ctx[op]=()=>{}
-canvas.getContext=()=>ctx;canvas.style={}
-let saved=JSON.stringify({v:2,night:12,story:2,rep:7,controls:[],trust:Array(5).fill(70),seen:{},reviews:1,
- cal:[0,0],exams:[],focusBonus:0,history:[{rep:7}],intro:true,sound:false,quiet:true})
-let frame,now=0
-Object.assign(globalThis,{
- window:globalThis,innerWidth:1280,innerHeight:720,devicePixelRatio:1,
- addEventListener:win.addEventListener.bind(win),requestAnimationFrame:f=>frame=f,
- matchMedia:q=>({matches:q.includes('reduced-motion')}),
- document:{getElementById:id=>id==='game'?canvas:{},createElement:()=>canvas,addEventListener(){}},
- localStorage:{getItem:()=>saved,setItem:(_,v)=>saved=v},
- fetch:async url=>({ok:url==='./content.json',json:async()=>JSON.parse(readFileSync(url,'utf8'))})
-})
-await import('../game.js')
-const world=await import('../world.js'),game=window.__ns
-function tick(count=1){while(count--){text.clear();frame(now+=1000/60)}}
-const send=(target,name,props)=>target.dispatchEvent(Object.assign(new Event(name),props))
-const pointer=(type,x,y,pointerType='mouse',pointerId=1)=>send(canvas,'pointer'+type,{clientX:x,clientY:y,pointerType,pointerId,button:0})
+import {win,canvas,ctx,text,world,game,storage,tick,send,pointer,press,resize,wheel,clickLabel} from './canvas.mjs'
 const room=(type,x,y)=>pointer(type,640+(x-216)*619/288,49+y*619/288)
-const press=key=>{send(win,'keydown',{key});tick();send(win,'keyup',{key})}
 const reset=()=>{world.reset();tick()}
 const at=(x,y)=>assert(Math.hypot(world.position()[0]-x,world.position()[1]-y)<1e-6,'Expected '+[x,y]+', got '+world.position())
-const resize=(w,h)=>{innerWidth=w;innerHeight=h;send(win,'resize');tick()}
 tick()
 assert.equal(game.s.quiet,false)
 room('down',280,220);tick()
@@ -52,17 +23,12 @@ press('Escape');tick();assert.equal(game.modals.length,0)
 
 // Overscroll must be bounded on the first paint as well as subsequent ones.
 press('m');tick()
-function wheel(dy){send(canvas,'wheel',{clientX:640,clientY:240,deltaY:dy});tick()}
 const soundY=()=>text.get('Sound: off')[1]
 const top=soundY();wheel(-120);assert.equal(soundY(),top)
 wheel(5000);const bottom=soundY();assert(bottom<top)
 tick();assert.equal(soundY(),bottom);wheel(120);assert.equal(soundY(),bottom)
 resize(1280,790);const resized=soundY();tick();assert.equal(soundY(),resized)
 wheel(-5000)
-function clickLabel(label){
- const [x,y]=text.get(label)
- pointer('down',x+4,y+4);pointer('up',x+4,y+4);tick(2)
-}
 clickLabel('Reduce motion: off')
 press('Escape');reset()
 world.tap(280,220);tick()
@@ -119,7 +85,7 @@ const startNight=()=>{
  assert.equal(game.mode,'shift')
 }
 const waitForCase=()=>{
- while(game.sh.t<61){text.clear();frame(now+=250)}
+ while(game.sh.t<61)tick(15)
  return game.sh.queue.find(a=>a.type==='case')
 }
 const endNight=()=>{press('Escape');tick();clickLabel('End the shift now');tick()}
@@ -129,7 +95,7 @@ const missed=waitForCase()
 missed.picked=[game.sh.caseRow.row[4].split(';')[0]]
 assert(!submitCase(game.sh,missed))
 endNight()
-const backup=JSON.parse(saved)
+const backup=JSON.parse(storage.get('lantern.v2'))
 assert(validSave2(backup,690));assert.equal(backup.followUp.story,2)
 assert.equal(backup.history.at(-1).caseIndex,2)
 assert.deepEqual(backup.followUp.picked,missed.picked)

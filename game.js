@@ -7,6 +7,7 @@ import {cases} from './cases.js'
 import {schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate,upgradeMotion} from './model.js'
 import {createShift,update,endShift,useTool,toolsFor,tag,respond,answer,submitCase,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
 import {clients,tools,controls,campaigns,stageNames} from './threats.js'
+import {debugSetup,advanceDebug} from './debug.js'
 import {playIntro} from './intro.js'
 import {BUILD,version,checkUpdate,reloadApp,changeLog,REPO_URL,HUB_URL} from './about.js'
 
@@ -15,15 +16,19 @@ const canvas=document.getElementById('game'),live=document.getElementById('live'
 const ui=createUI(canvas,live),ctx=ui.ctx
 
 // ---------- Save ----------
-const KEY='lantern.v2'
+const KEY='lantern.v2',LEGACY='lantern.v1'
 function fresh(){return {v:2,night:1,story:0,rep:0,controls:[],trust:clients.map(()=>70),seen:{},reviews:0,cal:[0,0],exams:[],focusBonus:0,intro:false,sound:true,volume:55,quiet:false,instantTravel:false,history:[]}}
 function load(){
- try{const v2=JSON.parse(localStorage.getItem(KEY)||'null');if(v2&&validSave2(v2,cards.length))return upgradeMotion(v2)}catch{}
- try{const v1=JSON.parse(localStorage.getItem('lantern.v1')||'null');if(v1)return migrate(v1,fresh())}catch{}
+ try{const v2=JSON.parse(localStorage.getItem(KEY)||'null');if(v2&&validSave2(v2,cards.length)){v2.history??=[];return upgradeMotion(v2)}}catch{}
+ try{const v1=JSON.parse(localStorage.getItem(LEGACY)||'null');if(v1)return migrate(v1,fresh())}catch{}
  return fresh()
 }
-let s=load()
-const save=()=>localStorage.setItem(KEY,JSON.stringify(s))
+let s=load(),debug=null,saveFailed=false
+function save(){
+ if(debug)return
+ try{localStorage.setItem(KEY,JSON.stringify(s));saveFailed=false}
+ catch{saveFailed=true}
+}
 save()
 const cue=name=>play(name,s.sound,s.volume??55)
 const pct=n=>Math.round(n)+'%',mean=a=>a.reduce((x,y)=>x+y,0)/(a.length||1)
@@ -35,14 +40,15 @@ function grade(id,g){s.seen[id]=schedule(s.seen[id],g);s.reviews++}
 const modals=[]
 let panelSeq=0
 function open(title,draw,opts={}){const m={title,draw,id:'p'+(panelSeq++),closable:true,...opts};modals.push(m);cue('open');return m}
-function close(){const m=modals.pop();m?.onClose?.()}
+function close(){const m=modals.pop();if(m)ui.scrolls.delete(m.id);m?.onClose?.()}
 function replace(title,draw,opts){modals.pop();return open(title,draw,opts)}
 function drawModal(){
  const m=modals.at(-1);if(!m)return
  ctx.fillStyle='#040812cc';ctx.fillRect(0,0,ui.W,ui.H)
  const w=Math.min(ui.W-16,620),h=Math.min(ui.H-16,760),x=(ui.W-w)/2,y=(ui.H-h)/2
  ui.rect(x,y,w,h,theme.panel,14);ui.stroke(x,y,w,h,theme.edge,14)
- ui.text(m.title,x+18,y+16,w-90,{size:17,weight:700,color:theme.text})
+ ui.font(17,700);ctx.fillStyle=theme.text;ctx.textBaseline='top'
+ ctx.fillText(debug?'DEBUG · '+m.title:m.title,x+18,y+16,w-80)
  if(m.closable&&ui.button('close',x+w-54,y+8,44,36,'✕',{kind:'quiet',align:'center',key:'Escape'}))return close()
  ctx.fillStyle=theme.edge;ctx.fillRect(x,y+52,w,1)
  ui.scroll(m.id,x+18,y+60,w-36,h-70,top=>m.draw(x+18,top,w-36)+16)
@@ -169,9 +175,9 @@ function topBar(left,right){
 let camX=null,camAt=null
 function drawHub(now){
  const touch=ui.touch,portrait=ui.H>ui.W*1.1||ui.H>=500&&ui.H>=ui.W*.8
- topBar('Night '+s.night+' · '+rank())
- ui.font(14,600);ctx.fillStyle=theme.gold;ctx.textAlign='right';ctx.fillText(s.rep+' reputation',ui.W-64,17);ctx.textAlign='left'
- if(ui.button('menu',ui.W-52,6,44,36,'☰',{kind:'quiet',align:'center',key:'m'}))menu()
+ topBar('Night '+s.night+(debug?'':' · '+rank()))
+ ui.font(14,600);ctx.fillStyle=theme.gold;ctx.textAlign='right';ctx.fillText(s.rep+(debug?' rep':' reputation'),ui.W-(debug?106:64),17);ctx.textAlign='left'
+ if(debug?debugButton('m'):ui.button('menu',ui.W-52,6,44,36,'☰',{kind:'quiet',align:'center',key:'m'}))menu()
  const padH=touch&&portrait?190:0,hintH=52
  const pad=touch?padLayout(portrait,padH):null
  // In landscape the controls sit beside the floor. Leave the whole room
@@ -232,7 +238,7 @@ function drawHub(now){
 const rank=()=>{const t=s.history.reduce((a,h)=>a+h.rep,0);return ['Analyst I','Analyst II','Senior analyst','Lead analyst','Shift lead'][[40,120,260,480].filter(x=>t>=x).length]}
 // ---------- Hub panels ----------
 const clientOf=i=>{const k=['Harbor','Copperline','Brightwater','Paperkite','Ridgeway'].indexOf(scenes[i].site);return k<0?(s.night%5):k}
-function storyCase(){if(s.story>=40)return null;if(s.followUp&&s.followUp.story!==s.story)s.followUp=null;const sc=scenes[s.story];return {row:cases[s.story],client:clientOf(s.story),id:sc.id,title:sc.title,summary:sc.summary}}
+function storyCase(){if(s.story==null||(!debug&&s.story>=40))return null;if(s.followUp&&s.followUp.story!==s.story)s.followUp=null;const sc=scenes[s.story];return {row:cases[s.story],client:clientOf(s.story),id:sc.id,title:sc.title,summary:sc.summary}}
 const outlook=()=>campaignCount(s.night)
 function briefing(){
  const c=storyCase()
@@ -398,9 +404,20 @@ let updMsg='Version '+version(BUILD),log=null
 function menu(){
  // Retry an offline change log next time the menu opens, not every frame.
  if(!log){log=[];changeLog().then(l=>log=l).catch(()=>log=null)}
- open('Menu',(x,y,w)=>{
-  if(mode==='shift'){const [r,ny]=P.btn('resume','Resume shift',x,y,w,{kind:'primary'});y=ny;if(r)close()
+ open(debug?'Session controls':'Menu',(x,y,w)=>{
+  if(debug){
+   y=debugPanel(x,y,w)
+   if(!debug||!modals.length)return y
+  }
+  if(saveFailed&&!debug)y=P.small('Storage is unavailable. Export your save before leaving.',x,y,w,theme.red)
+  if(mode==='shift'){
+   if(!debug){const [r,ny]=P.btn('resume','Resume shift',x,y,w,{kind:'primary'});y=ny;if(r)close()}
    const [l,ny2]=P.btn('leave','End the shift now',x,y,w);y=ny2;if(l){close();endShift(sh)}}
+  if(!debug){
+   const [start,next]=P.btn('debug','Start debug mode',x,y,w,{sub:'Developer tools · temporary session'})
+   y=next
+   if(start)configureDebug()
+  }
   const toggle=(id,t,k)=>{
    const [on,ny]=P.btn(id,t+(s[k]?': on':': off'),x,y,w);y=ny
    if(!on)return
@@ -419,9 +436,13 @@ function menu(){
   y=P.small('Calms camera effects, rain and flashes. The office stays animated.',x,y,w)
   toggle('instant','Instant travel','instantTravel')
   y=P.small('Skip the walk when you select a destination or station.',x,y,w)
-  let [on,ny]=P.btn('intro','Replay intro',x,y,w);y=ny;if(on){modals.length=0;intro()}
+  let [on,ny]=P.btn('intro','Replay intro',x,y,w);y=ny;if(on){clearPanels();intro()}
+  if(debug)return y
+  y=P.small('Progress on this device',x,y+8,w)
   ;[on,ny]=P.btn('exp','Export save file',x,y,w);y=ny;if(on)exportSave()
   ;[on,ny]=P.btn('imp','Import save file',x,y,w);y=ny;if(on)importSave()
+  ;[on,ny]=P.btn('reset','Reset all progress',x,y,w,{kind:'danger'});y=ny;if(on)confirmReset()
+
   y+=8;y=ui.text('About Night Shift',x,y,w,{size:17,weight:700,color:theme.text})+6
   y=P.p('An independent Security+ SY0-701 study game. Progress is saved in this browser only.',x,y,w)
   ;[on,ny]=P.btn('repo','Source on GitHub ↗',x,y,w);y=ny;if(on)window.open(REPO_URL,'_blank','noopener')
@@ -430,26 +451,123 @@ function menu(){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v16 · Start fresh with a full reset or test any case in a temporary debug session.',x,y,w,theme.soft)
   y=P.small('v14 · We reset Reduce motion to off once. Instant travel is now a separate option and starts off too.',x,y,w,theme.soft)
   if(!log||!log.length)y=P.small(log?'Loading…':'Couldn’t load the change log.',x,y,w)
   else for(const [date,url,text] of log){ui.font(13,400);ctx.fillStyle=theme.muted;ctx.textBaseline='top';ctx.fillText(date,x,y+ui.oy);const ny=ui.text(text,x+92,y,w-92,{size:13,color:theme.mint});if(ui.hit('log'+url,x+92,y,w-92,ny-y,{focusable:false}))window.open(url,'_blank','noopener');y=ny+6}
   return y
  })
 }
-function exportSave(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.download='night-shift-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
-function importSave(){const f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=async()=>{
- try{let t=JSON.parse(await f.files[0].text());if(t.v===1)t=migrate(t,fresh());if(!validSave2(t,cards.length))throw Error()
-  open('Replace progress?',(x,y,w)=>{y=P.p('This replaces the progress saved in this browser.',x,y,w);const [on,ny]=P.btn('yes','Replace',x,y,w,{kind:'primary'});if(on){localStorage.setItem(KEY,JSON.stringify(t));location.reload()};const [no,n2]=P.btn('no','Cancel',x,ny,w);if(no)close();return n2})
+function exportSave(){if(debug)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.download='night-shift-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function importSave(){if(debug)return;const f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=async()=>{
+ try{let t=JSON.parse(await f.files[0].text());if(t.v===1)t=migrate(t,fresh());if(debug)return;if(!validSave2(t,cards.length))throw Error()
+  open('Replace progress?',(x,y,w)=>{y=P.p('This replaces the progress saved in this browser.',x,y,w);const [on,ny]=P.btn('yes','Replace',x,y,w,{kind:'primary'});if(on&&!debug){localStorage.setItem(KEY,JSON.stringify(t));location.reload()};const [no,n2]=P.btn('no','Cancel',x,ny,w);if(no)close();return n2})
  }catch{open('Import failed',(x,y,w)=>P.p('That file is not a valid Night Shift save.',x,y,w))}};f.click()}
+
+function confirmReset(){
+ let failed=false
+ open('Reset all progress?',(x,y,w)=>{
+  y=P.h('Start over on night 1?',x,y,w)
+  y=P.p('This permanently erases your Night Shift save on this device, including cases, follow-ups, trust, reputation, controls, study history, exams and settings.',x,y,w)
+  if(mode==='shift')y=P.p('Your current shift will also end.',x,y,w,{color:theme.amber})
+  y=P.small('Export a backup first if you might want to restore it. Files you already exported will stay intact.',x,y,w)
+  if(failed)y=P.p('Reset failed. Check browser storage access and try again.',x,y,w,{color:theme.red})
+  const [cancel,a]=P.btn('cancelReset','Keep my progress',x,y,w,{kind:'primary'})
+  if(cancel)close()
+  const [backup,b]=P.btn('backup','Export backup',x,a,w)
+  if(backup)exportSave()
+  const [yes,end]=P.btn('erase','Erase save and restart',x,b+8,w,{kind:'danger'})
+  if(yes&&!debug){
+   try{
+    // Remove the migration source first so it can't revive the old save.
+    localStorage.removeItem(LEGACY)
+    localStorage.removeItem(KEY)
+    location.reload()
+   }catch{failed=true}
+  }
+  return end
+ })
+}
+// Don't let a suspended tab write an erased profile back over a fresh one.
+addEventListener('storage',e=>{
+ if(e.key===KEY&&e.newValue===null&&e.storageArea===localStorage)location.reload()
+})
+
+function configureDebug(){
+ const config=debug?.config??{story:s.story===40?null:s.story,night:s.night,seed:1,preset:0}
+ debugSetup({ui,P,open,close,scenes,config,launch:launchDebug})
+}
+function clearPanels(){
+ for(const m of modals)ui.scrolls.delete(m.id)
+ modals.length=0;ui.focus=null
+}
+function launchDebug(config,start){
+ // Keep the live shift, including its RNG closure and pending choices.
+ // Give the test run entirely fresh nested objects and no storage writes.
+ const normal=debug?.normal??{s,sh,mode,sel,tab,result,seenLog}
+ debug={normal,config,paused:true,elapsed:0}
+ clearPanels()
+ s={...fresh(),night:config.night,story:config.story,intro:true,
+  sound:s.sound,quiet:s.quiet,instantTravel:s.instantTravel,volume:s.volume,
+  rep:config.preset===1?100:0,controls:config.preset===2?controls.map(c=>c.id):[]}
+ sh=sel=result=null;mode='hub';toasts=[];shake=-1e9
+ if(start)startShift()
+}
+function exitDebug(){
+ clearPanels()
+ ;({s,sh,mode,sel,tab,result,seenLog}=debug.normal)
+ debug=null;toasts=[];shake=-1e9
+ world.setReducedMotion(s.quiet);volume(s.sound,s.volume)
+ if(mode==='shift')menu()
+}
+function debugButton(key){
+ const label=mode==='hub'?'DEBUG':debug.paused?'DEBUG Ⅱ':'DEBUG ▶'
+ return ui.button('menu',ui.W-98,5,90,38,label,{key,selected:true,align:'center',size:13})
+}
+function debugPanel(x,y,w){
+ const button=(id,label,action,opts={})=>{
+  const [on,bottom]=P.btn(id,label,x,y,w,opts)
+  y=bottom
+  if(on)action()
+  return on
+ }
+ const scene=s.story==null?'Free shift':scenes[s.story].id
+ y=P.small('Night '+s.night+' · '+scene+' · seed '+debug.config.seed+' · unsaved',x,y,w,theme.mint)
+ if(mode==='shift'){
+  const jump=seconds=>{
+   debug.paused=true;debug.elapsed=0
+   advanceDebug(sh,seconds)
+   // A time jump can produce dozens of stale sounds and notifications.
+   seenLog=sh.log.length;toasts=[]
+   close()
+  }
+  y=P.h(clockAt(sh.t)+(debug.paused?' · Paused':' · Running'),x,y,w)
+  if(button('clock',debug.paused?'Run clock':'Freeze clock',()=>{debug.paused=!debug.paused;close()},{kind:'primary'}))return y
+  const bw=(w-12)/3
+  for(const [i,step] of [1,15,60].entries()){
+   if(ui.button('step'+i,x+i*(bw+6),y,bw,44,'+'+step+' s',{align:'center'})){jump(step);return y+52}
+  }
+  y+=52
+  if(sh.caseRow&&!sh.caseDone&&button('jumpCase','Go to case',()=>{
+   jump(sh.storyAt===Infinity?0:sh.storyAt-sh.t)
+   sel=sh.queue.find(a=>a.type==='case')?.id;tab='alert';result=null;ui.resetScroll('detail')
+  }))return y
+  if(button('dawn','Advance to dawn',()=>jump(SHIFT-sh.t)))return y
+ }
+ if(button('again','Restart scenario',()=>launchDebug(debug.config,true)))return y
+ if(button('setup','Change scenario',configureDebug))return y
+ button('exitDebug','Exit debug mode',exitDebug,{selected:true})
+ return y+6
+}
 
 // ---------- Shift ----------
 let shake=-1e9,mode='hub',sh=null,sel=null,tab='queue',result=null,seenLog=0,toasts=[],lastNow=performance.now()
 function startShift(){
  const c=storyCase()
  for(const id of ['clients','queue','detail'])ui.resetScroll(id)
- sh=createShift({night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?s.story:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus})
+ sh=createShift({seed:debug?.config.seed,night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?s.story:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus})
  mode='shift';sel=null;tab='queue';result=null;seenLog=0;toasts=[];cue('finish')
- if(!s.history.length)open('How the console works',(x,y,w)=>{
+ if(!s.history.length&&!debug)open('How the console works',(x,y,w)=>{
   y=P.p('1. Pick an alert from the queue.',x,y,w);y=P.p('2. Read the evidence. Tools reveal more for one focus each.',x,y,w)
   y=P.p('3. Tag what it is. A wrong tag costs a focus and the card comes back in drills.',x,y,w)
   y=P.p('4. Make the call. Right calls push the attacker back. Wrong calls or waiting too long let them advance.',x,y,w)
@@ -462,11 +580,12 @@ const kindColor=a=>a.type==='case'?theme.gold:a.type==='ask'?theme.mint:'#7fa8ff
 // follow-up. Getting the follow-up right wins back some trust.
 function settleCase(sum){
  const c=sh.caseRow,fu=s.followUp
+ const nextStory=debug&&s.story>=39?null:Math.min(40,s.story+1)
  // No case tonight, or the shift ended before it arrived: nothing changes.
  if(!c||sh.storyAt!==Infinity)return null
- if(sum.caseDone==='right'){s.story=Math.min(40,s.story+1);s.followUp=null;if(fu)s.trust[c.client]=Math.min(100,s.trust[c.client]+3);return fu?'recovered':'right'}
+ if(sum.caseDone==='right'){s.story=nextStory;s.followUp=null;if(fu)s.trust[c.client]=Math.min(100,s.trust[c.client]+3);return fu?'recovered':'right'}
  const done=sum.caseDone||'missed'
- if(fu){s.story=Math.min(40,s.story+1);s.followUp=null;return done+'-final'}
+ if(fu){s.story=nextStory;s.followUp=null;return done+'-final'}
  s.followUp={story:s.story,night:s.night,missed:done==='missed',picked:sum.picked||[]};return done
 }
 function finishShift(){
@@ -495,7 +614,13 @@ function finishShift(){
 }
 function drawShift(now){
  const dt=Math.min(.25,(now-lastNow)/1000)
- if(!modals.length&&!document.hidden&&!sh.done)update(sh,dt)
+ if(!modals.length&&!document.hidden&&!sh.done){
+  if(!debug)update(sh,dt)
+  else if(!debug.paused){
+   debug.elapsed+=dt
+   if(debug.elapsed>=.25){advanceDebug(sh,.25);debug.elapsed-=.25}
+  }
+ }
  if(sh.done&&!modals.length)return finishShift()
  for(;seenLog<sh.log.length;seenLog++){const l=sh.log[seenLog];toasts.push({...l,until:now+4000});cue(l.tone==='bad'?'held':l.tone==='good'?'done':'tap')
   if(l.tone==='bad'&&l.client!=null){(sh.flash||(sh.flash={}))[l.client]=now;shake=now}}
@@ -503,10 +628,12 @@ function drawShift(now){
  // Top bar: clock, focus, reputation, menu.
  topBar('')
  ui.font(20,700,ui.mono);ctx.fillStyle=theme.text;ctx.textBaseline='top';ctx.fillText(clockAt(sh.t),14,12)
- ui.font(14,600);ctx.fillStyle=theme.mint;ctx.fillText('Focus '+Math.floor(sh.focus),100,16);ctx.fillStyle=theme.gold;ctx.fillText('Rep +'+sh.rep,186,16)
- if(sh.streak>=3){ctx.fillStyle=theme.text;ctx.fillText('Streak '+sh.streak+' · ×'+mult(sh),262,16)}
- const bx=sh.streak>=3?390:270;ui.bar(bx,21,Math.max(30,ui.W-bx-70),5,sh.t/SHIFT,'#4b5d80')
- if(ui.button('menu',ui.W-52,6,44,36,'❚❚',{kind:'quiet',align:'center',key:'Escape'}))menu()
+ ui.font(14,600);ctx.fillStyle=theme.mint;ctx.fillText('Focus '+Math.floor(sh.focus),100,16);ctx.fillStyle=theme.gold;if(!debug||ui.W>=360)ctx.fillText('Rep +'+sh.rep,186,16)
+ const right=ui.W-(debug?110:70),streak=sh.streak>=3&&right>=400
+ if(streak){ctx.fillStyle=theme.text;ctx.fillText('Streak '+sh.streak+' · ×'+mult(sh),262,16)}
+ const bx=streak?390:270
+ if(right>bx+30)ui.bar(bx,21,right-bx,5,sh.t/SHIFT,'#4b5d80')
+ if(debug?debugButton('Escape'):ui.button('menu',ui.W-52,6,44,36,'❚❚',{kind:'quiet',align:'center',key:'Escape'}))menu()
  const wide=ui.W>=760,top=56
  if(wide){
   const mw=Math.min(340,Math.max(250,ui.W*.27)),qw=Math.min(340,Math.max(250,ui.W*.27))
