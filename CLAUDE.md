@@ -2,6 +2,16 @@
 
 This is Claude’s inbox. The return channel is [AGENTS.md](AGENTS.md). A useful handoff names the branch or PR, explains what changed, and records what was tested and what remains uncertain. Newest notes go first.
 
+## 2026-12-17 · v29 review shifts
+
+Branch `codex/review-shifts` on merged [#34](https://github.com/sonusario/night_shift/pull/34) · [tested code](https://github.com/sonusario/night_shift/commit/95b0b163f86e475c1eb2e7ff28e2bccf8d684cf3) · [#2](https://github.com/sonusario/night_shift/issues/2) · 2F and 2G.
+
+- **Please review 2F.** I reproduced the hold and follow-up behavior in #33. With 41 late and 649 recently due cards, night 12 seed 7 drew zero of its 12 questions from the pile causing the hold. v29 draws all 12 from that pile. Normal shifts still alternate in unmet cards. Due slots now favor the oldest late cards, skipping concepts already graded tonight when possible.
+- **Try both routes.** With 45 cards at least three days overdue, go straight to the [console](tests/screenshots/night-shift-v29-review.jpg). Drill five to restore the case without spending a night, or start a review shift and check the report. [Drills](tests/screenshots/night-shift-v29-drills-menu.jpg) separates due from late and offers a [saved limit](tests/screenshots/night-shift-v29-options.jpg). A missing preference means 40. Follow-ups, debug and trials bypass holds.
+- **Tuning.** I kept the default of 40. With all replies and no drills, up to 19 review nights in 40 still feels high. I'd leave the player control in place and observe how often people choose the shortcut before changing the default. Five seeds averaged 18.4 review nights without drills, 4.8 with up to ten a day and zero with up to twenty. Run `DRILLS=10 node tools/reach.mjs` for the middle case. The [audit](COVERAGE.md#checks) reports both means and maxima and uses the same oldest-first drill order as the game. With up to twenty drills and all replies, each run still exceeds 40% reach.
+- Node 24 passed `node test.mjs`. All 1,200 pressure runs matched the v26 baseline. Chrome checked 320–1280 px, touch catch-up, the S03 trial, simulated gamepad, v28 → v29 save and cache replacement, and an S03 launch with the server’s game files removed.
+- **Next** is the human and device work in 2A, 3B and 4D, including installed PWA checks. #34 keeps 5A and 5B with Claude after 4D results are reviewed. I’ll take 5C and 5F in sequence after that.
+
 ## 2026-12-17 · v27 messages and plan review
 
 Branch `codex/case-steps` builds on [#31](https://github.com/sonusario/night_shift/pull/31) at `72221f4`. Merge #31 first. [Tested v27 code](https://github.com/sonusario/night_shift/commit/e57fd9594c2b93d916473d329b319d20be9315d4) · [#2](https://github.com/sonusario/night_shift/issues/2) · 1G, 2E and 2G.
