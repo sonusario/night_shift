@@ -262,8 +262,12 @@ const clientOf=i=>{const k=['Harbor','Copperline','Brightwater','Paperkite','Rid
 // The featured case: the next story case, then the 20 tickets in rotation
 // once the story is done. A pending follow-up keeps its own case. Debug
 // mode can pick any scene, tickets included.
+// Plan 2F: a large review backlog turns the night into a review shift and
+// holds the story case until it drops. A follow-up is never held.
+const BACKLOG=40
+const reviewHeld=()=>!debug&&!trial&&!s.followUp&&s.story!=null&&due().length>BACKLOG
 function storyCase(){
- if(s.story==null)return null
+ if(s.story==null||reviewHeld())return null
  const i=debug||s.story<40?s.story:s.followUp?.story>=40?s.followUp.story:40+s.night%20
  if(s.followUp&&s.followUp.story!==i)s.followUp=null
  const sc=scenes[i];return {index:i,ticket:i>=40,row:cases[i],client:clientOf(i),id:sc.id,title:sc.title,summary:sc.summary}
@@ -282,6 +286,10 @@ function briefing(){
    if(s.followUp)y=P.p('“'+(s.followUp.missed?'We never got to this one last night.':'Last night’s change at '+clients[c.client].short+' went in wrong.')+' It’s back in the queue. Get it right this time.”',x,y,w)
    y=P.p(c.title+(c.summary&&c.summary!==c.title?'. '+c.summary:'')+'.',x,y,w)}
   if(c?.ticket&&!debug)y=P.small('The story cases are done. Each night brings one of the open tickets instead.',x,y,w)
+  if(reviewHeld()){
+   y+=4;y=P.small('Review shift · '+due().length+' cards overdue',x,y,w,theme.amber)
+   y=P.p('“Your review pile is past '+BACKLOG+'. Tonight the clients mostly have questions for you, so clear what you can. The next case waits until the pile is back under '+BACKLOG+'.”',x,y,w)
+  }
   const [on,ny]=P.btn('go','Got it',x,y+6,w,{kind:'primary',key:'Enter'});if(on)close();return ny
  })
 }
@@ -541,6 +549,7 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v27 · With more than 40 cards overdue, the night becomes a review shift and the next case waits until the pile is cleared.',x,y,w,theme.soft)
   y=P.small('v26 · Client questions say what the contact is working on. Patch management now slows only poisoned updates, which is what it can stop.',x,y,w,theme.soft)
   y=P.small('v25 · Client questions now mix in cards you haven’t met, often from tonight’s case. Debug and playtest panels lose their all-caps labels.',x,y,w,theme.soft)
   y=P.small('v24 · Test your controller in the menu. Losing the active controller pauses the shift.',x,y,w,theme.soft)
@@ -723,7 +732,7 @@ let shake=-1e9,mode='hub',sh=null,sel=null,tab='queue',result=null,seenLog=0,toa
 function startShift(){
  const c=storyCase()
  for(const id of ['clients','queue','detail'])ui.resetScroll(id)
- sh=createShift({seed:debug?.config.seed,night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?c.index:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus})
+ sh=createShift({seed:debug?.config.seed,night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?c.index:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus,review:reviewHeld()})
  sh.place='console';sh.inv=newInvestigation(c)
  mode='shift';sel=null;tab='queue';result=null;seenLog=0;toasts=[];cue('finish')
  if(!s.history.length&&!debug)open('How the console works',(x,y,w)=>{

@@ -41,14 +41,14 @@ export const alertWindow=night=>Math.max(45,85-4*(night-1))
 export const CASE_DUE=SHIFT-45
 
 // Start a night. `story` is the next featured case (cases.js index) or null.
-export function createShift({night=1,controls:owned=[],cards,seen={},story=null,caseRow=null,followUp=null,focusBonus=0,seed=Date.now(),now=Date.now()}){
+export function createShift({night=1,controls:owned=[],cards,seen={},story=null,caseRow=null,followUp=null,focusBonus=0,seed=Date.now(),now=Date.now(),review=false}){
  const r=rng(seed),index=cardIndex(cards)
  const pool=campaigns.filter(c=>night>=4||c.actor!=='Tidewater')
  const count=campaignCount(night)
  const active=mix(r,pool).slice(0,count).map((c,i)=>({...c,stage:0,timer:20+i*35+r()*20,beaten:false,hit:false,resolve:2}))
  return {night,r,index,cards,seen,owned:new Set(owned),t:0,done:false,
   focus:6+focusBonus,rep:0,streak:0,best:0,integrity:clients.map(()=>100),trust:clients.map(()=>0),
-  campaigns:active,queue:[],next:1,noiseAt:25,askAt:45,storyAt:story==null?Infinity:60,story,caseRow,followUp,wall:now,asked:{},
+  campaigns:active,queue:[],next:1,noiseAt:25,askAt:review?20:45,review,storyAt:story==null?Infinity:60,story,caseRow,followUp,wall:now,asked:{},
   stats:{handled:0,right:0,tags:0,tagsRight:0,stopped:0,impacts:0,asked:0,answered:0,expired:0},
   reviews:[],log:[]}
 }
@@ -82,7 +82,7 @@ function spawnAsk(sh){
  // Plan 2G: every other question is a card the player has never met,
  // preferably one linked to tonight's case, so play reaches the whole deck
  // instead of cycling the same due cards.
- if(sh.stats.asked%2===1&&fresh.length){
+ if(!sh.review&&sh.stats.asked%2===1&&fresh.length){
   const scene=sh.story==null?null:(sh.story<40?'S':'T')+String(sh.story<40?sh.story+1:sh.story-39).padStart(2,'0')
   const linked=fresh.filter(i=>sh.cards[i][2]?.includes(scene))
   pool=linked.length?linked:fresh
@@ -105,7 +105,7 @@ export function update(sh,dt){
   if(c.timer<=0){spawnAlert(sh,c);c.timer=stageTime(sh,c)}
  }
  if(sh.t>=sh.noiseAt){spawnNoise(sh);sh.noiseAt=sh.t+38+sh.r()*30}
- if(sh.t>=sh.askAt){spawnAsk(sh);sh.askAt=sh.t+50+sh.r()*30}
+ if(sh.t>=sh.askAt){spawnAsk(sh);sh.askAt=sh.t+(sh.review?22+sh.r()*15:50+sh.r()*30)}
  if(sh.t>=sh.storyAt&&sh.caseRow){sh.storyAt=Infinity;push(sh,{type:'case',ttl:CASE_DUE-sh.t,picked:[],client:sh.caseRow.client,followUp:sh.followUp})}
  for(const a of [...sh.queue])if(sh.t-a.born>a.ttl)expire(sh,a)
  sh.focus=Math.min(12,sh.focus+dt/60)
