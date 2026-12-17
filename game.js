@@ -5,7 +5,7 @@ import * as world from './world.js'
 import {play,volume} from './sound.js'
 import {cases} from './cases.js'
 import {schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate,upgradeMotion} from './model.js'
-import {createShift,update,useTool,toolsFor,tag,respond,answer,submitCase,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT} from './shift.js'
+import {createShift,update,useTool,toolsFor,tag,respond,answer,submitCase,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
 import {clients,tools,controls,campaigns,stageNames} from './threats.js'
 import {playIntro} from './intro.js'
 import {BUILD,version,checkUpdate,reloadApp,changeLog,REPO_URL,HUB_URL} from './about.js'
@@ -232,8 +232,8 @@ function drawHub(now){
 const rank=()=>{const t=s.history.reduce((a,h)=>a+h.rep,0);return ['Analyst I','Analyst II','Senior analyst','Lead analyst','Shift lead'][[40,120,260,480].filter(x=>t>=x).length]}
 // ---------- Hub panels ----------
 const clientOf=i=>{const k=['Harbor','Copperline','Brightwater','Paperkite','Ridgeway'].indexOf(scenes[i].site);return k<0?(s.night%5):k}
-function storyCase(){if(s.story>=40)return null;const sc=scenes[s.story];return {row:cases[s.story],client:clientOf(s.story),id:sc.id,title:sc.title,summary:sc.summary}}
-function outlook(){return Math.min(5,1+Math.floor((s.night+1)/2))}
+function storyCase(){if(s.story>=40)return null;if(s.followUp&&s.followUp.story!==s.story)s.followUp=null;const sc=scenes[s.story];return {row:cases[s.story],client:clientOf(s.story),id:sc.id,title:sc.title,summary:sc.summary}}
+const outlook=()=>campaignCount(s.night)
 function briefing(){
  const c=storyCase()
  open('Priya · shift briefing',(x,y,w)=>{
@@ -243,7 +243,9 @@ function briefing(){
    y=P.p('Read the evidence. Pull logs or trace the source if you need more, which costs focus. Tag what it is, then make the call. Get it right and the attacker loses ground. Get it wrong, or let it sit, and they move closer to hitting the client.',x,y,w)
    y=P.p('Clients will message you questions too. Answer them fast. Each night there is also one bigger case to work through.”',x,y,w)
   }else y=P.p('“Expect '+outlook()+' attacker group'+(outlook()>1?'s':'')+' tonight. Whatever you get wrong comes back in drills.”',x,y,w)
-  if(c){y+=4;y=P.small('Tonight’s case · '+c.id+' · '+clients[c.client].name,x,y,w,theme.gold);y=P.p(c.title+'. '+c.summary+'.',x,y,w)}
+  if(c){y+=4;y=P.small((s.followUp?'Follow-up':'Tonight’s case')+' · '+c.id+' · '+clients[c.client].name,x,y,w,theme.gold)
+   if(s.followUp)y=P.p('“'+(s.followUp.missed?'We never got to this one last night.':'Last night’s change at '+clients[c.client].short+' went in wrong.')+' It’s back in the queue. Get it right this time.”',x,y,w)
+   y=P.p(c.title+'. '+c.summary+'.',x,y,w)}
   else y=P.p('The campaign cases are done. Free shifts keep the attackers coming.',x,y,w)
   const [on,ny]=P.btn('go','Got it',x,y+6,w,{kind:'primary'});if(on)close();return ny
  })
@@ -429,7 +431,7 @@ let shake=-1e9,mode='hub',sh=null,sel=null,tab='queue',result=null,seenLog=0,toa
 function startShift(){
  const c=storyCase()
  for(const id of ['clients','queue','detail'])ui.resetScroll(id)
- sh=createShift({night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?s.story:null,focusBonus:s.focusBonus})
+ sh=createShift({night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?s.story:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus})
  mode='shift';sel=null;tab='queue';result=null;seenLog=0;toasts=[];cue('finish')
  if(!s.history.length)open('How the console works',(x,y,w)=>{
   y=P.p('1. Pick an alert from the queue.',x,y,w);y=P.p('2. Read the evidence. Tools reveal more for one focus each.',x,y,w)
@@ -440,11 +442,23 @@ function startShift(){
  })
 }
 const kindColor=a=>a.type==='case'?theme.gold:a.type==='ask'?theme.mint:'#7fa8ff'
+// A wrong or missed featured case comes back once the next night as a
+// follow-up. Getting the follow-up right wins back some trust.
+function settleCase(sum){
+ const c=sh.caseRow,fu=s.followUp
+ // No case tonight, or the shift ended before it arrived: nothing changes.
+ if(!c||sh.storyAt!==Infinity)return null
+ if(sum.caseDone==='right'){s.story=Math.min(40,s.story+1);s.followUp=null;if(fu)s.trust[c.client]=Math.min(100,s.trust[c.client]+3);return fu?'recovered':'right'}
+ const done=sum.caseDone||'missed'
+ if(fu){s.story=Math.min(40,s.story+1);s.followUp=null;return done+'-final'}
+ s.followUp={story:s.story,night:s.night,missed:done==='missed',picked:sum.picked||[]};return done
+}
 function finishShift(){
  const sum=summary(sh)
- for(const [id,g] of sh.reviews)grade(id,g)
+ for(const [id,g] of grades(sh))grade(id,g)
  clients.forEach((_,i)=>s.trust[i]=Math.max(0,Math.min(100,s.trust[i]+sum.trust[i])))
- s.rep+=sum.rep;if(sum.caseDone)s.story=Math.min(40,s.story+1)
+ s.rep+=sum.rep
+ const caseResult=settleCase(sum),cr=sh.caseRow
  s.history.push({night:s.night,rep:sum.rep,handled:sum.handled,right:sum.right,stopped:sum.stopped,impacts:sum.impacts,case:sum.caseDone});s.history=s.history.slice(-60)
  s.night++;s.focusBonus=0;s.cal[0]+=sum.tagsRight;s.cal[1]+=sum.tags;save()
  mode='hub';cue('finish')
@@ -453,8 +467,13 @@ function finishShift(){
   y=P.p(sum.handled+' alerts handled, '+sum.accuracy+'% right. Tags '+sum.tagAccuracy+'% right. '+sum.answered+' of '+sum.asked+' client questions answered. '+sum.expired+' items expired.',x,y,w)
   y=P.small('+'+sum.rep+' reputation · '+s.rep+' total',x,y,w,theme.gold)
   for(const c of sum.campaigns)y=P.small(c.actor+' at '+clients[c.client].short+': '+(c.beaten?'gave up':c.hit?'hit the client':'reached '+stageNames[c.stage].toLowerCase()),x,y,w,c.beaten?theme.mint:c.hit?theme.red:theme.soft)
-  if(sum.caseDone)y=P.small('Featured case '+(sum.caseDone==='right'?'closed correctly.':'closed with mistakes. The rationale is in the queue history.'),x,y,w,sum.caseDone==='right'?theme.mint:theme.amber)
-  y=P.small(sh.reviews.length+' concepts graded tonight. Wrong tags and answers come back in drills.',x,y,w)
+  if(cr){
+   const ok=caseResult==='right'||caseResult==='recovered',[,,,yes,,why]=cr.row
+   y=P.small('Featured case · '+cr.title+': '+(caseResult==='recovered'?'follow-up closed correctly. Trust recovered.':ok?'closed correctly.':(sum.caseDone==='wrong'?'closed with mistakes.':'missed its deadline.')+(caseResult.endsWith('-final')?' We move on tomorrow.':' It comes back tomorrow as a follow-up.')),x,y,w,ok?theme.mint:theme.amber)
+   if(!ok&&caseResult.endsWith('-final'))y=P.small('Needed: '+yes.split(';').join(' · '),x,y,w,theme.soft)
+   if(!ok)y=P.small('Why: '+why,x,y,w,theme.soft)
+  }
+  y=P.small(grades(sh).length+' concepts graded tonight. Wrong tags and answers come back in drills.',x,y,w)
   const [on,ny]=P.btn('ok','Back to the office',x,y+4,w,{kind:'primary',key:'Enter'});if(on)close();return ny
  },{onClose:()=>{sh=null}})
 }
@@ -492,13 +511,13 @@ function drawQueue(x,y,w,h,now){
  const top=panel(x,y,w,h,'Queue')
  // Expiry can shrink a scrolled queue between frames.
  const rows=sh.queue.map(a=>{
-  const title=a.type==='alert'?a.tpl.title:a.type==='ask'?clients[a.client].host.split(' ')[0]+' has a question':'Case · '+sh.caseRow.title
+  const title=a.type==='alert'?a.tpl.title:a.type==='ask'?clients[a.client].host.split(' ')[0]+' has a question':(a.followUp?'Follow-up · ':'Case · ')+sh.caseRow.title
   return {a,title,ih:ui.textHeight(title,w-44,15,600)+40}
  })
  ui.scroll('queue',x+8,top,w-16,h-(top-y)-8,yy=>{
   if(!sh.queue.length)return ui.text(sh.done?'Shift over. Finish the featured case to clock out.':'Quiet for now. New alerts appear here.',x+8,yy,w-16,{size:14,color:theme.muted})
   for(const {a,title,ih} of rows){
-   const sub=clients[a.client].short+' · '+(a.type==='alert'?'Alert':a.type==='ask'?'Question':'Featured case')
+   const sub=clients[a.client].short+' · '+(a.type==='alert'?'Alert':a.type==='ask'?'Question':'Featured case')+(a.type==='ask'?'':' · act by '+clockAt(a.born+a.ttl))
    const selected=sel===a.id
    if(ui.button('q'+a.id,x+8,yy,w-16,ih,'',{selected})){sel=a.id;result=null;tab='alert';ui.resetScroll('detail')}
    ui.rect(x+8,yy,4,ih,kindColor(a),2)
@@ -534,7 +553,8 @@ function drawDetail(x,y,w,h,now){
   }
   if(a.type==='case'){
    const c=sh.caseRow,[app,ev,goal,yes,no,why]=c.row,acts=a.acts||(a.acts=caseActions(sh))
-   yy=P.small('Featured case · '+c.id+' · '+clients[c.client].name,X,yy,W,theme.gold);ui.bar(X,yy,W,4,left,theme.gold);yy+=12
+   yy=P.small((a.followUp?'Follow-up':'Featured case')+' · '+c.id+' · '+clients[c.client].name+' · due '+clockAt(a.born+a.ttl),X,yy,W,theme.gold);ui.bar(X,yy,W,4,left,theme.gold);yy+=12
+   if(a.followUp)yy=P.small(a.followUp.missed?'It ran past its deadline last time.':'Last time you picked: '+a.followUp.picked.join(' · ')+'. Something there was wrong or missing.',X,yy,W,theme.amber)
    yy=ui.text(c.title,X,yy,W,{size:20,weight:700,color:theme.text})+6
    yy=ui.text(ev,X,yy,W,{size:14,family:ui.mono,color:'#9df9eb',lh:1.5})+10
    yy=P.p(app+' · '+goal+' Pick every action that belongs and none that don’t.',X,yy,W)
@@ -544,7 +564,7 @@ function drawDetail(x,y,w,h,now){
    return yy
   }
   const t=a.tpl
-  yy=P.small(clients[a.client].name,X,yy,W,theme.soft);ui.bar(X,yy,W,4,left,left<.3?theme.red:theme.amber);yy+=12
+  yy=P.small(clients[a.client].name+' · act by '+clockAt(a.born+a.ttl)+(a.camp?', or '+a.camp.actor+' moves to '+stageNames[Math.min(4,a.camp.stage+1)].toLowerCase():''),X,yy,W,theme.soft);ui.bar(X,yy,W,4,left,left<.3?theme.red:theme.amber);yy+=12
   yy=ui.text(t.title,X,yy,W,{size:20,weight:700,color:theme.text})+8
   const ev=[...t.lines,...a.revealed.map(k=>'› '+tools[k].toLowerCase()+': '+t.hidden[k])]
   const eh=ev.reduce((n,l)=>n+ui.textHeight(l,W-24,13,400,ui.mono,1.45)+4,0)+16
@@ -622,7 +642,7 @@ function drawMap(x,y,w,h,now){
  ui.scroll('clients',x+8,listTop,w-16,y+h-listTop-8,yy=>{
   if(compact){network(0);yy=mh+8}
   sh.campaigns.forEach((k,i)=>{
-   const status=k.beaten?'Stopped':k.hit?'Hit':stageNames[k.stage]
+   const nm=nextMove(sh,k),status=k.beaten?'Stopped':k.hit?'Hit':stageNames[k.stage]+(nm?(nm.alert?' · act by ':' · quiet until ')+clockAt(nm.t):'')
    const color=k.beaten?theme.mint:theme.red
    const left=x+38,space=w-58
    if(i)ui.rect(x+14,yy,w-34,1,theme.edge,0)

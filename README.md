@@ -26,6 +26,10 @@ Press M or tap the menu icon to open the menu in the office. During a shift, Esc
 
 Match the numbered markers on the Clients map to the campaign list below it. Scroll with the wheel or drag vertically to see the full names, affected clients and current stages. On short screens the map scrolls with the list.
 
+Every alert shows when you must act. If you miss it, its attacker moves one stage closer and comes back soon. A full fix pushes the attacker back. A partial fix holds them at their current stage for a while. A bad call moves them on at once. On later nights the windows are shorter, so ignored campaigns can reach a client before dawn. The Clients list shows each campaign's next deadline, and the clock stops while a menu is open.
+
+Client questions draw on due cards first. A card you answer correctly is not asked again that night while others remain, and a missed card returns after a short wait. Each card gets one grade per shift, and a miss counts over a correct answer. The featured case is due at 05:00. If it's wrong or missed, it returns the next night as a follow-up with your earlier picks shown. Closing the follow-up correctly wins back some trust. If the follow-up also fails, the report shows the right steps and the story moves on.
+
 ## Storage and updates
 
 Progress lives under lantern.v2 in localStorage. Study progress from a lantern.v1 save (cards seen, reviews, exams, story position) is carried over on first load. Export a JSON save before moving between origins. After changing any file, bump the cache name in sw.js and BUILD in about.js together (the tests check they match). Add new static assets to the precache list. Host separate copies on separate origins if independent saves are needed.

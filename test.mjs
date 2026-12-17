@@ -176,18 +176,64 @@ for(const night of [1,3,6]){
  assert.equal(good.caseDone,'right');assert.equal(bad.caseDone,'wrong')
  assert(good.campaigns.every(c=>!c.hit),'a perfect night stops every attack')
 }
+// Pass 2A: the shift's pressure. Same experiment as PLAN.md, fewer seeds.
+{
+ const run=(night,seed,mode)=>{
+  const sh=S.createShift({night,cards,seed})
+  while(!sh.done){S.update(sh,.25)
+   if(mode!=='ignore')for(const a of [...sh.queue])if(a.type==='alert'){S.tag(sh,a,S.label(cards[a.card]));S.respond(sh,a,a.responses.findIndex(x=>x[0]===(mode==='correct'?'fix':mode==='partial'?'weak':'bad')))}}
+  return sh.stats.impacts>0
+ }
+ const total={}
+ for(const night of [1,6,12]){
+  const hit={};for(const mode of ['correct','ignore','partial','worst'])hit[mode]=Array.from({length:30},(_,i)=>run(night,i+1,mode)).filter(Boolean).length
+  assert.equal(hit.correct,0,'correct play is never hit, night '+night)
+  assert(hit.partial<=hit.ignore,'partial no worse than ignoring, night '+night)
+  assert(hit.worst>=hit.ignore,'worst play hurts most, night '+night)
+  for(const k in hit)total[k]=(total[k]||0)+hit[k]
+  if(night===12)assert(hit.ignore>15,'ignoring late campaigns reaches impact before dawn')
+ }
+ assert(total.partial<total.ignore)
+ // One missed alert moves its campaign exactly one stage.
+ const sh=S.createShift({night:1,cards,seed:3}),c=sh.campaigns[0]
+ while(!sh.queue.some(a=>a.camp===c))S.update(sh,.25)
+ const a=sh.queue.find(q=>q.camp===c),move=S.nextMove(sh,c)
+ assert.equal(move.t,a.born+a.ttl)
+ while(sh.queue.includes(a))S.update(sh,.25)
+ assert.equal(c.stage,1);assert(!sh.queue.some(q=>q.camp===c),'next stage waits for its gap')
+ assert.equal(S.campaignCount(12),6)
+ for(let n=1;n<15;n++)assert.equal(S.createShift({night:n,cards,seed:n}).campaigns.length,S.campaignCount(n))
+}
+// Pass 2B: a due card answered right is not asked again while others remain.
+{
+ const now=Date.now(),seen={10:{due:now-1,last:now-9e8,interval:1,count:1,grade:2}}
+ const sh=S.createShift({night:1,cards,seed:200,seen,now});let tens=0
+ while(!sh.done){S.update(sh,.25);for(const a of [...sh.queue])if(a.type==='ask'){if(a.card===10)tens++;S.answer(sh,a,cards[a.card][4])}}
+ assert.equal(tens,1,'card 10 asked once after a right answer')
+ sh.reviews=[[5,2],[5,0],[6,2],[6,2]]
+ assert.deepEqual(S.grades(sh),[[5,0],[6,2]],'one grade per card, a miss wins')
+}
+// Pass 2C: the case is due at 05:00, not dawn, and a miss is recorded.
+{
+ const sh=S.createShift({night:2,cards,seed:5,caseRow:{row:cases[2],client:1},story:2})
+ while(!sh.done)S.update(sh,.25)
+ assert.equal(sh.caseDone,'missed')
+ assert(sh.log.some(l=>l.text.includes('05:00 deadline')));assert(!sh.log.some(l=>/case.*dawn/i.test(l.text)))
+}
 const base={v:2,night:1,story:0,rep:0,controls:[],trust:[70,70,70,70,70],seen:{},reviews:0,cal:[0,0],exams:[],focusBonus:0,history:[],volume:55}
 assert(validSave2(base,cards.length))
 assert(!validSave2({...base,trust:[70]},cards.length))
 const moved=migrate({seen:{3:{due:1,ivl:2}},reviews:4,story:12,trust:[1,2,3,4,5,6]},base)
 assert(validSave2(moved,cards.length));assert.deepEqual(moved.trust,[2,3,4,5,6]);assert.equal(moved.story,12)
 assert.equal(migrate({quiet:true},base).quiet,false)
+assert(validSave2({...base,followUp:{story:3,night:4,missed:false,picked:['Assign owner']}},cards.length))
+assert(!validSave2({...base,followUp:{story:3,night:4,missed:'no',picked:[]}},cards.length))
 assert.deepEqual(upgradeMotion({...moved,quiet:true,instantTravel:undefined}),{...moved,quiet:false,instantTravel:false})
 for(const quiet of [true,false])for(const instantTravel of [true,false]){
  const saved={...moved,quiet,instantTravel}
  assert.deepEqual(upgradeMotion(JSON.parse(JSON.stringify(saved))),saved)
 }
-console.log('PASS night queue: alert tags resolve, nights 1, 3 and 6 play to the end, saves migrate')
+console.log('PASS night queue: alert tags resolve, nights 1, 3 and 6 play to the end, pressure, repetition and case deadline (2A-2C), saves migrate')
 
 // Corner slip: pushing straight into the last few pixels of a corner slides
 // round it instead of stopping dead on the edge.
