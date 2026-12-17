@@ -12,6 +12,10 @@ For GitHub Pages, commit these files to the repository root with index.html at t
 
 Open **Menu → Reset all progress** to start over at the intro and night 1. **Export backup** saves a JSON file first if you want one. **Keep my progress** and Escape cancel. **Erase save and restart** removes this game's current and legacy browser saves, including settings, drills, exams, controls and history. Import a backup from the menu to restore it.
 
+### Playtest log
+
+To time a test session, turn on **Menu → Playtest log** before handing over the device. The log records when each queue item is opened, answered or lost, and each step of a featured case: driving out, items taken, windows opened, lines cited and the call. Time in menus is left out of every duration. Debug sessions are not recorded. Nothing leaves the browser. Choose **Export playtest log** afterwards and run `node tools/playtest.mjs night-shift-playtest.json` for a per-night summary with the median seconds from opening an item to answering it. Reset also clears the log.
+
 ### Debug mode
 
 Open **Menu → Start debug mode** in the office or during a shift. The game sets aside your current session and gives you an editable copy. The first button opens the picker for 40 story cases, 20 tickets and a free shift. Night sets difficulty. The seed controls events and S03 evidence. For a repeatable queue, use the same starting profile and act at the same clock times. Drills and exams shuffle independently.
@@ -92,6 +96,7 @@ Progress lives under lantern.v2 in localStorage. Study progress from a lantern.v
 - world.js draws the cast and furniture in depth order on an offscreen canvas that game.js scales into the screen. It follows paths, handles direct steering and animates the office.
 - about.js holds the About panel: links, the live change log, Check for update and Reload.
 - investigation.js builds the S03 evidence variants, grades findings and writes Copperline's dawn reply.
+- playtest.js keeps the optional playtest log and summarises an export. tools/playtest.mjs prints that summary.
 - intro.js plays the opening scene on first launch. Menu → Replay intro shows it again.
 - content.json contains 40 story missions, 20 tickets and 690 prompts drawn from the owner's objective map. Card tuples hold the objective, concept, mission links, prompt and answer. Preserve array indices for existing saves.
 - cases.js contains the work orders, evidence, solutions and feedback in mission order.
