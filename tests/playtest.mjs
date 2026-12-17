@@ -78,11 +78,11 @@ function tap(prefix){
 }
 const events=()=>JSON.parse(storage.get(LOG_KEY)||'{"events":[]}').events
 tick()
-press('m');tick()
+press('m');tick();tap('Playtests')
 assert(text.has('Playtest log: off'))
 tap('Playtest log: off')
 assert(text.has('Playtest log: on'))
-press('Escape');tick()
+press('Escape');tick();press('Escape');tick()
 world.walk(2);tick(90);press('Enter');tick()
 const sh=game.sh
 while(!sh.queue.some(a=>a.type==='case'))update(sh,.25)

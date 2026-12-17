@@ -25,7 +25,7 @@ Object.assign(globalThis,{
 })
 await import('../game.js')
 const world=await import('../world.js'),game=window.__ns
-function tick(count=1){while(count--){text.clear();frame(now+=1000/60)}}
+function tick(count=1,ms=1000/60){while(count--){text.clear();frame(now+=ms)}}
 const send=(target,name,props)=>target.dispatchEvent(Object.assign(new Event(name),props))
 const pointer=(type,x,y,pointerType='mouse',pointerId=1)=>send(canvas,'pointer'+type,{clientX:x,clientY:y,pointerType,pointerId,button:0})
 const press=key=>{send(win,'keydown',{key});tick();send(win,'keyup',{key})}

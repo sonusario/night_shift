@@ -286,7 +286,7 @@ console.log('PASS night queue: alert tags resolve, nights 1, 3 and 6 play to the
 
 // Run the game loop with its own window and clock, isolated from simulation tests.
 import {execFileSync} from 'node:child_process'
-for(const suite of ['controls','debug','clients','investigation','s03','input','playtest'])execFileSync(process.execPath,['tests/'+suite+'.mjs'],{stdio:'inherit'})
+for(const suite of ['controls','debug','clients','investigation','s03','input','playtest','trials'])execFileSync(process.execPath,['tests/'+suite+'.mjs'],{stdio:'inherit'})
 
 // Plan 2D: every objective turns up in the queue and in a case, and
 // COVERAGE.md matches the data.

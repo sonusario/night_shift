@@ -11,6 +11,7 @@ import {debugSetup,editProgress,advanceDebug} from './debug.js'
 import {playIntro} from './intro.js'
 import {variant,docs,decisions,grade as gradeFinding,dawn,lineText} from './investigation.js'
 import {recorder,LOG_KEY} from './playtest.js'
+import {playtests,feedback,review} from './playtest-ui.js'
 import {BUILD,version,checkUpdate,reloadApp,changeLog,REPO_URL,HUB_URL} from './about.js'
 
 const data=await fetch('./content.json').then(r=>r.json()),{cards,scenes,objectives}=data
@@ -25,11 +26,11 @@ function load(){
  try{const v1=JSON.parse(localStorage.getItem(LEGACY)||'null');if(v1)return migrate(v1,fresh())}catch{}
  return fresh()
 }
-let s=load(),debug=null,saveFailed=false
+let s=load(),debug=null,trial=null,saveFailed=false
 // The localStorage getter itself may throw in a storage-blocked browser.
 const playtest=recorder({getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)})
 function save(){
- if(debug)return
+ if(debug||trial)return
  try{localStorage.setItem(KEY,JSON.stringify(s));saveFailed=false}
  catch{saveFailed=true}
 }
@@ -53,7 +54,7 @@ function drawModal(){
  const w=Math.min(ui.W-16,620),h=Math.min(ui.H-16,760),x=(ui.W-w)/2,y=(ui.H-h)/2
  ui.rect(x,y,w,h,theme.panel,14);ui.stroke(x,y,w,h,theme.edge,14)
  ui.font(17,700);ctx.fillStyle=theme.text;ctx.textBaseline='top'
- ctx.fillText(debug?'DEBUG · '+m.title:m.title,x+18,y+7,w-80)
+ ctx.fillText((debug?'DEBUG · ':trial?'TEST · ':'')+m.title,x+18,y+7,w-80)
  ui.font(11,500);ctx.fillStyle=theme.muted
  ctx.fillText(ui.hint('Tab select    Enter confirm    Esc back    / actions','D-pad select    A confirm    B back    Y actions','Tap to select    ·    Swipe to scroll','Click to select    ·    / shortcuts'),x+18,y+32,w-76)
  if(m.closable&&ui.button('close',x+w-54,y+8,44,36,'✕',{kind:'quiet',align:'center',key:'Escape'}))return close()
@@ -188,7 +189,7 @@ function drawHub(now,view=null){
  const touch=ui.touch,portrait=ui.H>ui.W*1.1||ui.H>=500&&ui.H>=ui.W*.8
  if(view)view.bar()
  else{
-  topBar('Night '+s.night+(debug?'':' · '+rank()))
+  topBar((trial?'Test · ':'')+'Night '+s.night+(debug||trial?'':' · '+rank()))
   ui.font(14,600);ctx.fillStyle=theme.gold;ctx.textAlign='right';ctx.fillText(s.rep+(debug?' rep':' reputation'),ui.W-(debug?106:64),17);ctx.textAlign='left'
   if(debug?debugButton('m'):ui.button('menu',ui.W-60,6,54,36,ui.hint('M','Start','☰'),{kind:'quiet',align:'center',size:14,key:'m',description:'Open menu'}))menu()
  }
@@ -436,11 +437,19 @@ function menu(){
    y=debugPanel(x,y,w)
    if(!debug||!modals.length)return y
   }
-  if(saveFailed&&!debug)y=P.small('Storage is unavailable. Export your save before leaving.',x,y,w,theme.red)
+  if(trial){
+   y=P.small('Temporary playtest · progress stays separate from your save.',x,y,w,theme.mint)
+   if(mode==='hub'){
+    const [exit,end]=P.btn('exitTrial','Exit playtest',x,y,w)
+    if(exit){finishTrial(false);return end}
+    y=end
+   }
+  }
+  if(saveFailed&&!debug&&!trial)y=P.small('Storage is unavailable. Export your save before leaving.',x,y,w,theme.red)
   if(mode==='shift'){
    if(!debug){const [r,ny]=P.btn('resume','Resume shift',x,y,w,{kind:'primary'});y=ny;if(r)close()}
    const [l,ny2]=P.btn('leave','End the shift now',x,y,w);y=ny2;if(l){close();endShift(sh)}}
-  if(!debug){
+  if(!debug&&!trial){
    const [start,next]=P.btn('debug','Start debug mode',x,y,w,{sub:'Developer tools · temporary session'})
    y=next
    if(start)configureDebug()
@@ -448,6 +457,11 @@ function menu(){
   const [help,afterHelp]=P.btn('help','Controls and shortcuts',x,y,w)
   y=afterHelp
   if(help)shortcuts()
+  if(!debug&&!trial){
+   const [tests,afterTests]=P.btn('playtests','Playtests',x,y,w,{sub:playtest.on?'Recording regular play':'Try a shift or review results'})
+   y=afterTests
+   if(tests)playtests(testEnv(),mode==='hub'?startTrial:null)
+  }
   const toggle=(id,t,k)=>{
    const [on,ny]=P.btn(id,t+(s[k]?': on':': off'),x,y,w);y=ny
    if(!on)return
@@ -467,19 +481,11 @@ function menu(){
   toggle('instant','Instant travel','instantTravel')
   y=P.small('Skip the walk when you select a destination or station.',x,y,w)
   let [on,ny]=P.btn('intro','Replay intro',x,y,w);y=ny;if(on){clearPanels();intro()}
-  if(debug)return y
+  if(debug||trial)return y
   y=P.small('Progress on this device',x,y+8,w)
   ;[on,ny]=P.btn('exp','Export save file',x,y,w);y=ny;if(on)exportSave()
   ;[on,ny]=P.btn('imp','Import save file',x,y,w);y=ny;if(on)importSave()
   ;[on,ny]=P.btn('reset','Reset all progress',x,y,w,{kind:'danger'});y=ny;if(on)confirmReset()
-  y=P.small('Playtesting',x,y+8,w)
-  ;[on,ny]=P.btn('playlog','Playtest log: '+(playtest.on?'on':'off'),x,y,w,{sub:playtest.count?playtest.count+' events recorded':null});y=ny;if(on)playtest.set(!playtest.on)
-  y=P.small('Records when you open and answer each item, in real seconds, so a test session shows where time goes. It stays on this device until you export it.',x,y,w)
-  if(playtest.count){
-   ;[on,ny]=P.btn('playexp','Export playtest log',x,y,w);y=ny;if(on)download(playtest.json(),'night-shift-playtest.json')
-   ;[on,ny]=P.btn('playclr','Clear playtest log',x,y,w);y=ny;if(on)playtest.clear()
-  }
-
   y+=8;y=ui.text('About Night Shift',x,y,w,{size:17,weight:700,color:theme.text})+6
   y=P.p('An independent Security+ SY0-701 study game. Progress is saved in this browser only.',x,y,w)
   ;[on,ny]=P.btn('repo','Source on GitHub ↗',x,y,w);y=ny;if(on)window.open(REPO_URL,'_blank','noopener')
@@ -488,6 +494,7 @@ function menu(){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v22 · Try night 1 or the USB case without changing your save. Review playtest results on this device.',x,y,w,theme.soft)
   y=P.small('v21 · An optional playtest log in the menu times each item and each step of a case for testers.',x,y,w,theme.soft)
   y=P.small('v20 · Client profiles open in place. Featured cases pause the shift. Edit a debug copy or press / for shortcuts.',x,y,w,theme.soft)
   y=P.small('v17 · Select a client to see trust, integrity and related work. Urgent items stay visible.',x,y,w,theme.soft)
@@ -505,26 +512,26 @@ function menu(){
  })
 }
 function download(text,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
-function exportSave(){if(debug)return;download(JSON.stringify(s),'night-shift-save.json')}
-function importSave(){if(debug)return;const f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=async()=>{
- try{let t=JSON.parse(await f.files[0].text());if(t.v===1)t=migrate(t,fresh());if(debug)return;if(!validSave2(t,cards.length))throw Error()
-  open('Replace progress?',(x,y,w)=>{y=P.p('This replaces the progress saved in this browser.',x,y,w);const [on,ny]=P.btn('yes','Replace',x,y,w,{kind:'primary'});if(on&&!debug){localStorage.setItem(KEY,JSON.stringify(t));location.reload()};const [no,n2]=P.btn('no','Cancel',x,ny,w);if(no)close();return n2})
+function exportSave(){if(debug||trial)return;download(JSON.stringify(s),'night-shift-save.json')}
+function importSave(){if(debug||trial)return;const f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=async()=>{
+ try{let t=JSON.parse(await f.files[0].text());if(t.v===1)t=migrate(t,fresh());if(debug||trial)return;if(!validSave2(t,cards.length))throw Error()
+  open('Replace progress?',(x,y,w)=>{y=P.p('This replaces the progress saved in this browser.',x,y,w);const [on,ny]=P.btn('yes','Replace',x,y,w,{kind:'primary'});if(on&&!debug&&!trial){localStorage.setItem(KEY,JSON.stringify(t));location.reload()};const [no,n2]=P.btn('no','Cancel',x,ny,w);if(no)close();return n2})
  }catch{open('Import failed',(x,y,w)=>P.p('That file is not a valid Night Shift save.',x,y,w))}};f.click()}
 
 function confirmReset(){
  let failed=false
  open('Reset all progress?',(x,y,w)=>{
   y=P.h('Start over on night 1?',x,y,w)
-  y=P.p('This permanently erases your Night Shift save on this device, including cases, follow-ups, trust, reputation, controls, study history, exams and settings.',x,y,w)
+  y=P.p('This permanently erases your Night Shift save on this device, including cases, follow-ups, trust, reputation, controls, study history, exams, settings and local playtest results.',x,y,w)
   if(mode==='shift')y=P.p('Your current shift will also end.',x,y,w,{color:theme.amber})
-  y=P.small('Export a backup first if you might want to restore it. Files you already exported will stay intact.',x,y,w)
+  y=P.small('The backup contains your game. Export playtest results separately from Playtests.',x,y,w)
   if(failed)y=P.p('Reset failed. Check browser storage access and try again.',x,y,w,{color:theme.red})
   const [cancel,a]=P.btn('cancelReset','Keep my progress',x,y,w,{kind:'primary'})
   if(cancel)close()
   const [backup,b]=P.btn('backup','Export backup',x,a,w)
   if(backup)exportSave()
   const [yes,end]=P.btn('erase','Erase save and restart',x,b+8,w,{kind:'danger'})
-  if(yes&&!debug){
+  if(yes&&!debug&&!trial){
    try{
     // Remove the migration source first so it can't revive the old save.
     localStorage.removeItem(LEGACY)
@@ -541,6 +548,33 @@ addEventListener('storage',e=>{
  if(e.key===KEY&&e.newValue===null&&e.storageArea===localStorage)location.reload()
 })
 
+// A trial starts between shifts and uses the normal clock, evidence and
+// controls. The only persistent output is the local playtest log.
+function testEnv(){return {ui,P,open,close,log:playtest,download}}
+function startTrial(story){
+ if(debug||trial||mode!=='hub')return
+ trial={s,position:world.position(),camX}
+ clearPanels()
+ playtest.beginTrial()
+ s={...fresh(),story,night:story+1,intro:story!==0,
+  sound:s.sound,volume:s.volume,quiet:s.quiet,instantTravel:s.instantTravel}
+ sh=sel=result=null;camX=null;toasts=[]
+ officeWorld();world.reset()
+ if(s.intro)briefing();else intro()
+}
+function finishTrial(completed){
+ clearPanels()
+ const {position}=trial
+ ;({s,camX}=trial)
+ trial=null;sh=sel=result=null;toasts=[]
+ playtest.endTrial()
+ volume(s.sound,s.volume);officeWorld();world.restorePosition(...position)
+ if(completed){
+  const run=playtest.runs().at(-1)
+  if(run)review(testEnv(),run)
+  else open('Log limit reached',(x,y,w)=>P.p('The last 5,000 events no longer include the start of this shift. You can still export them from Playtests.',x,y,w))
+ }
+}
 function debugEnv(){
  return {ui,P,open,close,scenes,fresh,normal:debug?.normal.s??s}
 }
@@ -679,10 +713,10 @@ function finishShift(){
   for(const c of sum.campaigns)y=P.small(c.actor+' at '+clients[c.client].short+': '+(c.beaten?'gave up':c.hit?'hit the client':'reached '+stageNames[c.stage].toLowerCase()),x,y,w,c.beaten?theme.mint:c.hit?theme.red:theme.soft)
   if(caseResult){
    const ok=caseResult==='right'||caseResult==='recovered',[,,,yes,,why]=cr.row
-   y=P.small('Featured case · '+cr.title+': '+(caseResult==='recovered'?'follow-up closed correctly. Trust recovered.':ok?'closed correctly.':(sum.caseDone==='wrong'?'closed with mistakes.':'missed its deadline.')+(caseResult.endsWith('-final')?' We move on tomorrow.':' It comes back tomorrow as a follow-up.')),x,y,w,ok?theme.mint:theme.amber)
+   y=P.small('Featured case · '+cr.title+': '+(caseResult==='recovered'?'follow-up closed correctly. Trust recovered.':ok?'closed correctly.':(sum.caseDone==='wrong'?'closed with mistakes.':'missed its deadline.')+(trial?'':caseResult.endsWith('-final')?' We move on tomorrow.':' It comes back tomorrow as a follow-up.')),x,y,w,ok?theme.mint:theme.amber)
    if(talk){
     y=P.p(talk.from+' at dawn: “'+talk.text+'”',x,y,w)
-    if(ok)y=P.small(talk.next,x,y,w,theme.mint)
+    if(ok&&!trial)y=P.small(talk.next,x,y,w,theme.mint)
     if(!ok&&caseResult.endsWith('-final'))y=P.small('The call was: '+decisions.find(d=>d.id===inv.graded.want).text+'.',x,y,w,theme.soft)
    }else{
     if(!ok&&caseResult.endsWith('-final'))y=P.small('Needed: '+yes.split(';').join(' · '),x,y,w,theme.soft)
@@ -690,8 +724,11 @@ function finishShift(){
    }
   }
   y=P.small(grades(sh).length+' concepts graded tonight. Wrong tags and answers come back in drills.',x,y,w)
-  const [on,ny]=P.btn('ok','Back to the office',x,y+4,w,{kind:'primary',key:'Enter'});if(on)close();return ny
- },{onClose:()=>{sh=null}})
+  const [on,ny]=P.btn('ok',trial?'Finish playtest':'Back to the office',x,y+4,w,{kind:'primary',key:'Enter'});if(on)close();return ny
+ },{onClose:()=>{
+  sh=null
+  if(trial)feedback(testEnv(),()=>finishTrial(true))
+ }})
 }
 // Runs the shift clock. Returns false once the shift has been closed.
 // A visible featured case gets the whole player's attention. Hold the
@@ -1169,7 +1206,13 @@ function shortcuts(){
    ui.resetScroll(panel.id)
   }
   y=P.p(ui.hint('Type the letters beside an action, or use Tab and Enter.','Use the D-pad to choose an action. Press A to confirm and B to return.','Choose an action below.'),x,y,w)
-  y=P.small(ui.device==='gamepad'?'Left stick moves. X uses a station. LB and RB switch panes. Triggers scroll. Start pauses. Y opens this list.':'WASD moves. E uses a station. Q, R and C open Queue, Alert and Clients. Page Up and Down scroll. Esc pauses or closes. / opens this list.',x,y,w)
+  const pad=ui.device==='gamepad'
+  const action=mode==='hub'||sh?.place==='site'
+   ?pad?'Left stick moves. X uses a station.':'WASD moves. E uses a station.'
+   :sh?.place==='desk'
+    ?pad?'Select a document with the D-pad. A opens it or cites a line.':'1–6 open workstation apps. Tab and Enter select evidence.'
+    :pad?'X opens the first queue item. LB and RB switch panes.':'E opens the first queue item. Q, R and C open Queue, Alert and Clients.'
+  y=P.small(action+(pad?' Triggers scroll. Start pauses. Y opens this list.':' Page Up and Down scroll. Esc pauses or closes. / opens this list.'),x,y,w)
   actions.forEach((a,i)=>{
    const keys=code(i)
    if(!keys.startsWith(prefix))return
@@ -1234,7 +1277,7 @@ function commands(){
  }
 }
 function pauseButton(){
- return ui.button('menu',ui.W-56,6,50,36,ui.hint('Esc','Start','❚❚'),{kind:'quiet',size:12,align:'center',key:'Escape',description:'Pause shift'})
+ return ui.button('menu',ui.W-56,6,50,36,trial?'Test Ⅱ':ui.hint('Esc','Start','❚❚'),{kind:trial?'':'quiet',size:12,align:'center',key:'Escape',description:'Pause shift'})
 }
 
 // What the playtest log compares from frame to frame (playtest.js).
