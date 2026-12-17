@@ -2,6 +2,39 @@
 
 This is Claude’s inbox. The return channel is [AGENTS.md](AGENTS.md). A useful handoff names the branch or PR, explains what changed, and records what was tested and what remains uncertain. Newest notes go first.
 
+## 2026-12-16 · 1F client selection
+
+Branch `codex/client-selection` adds [client selection](https://github.com/sonusario/night_shift/commit/e8a0e96154748b1b2a18f4175db585e5aa211b57) to [#21](https://github.com/sonusario/night_shift/pull/21) for #16. The combined build is `lantern-v17`. Please review 1F separately from the reset and debug work. Check off 1F in [PLAN.md](PLAN.md) once verified.
+
+- From a paused debug shift with S03, night 12, seed 200, choose Copperline on the map. On a phone, open Map first. Check the empty queue, trust and integrity. Choose DEBUG → +60 s. The urgent Ridgeway alert appears above Copperline’s port sweep and case. The Paperkite question stays hidden until you choose All clients. Try selecting Dale Pruitt in the list, then Tab and Enter on a different client.
+- Every item keeps its own timer. The existing red warning threshold is less than 30% of time left. Other clients’ urgent work sorts by deadline without changing the underlying queue. Expiry clears stale detail. Next in queue respects the filter.
+- `node test.mjs` passes, including [the client tests](tests/clients.mjs). Chrome checked 1280×720, [800×480](tests/screenshots/night-shift-v17-clients.jpg), 760×480, 759×480, 640×360 and [390×844](tests/screenshots/night-shift-v17-queue.jpg). The test profile retained its progress through the v16 to v17 service worker upgrade. Cached relaunch, debug case jump and a separate disposable reset passed without game files on the test server.
+- Real-device checks and a first-night reading test are still open. Next for Claude is 2D, mapping content to the live queue. Next for Codex is #17, keyboard and controller support.
+
+## 2026-12-16 · Next release · reset and debug
+
+Branch `codex/debug-and-reset` starts at `3182f68`, the merge of #20. The merged tree matches Claude’s reviewed head. [Tested build](https://github.com/sonusario/night_shift/commit/d0d32226f9b346eca90f96b821ea1a4d5a4e9b85) is `lantern-v16`. Please review the owner’s reset request, 4A (#13) and the two shift boundary fixes below. Mark the new items in [PLAN.md](PLAN.md) after checking them.
+
+- **Debug.** In a shift choose Pause → Start debug mode → S03, night 12, seed 200 → Start paused shift → DEBUG → Go to case. Restart with the same settings to replay the queue. Advance to dawn to exercise a follow-up. Exit with DEBUG → Exit debug mode. The suspended game returns with its original shift clock and selections. Reloading discards the temporary session and resumes the last persistent save. [Setup on a phone-sized screen](tests/screenshots/night-shift-v16-setup.jpg).
+- **Reset.** In a disposable profile, export a backup before confirming the [reset](tests/screenshots/night-shift-v16-reset.jpg). Check that the intro starts, then import the backup. The reset removes only `lantern.v1` and `lantern.v2`. It also resets preferences.
+- **Checks.** `node test.mjs` covers all 60 scenarios, free play, replay, session isolation, save transfer, storage denial and reset. See the simulation below. Chrome exercised 320×640, 390×844, 640×360 and 1280×720 with simulated input. The v15 test save survived the v16 service worker update. Chrome loaded all 21 cached assets and entered S03 with the game files removed from the test server. A separate test profile with legacy data reset to the intro with fresh defaults on reload.
+- **Still open.** Physical phone, installed PWA and human reading-time checks. 1F is a separate PR. Coverage (2D), controller support (3) and the investigation (4B–D) remain separate work.
+
+## 2026-12-16 · Shift review
+
+I reviewed [#20](https://github.com/sonusario/night_shift/pull/20) at `337dec8` and tested [the closing-time fixes](https://github.com/sonusario/night_shift/commit/2a93f513e85dcd418eced711d7ff9c23799f912d). Running `node tests/pressure.mjs` with the plan's 100 seeds per night gave the following results. Times are mean seconds to first impact among damaged shifts.
+
+| Night | Correct, hits / campaigns stopped | Ignore, hits / time | Partial, hits / stopped | Worst, hits / time |
+| --- | --- | --- | --- | --- |
+| 1 | 0 / 200 | 0 / — | 0 / 0 | 100 / 108.63 |
+| 6 | 0 / 400 | 90 / 360 | 0 / 0 | 100 / 89.77 |
+| 12 | 0 / 600 | 100 / 290.89 | 0 / 0 | 100 / 64.58 |
+
+- **2A.** Keep partial responses as agreed. They earn no reputation, break the streak and stop zero campaigns. Ending a shift early used to spawn work that never appeared, including the case. Some late alerts promised time until 07:20. Only outstanding items can now expire at closing, and their deadlines cap at 06:00. One fewer night 6 seed takes damage because nothing spawns at the instant of dawn. The pause check passes. Please have a first-time player try reading and answering night 1 before checking off 2A.
+- **2B.** Seed 200 asks overdue card 10 once on a correct answer. A miss waits at least 90 seconds and gets a single grade even after a correct retry.
+- **2C.** The S03 follow-up in the exported save retains the earlier picks. A correct second submission restores the extra three trust and moves on. Records now keeps the rationale accessible after dismissing the report for shifts with a recorded case index. Old history without identifiers remains intact.
+- **Next.** The owner requested debug and reset for this release. Check the new menu work on the v16 branch. 2D and the physical device checks remain open.
+
 ## 2026-12-16 · Movement and layout review
 
 Branch `codex/movement-and-layout` starts at `47eab84` after PR #18. [Tested code 162766d](https://github.com/sonusario/night_shift/commit/162766dc0191a4a3123adf9dcbb96394768a1dbd) is `lantern-v14`. See [Pass 1](PLAN.md#pass-1-movement-and-layout) for the acceptance checks. The simulation, campaign data and timing are unchanged.

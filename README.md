@@ -8,11 +8,19 @@ Serve this folder over HTTP on localhost or HTTPS. With Python 3 run `python -m 
 
 For GitHub Pages, commit these files to the repository root with index.html at the top level. Choose Settings → Pages → Deploy from a branch → main → / (root). The app uses relative paths for repository subdirectories. Visit the HTTPS address online and wait for the service worker to cache the game before testing offline. Open the menu for save transfer. The browser controls installation availability.
 
+## Saves and developer tools
+
+Open **Menu → Reset all progress** to start over at the intro and night 1. **Export backup** saves a JSON file first if you want one. **Keep my progress** and Escape cancel. **Erase save and restart** removes this game's current and legacy browser saves, including settings, drills, exams, controls and history. Import a backup from the menu to restore it.
+
+For testing, choose **Menu → Start debug mode** in the office or during a shift. Pick any of the 40 story cases, 20 tickets or a free shift, then set the night, seed and starting resources. Use the keypad or type a number. Choose **Start paused shift** or **Open debug office**. In the console, **DEBUG** opens the clock controls. Run, freeze, step, jump to the case, advance to dawn or restart the same scenario. For a reproducible queue use the same settings and play the same actions at the same clock times. The seed controls shift events. Drills and exams still shuffle independently.
+
+**Exit debug mode** discards the temporary profile and returns to your game, including a suspended shift. Reloading exits to the last saved progress, which excludes unfinished shifts. Debug sessions cannot import, export, reset or write the regular save. On a keyboard, use M in the office or Escape during a shift, then Tab or Shift+Tab and Enter.
+
 ## How a night plays
 
 You work the night desk at Lantern Security. Attackers run campaigns against five clients, and each campaign moves through Recon, Access, Foothold, Spread and Impact. Every step shows up as an alert in your queue, mixed in with harmless noise.
 
-For each alert you can spend focus on tools (pull logs, trace the source, check a hash) to reveal hidden evidence, tag what it is, then pick a response. A good response pushes the campaign back and builds a streak. A weak or bad one lets it advance. Clients also ping you with questions, and one story case from the campaign arrives each night. Every tag, answer and response is a Security+ concept from the deck, and the ones you get wrong come back in drills.
+For each alert you can spend focus on tools (pull logs, trace the source, check a hash) to reveal hidden evidence, tag what it is, then pick a response. A good response pushes the campaign back and builds a streak. A partial response buys time at the current stage without earning reputation. A bad call or an expired alert advances the campaign once. Clients also ping you with questions, and one story case from the campaign arrives each night. Every tag, answer and response is a Security+ concept from the deck, and the ones you get wrong come back in drills.
 
 Between shifts, walk the office. Priya gives the briefing, the whiteboard deploys controls (bought with reputation, and you must answer the control's own question to deploy it), the review desk runs self-graded drills that add focus to your next shift, and Records shows mastery and practice exams.
 
@@ -26,11 +34,13 @@ Press M or tap the menu icon to open the menu in the office. During a shift, Esc
 
 Match the numbered markers on the Clients map to the campaign list below it. Scroll with the wheel or drag vertically to see the full names, affected clients and current stages. On short screens the map scrolls with the list.
 
+Choose a client on the map or in the campaign list to see its current trust and integrity and filter the queue. On a phone, open Map and tap a client to return to Queue. Tab and Enter also work. Items for other clients appear at the top in red when less than 30% of their time remains. Timers continue while filtered. Choose **All clients** to restore the full queue.
+
 Every alert shows when you must act. If you miss it, its attacker moves one stage closer and comes back soon. A full fix pushes the attacker back. A partial fix holds them at their current stage for a while. A bad call moves them on at once. On later nights the windows are shorter, so ignored campaigns can reach a client before dawn. The Clients list shows each campaign's next deadline, and the clock stops while a menu is open.
 
 Between campaign alerts, routine items turn up: false alarms and everyday work such as a change with no rollback, a contractor who was never offboarded or a privacy request near its deadline. Each of the 28 exam objectives has at least one queue item and one featured case. [COVERAGE.md](COVERAGE.md) lists them and is regenerated with `node tools/coverage.mjs > COVERAGE.md` (the tests fail when it is stale). After the 40 story cases, the 20 tickets rotate as the nightly case.
 
-Client questions draw on due cards first. A card you answer correctly is not asked again that night while others remain, and a missed card returns after a short wait. Each card gets one grade per shift, and a miss counts over a correct answer. The featured case is due at 05:00. If it's wrong or missed, it returns the next night as a follow-up with your earlier picks shown. Closing the follow-up correctly wins back some trust. If the follow-up also fails, the report shows the right steps and the story moves on.
+Client questions draw on due cards first. A card you answer correctly is not asked again that night while others remain, and a missed card returns after a short wait. Each card gets one grade per shift, and a miss counts over a correct answer. The featured case is due at 05:00. If it's wrong or missed, it returns the next night as a follow-up with your earlier picks shown. Closing the follow-up correctly wins back some trust. If the follow-up also fails, the report shows the right steps and the story moves on. Find completed case explanations in Records → Case history.
 
 ## Storage and updates
 

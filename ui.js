@@ -78,6 +78,7 @@ export function createUI(canvas,live){
  },{passive:false})
  addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return
+  if(e.repeat&&(e.key==='Enter'||e.key===' '||e.key==='Escape'))return
   ui.keysDown.add(e.key.toLowerCase());ui.keysTapped.add(e.key.toLowerCase())
   if(['Tab','Enter',' ','Escape','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)||/^[1-9]$/.test(e.key))e.preventDefault()
   ui.key=e.key;ui.shift=e.shiftKey
@@ -100,7 +101,13 @@ export function createUI(canvas,live){
   const list=ui.regions.filter(r=>r.focusable)
   if(ui.key==='Tab'&&list.length){
    let i=list.findIndex(r=>r.id===ui.focus);i=ui.shift?(i<=0?list.length-1:i-1):(i+1)%list.length
-   ui.focus=list[i].id;ui.key=null
+   const item=list[i],scroll=item.scroll
+   ui.focus=item.id;ui.key=null
+   if(scroll){
+    const above=item.y-scroll.y-3,below=item.y+item.h-scroll.y-scroll.h+3
+    if(above<0||item.h>=scroll.h)setOffset(scroll,scroll.offset+above)
+    else if(below>0)setOffset(scroll,scroll.offset+below)
+   }
   }
   if(ui.focus&&!list.some(r=>r.id===ui.focus))ui.focus=null
   ui.tap=null;ui.key=null;ui.swipe=null;ui.fling=null;ui.mouseDrag=null;ui.cancelWalk=false;ui.keysTapped.clear()
@@ -117,7 +124,7 @@ export function createUI(canvas,live){
  // A clickable area. Returns true when activated this frame.
  ui.hit=(id,x,y,w,h,{key,focusable=true}={})=>{
   y+=ui.oy
-  const r={id,x,y,w,h,focusable:focusable&&!ui.inert,act:!ui.inert};ui.regions.push(r)
+  const r={id,x,y,w,h,scroll:ui.clip,focusable:focusable&&!ui.inert,act:!ui.inert};ui.regions.push(r)
   if(ui.inert)return false
   const t=ui.tap
   if(t&&t.x>=x&&t.x<=x+w&&t.y>=y&&t.y<=y+h&&inClip(t.x,t.y)){ui.tap=null;ui.focus=null;return true}
@@ -156,11 +163,11 @@ export function createUI(canvas,live){
  ui.button=(id,x,y,w,h,label,{kind='',key,disabled=false,selected=false,size=15,align='left',sub}={})=>{
   const on=!disabled&&ui.hit(id,x,y,w,h,{key,focusable:!disabled})
   const hov=!disabled&&ui.hovered(x,y,w,h),foc=ui.focused(id)
-  const fill=kind==='primary'?(hov?'#ffe0a0':theme.gold):selected?'#173636':kind==='quiet'?(hov?'#ffffff10':'transparent'):hov?'#26354a':theme.raised
+  const fill=kind==='danger'?(hov?'#672f37':'#462731'):kind==='primary'?(hov?'#ffe0a0':theme.gold):selected?'#173636':kind==='quiet'?(hov?'#ffffff10':'transparent'):hov?'#26354a':theme.raised
   ui.rect(x,y,w,h,fill)
   if(kind!=='primary'&&kind!=='quiet')ui.stroke(x,y,w,h,selected?theme.mint:hov?'#738098':theme.line)
   if(foc)ui.stroke(x-2,y-2,w+4,h+4,theme.mint,10,2)
-  const color=disabled?'#6b7588':kind==='primary'?theme.ink:selected?'#9df9eb':theme.text
+  const color=disabled?'#6b7588':kind==='danger'?'#ffb6a6':kind==='primary'?theme.ink:selected?'#9df9eb':theme.text
   const pad=12,tw=w-pad*2,lines=ui.wrap(label,tw,size,600),lh=Math.round(size*1.3)
   const total=lines.length*lh+(sub?Math.round(size*.85*1.3):0)
   let ty=y+(h-total)/2
@@ -183,7 +190,7 @@ export function createUI(canvas,live){
   if(contentHeight!=null)s.content=contentHeight
   setOffset(s,s.offset)
   ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip()
-  const prevClip=ui.clip,prevOy=ui.oy;ui.clip={x,y,w,h};ui.oy=y-s.offset
+  const prevClip=ui.clip,prevOy=ui.oy;ui.clip=s;ui.oy=y-s.offset
   const content=body(0)
   ui.oy=prevOy;ui.clip=prevClip;ctx.restore()
   s.content=content;setOffset(s,s.offset)

@@ -3,6 +3,7 @@
 //   node tools/coverage.mjs            print COVERAGE.md to stdout
 //   node tools/coverage.mjs --check    exit 1 if the file is stale
 import {readFileSync} from 'node:fs'
+import {pathToFileURL} from 'node:url'
 import {alerts,noise,campaigns,controls} from '../threats.js'
 import {cases} from '../cases.js'
 import {answerChoices,conceptChoices,label,rng} from '../shift.js'
@@ -57,7 +58,9 @@ lines.push('','## Checks','',
 '- Cards without a scene link: '+(unl.length?unl.map(i=>i+' ('+cards[i][1]+')').join(', ')+'. They are still asked and drilled.':'none.'),
 '- Case rows: '+rows.length+' ('+scenes.slice(0,40).length+' story, '+scenes.slice(40).length+' tickets).','')
 const text=lines.join('\n')
-if(process.argv.includes('--check')){
+const main=process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href
+if(!main){}
+else if(process.argv.includes('--check')){
  const now=readFileSync(new URL('../COVERAGE.md',import.meta.url),'utf8')
  if(now!==text){console.error('COVERAGE.md is stale. Run: node tools/coverage.mjs > COVERAGE.md');process.exit(1)}
 }else process.stdout.write(text)
