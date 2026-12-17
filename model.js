@@ -1,4 +1,13 @@
 export const day=86400000
+// Only cards at least three full days past their due date can hold a case.
+export const LATE=3*day,DEFAULT_LIMIT=40,REVIEW_LIMITS=[20,DEFAULT_LIMIT,80,0]
+export function reviewLoad({seen,reviewLimit=DEFAULT_LIMIT},now=Date.now()){
+ const late=Object.values(seen).filter(r=>r.due<=now-LATE).length
+ return {late,limit:reviewLimit,excess:reviewLimit?Math.max(0,late-reviewLimit):0}
+}
+export function oldestDue(cards,seen,now=Date.now()){
+ return cards.map((_,i)=>i).filter(i=>seen[i]?.due<=now).sort((a,b)=>seen[a].due-seen[b].due)
+}
 export function shuffle(list){
  let a=[...list]
  for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
@@ -101,6 +110,7 @@ export function validSave2(t,cardCount){
   list(t.controls,text)&&list(t.trust,n=>Number.isFinite(n))&&t.trust.length===5&&
   t.seen&&typeof t.seen==='object'&&Object.entries(t.seen).every(([i,m])=>range(+i,cardCount)&&m&&Object.values(m).every(Number.isFinite))&&
   range(t.reviews,1e8)&&list(t.cal,Number.isFinite)&&list(t.exams,x=>x&&text(x.name)&&range(x.total,91)&&range(x.score,x.total+1))&&
+  (t.reviewLimit===undefined||REVIEW_LIMITS.includes(t.reviewLimit))&&
   range(t.focusBonus,7)&&list(t.history||[],h=>h&&typeof h==='object')&&(t.volume==null||(Number.isFinite(t.volume)&&t.volume>=0&&t.volume<=100))&&
   (t.followUp==null||(typeof t.followUp==='object'&&range(t.followUp.story,60)&&range(t.followUp.night,100000)&&typeof t.followUp.missed==='boolean'&&list(t.followUp.picked,text))))
 }

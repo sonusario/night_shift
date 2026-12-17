@@ -35,7 +35,7 @@ Open **Menu → Start debug mode** in the office or during a shift. The game set
 
 You work the night desk at Lantern Security. Attackers run campaigns against five clients, and each campaign moves through Recon, Access, Foothold, Spread and Impact. Every step shows up as an alert in your queue, mixed in with harmless noise.
 
-For each alert you can spend focus on tools (pull logs, trace the source, check a hash) to reveal hidden evidence, tag what it is, then pick a response. A good response pushes the campaign back and builds a streak. A partial response buys time at the current stage without earning reputation. A bad call or an expired alert advances the campaign once. Clients also ping you with questions, and one story case from the campaign arrives each night. Every tag, answer and response is a Security+ concept from the deck, and the ones you get wrong come back in drills.
+For each alert you can spend focus on tools (pull logs, trace the source, check a hash) to reveal hidden evidence, tag what it is, then pick a response. A good response pushes the campaign back and builds a streak. A partial response buys time at the current stage without earning reputation. A bad call or an expired alert advances the campaign once. Clients also ping you with questions, and most nights bring a featured case. Every tag, answer and response is a Security+ concept from the deck, and the ones you get wrong come back in drills.
 
 Between shifts, walk the office. Priya gives the briefing, the whiteboard deploys controls (bought with reputation, and you must answer the control's own question to deploy it), the review desk runs self-graded drills that add focus to your next shift, and Records shows mastery and practice exams.
 
@@ -76,13 +76,21 @@ Tap a client, numbered marker or campaign row to open its profile. Check the con
 
 Every alert shows when you must act. If you miss it, its attacker moves one stage closer and comes back soon. A full fix pushes the attacker back. A partial fix holds them at their current stage for a while. A bad call moves them on at once. On later nights the windows are shorter, so ignored campaigns can reach a client before dawn. The Clients list shows each campaign's next deadline, and the clock stops while a menu is open.
 
-Between campaign alerts, routine items turn up: false alarms and everyday work such as a change with no rollback, a contractor who was never offboarded or a privacy request near its deadline. Each of the 28 exam objectives has at least one queue item and one featured case. [COVERAGE.md](COVERAGE.md) lists them and is regenerated with `node tools/coverage.mjs > COVERAGE.md` (the tests fail when it is stale). Every other client question is a card you haven't met yet, preferably one linked to tonight's case. `node tools/reach.mjs` estimates how much of the deck a 40-night campaign reaches in play. When more than 40 cards are overdue, the night becomes a review shift: clients ask about twice as often and the next case waits until the pile is under 40. A follow-up is never held. After the 40 story cases, the 20 tickets rotate as the nightly case.
+Between campaign alerts, routine items turn up: false alarms and everyday work such as a change with no rollback, a contractor who was never offboarded or a privacy request near its deadline. Each of the 28 exam objectives has at least one queue item and one featured case. [COVERAGE.md](COVERAGE.md) lists them and is regenerated with `node tools/coverage.mjs > COVERAGE.md` (the tests fail when it is stale). On ordinary shifts, every other client question is a card you haven't met yet, preferably one linked to tonight's case. `node tools/reach.mjs` estimates how much of the deck a 40-night campaign reaches in play. Compare with `DRILLS=0 node tools/reach.mjs` to see how skipping the usual two daily batches of ten affects the result. After the 40 story cases, the 20 tickets rotate as the nightly case.
 
 **Case messages** in a featured case let you reply to up to four questions from the contact, one at a time. The questions use new cards linked to that case. If there are none left, the button disappears. The shift stays paused. Go back to the case at any time, or submit without replying. For the USB case, look below **Open workstation** in the case details.
 
 The shift report shows how many replies were correct. Replies count toward study progress. They leave your case result, reputation, focus and client trust unchanged. The [coverage report](COVERAGE.md#checks) compares answering all optional messages with skipping them. It counts distinct graded cards across five simulated campaigns, so individual results will vary.
 
 Client questions draw on due cards first. A card you answer correctly is not asked again that night while others remain, and a missed card returns after a short wait. Each card gets one grade per shift, and a miss counts over a correct answer. The featured case is due at 05:00. If it's wrong or missed, it returns the next night as a follow-up with your earlier picks shown. Closing the follow-up correctly wins back some trust. If the follow-up also fails, the report shows the right steps and the story moves on. Find completed case explanations in Records → Case history.
+
+### Review shifts
+
+If more than 40 cards are at least three days past due, the next new case waits. Clients ask questions about twice as often, starting with the oldest late cards. Campaigns keep moving. Follow-ups always go ahead.
+
+Priya and the console show how many cards to review. For example, with 45 late cards you can choose **Drill 5 cards before clocking in** to play the case tonight. Larger backlogs take batches of up to ten. You can also start the review shift and check the remaining count at dawn. The case returns once the count is at or below your limit.
+
+Open **Drills → Review shifts** to choose 20, 40 (default), 80 or Off. Only cards at least three days late count toward the limit. **Work due cards** starts with the oldest even when holds are off. Debug and playtest sessions skip holds.
 
 ### Featured cases
 

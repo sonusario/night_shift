@@ -4,7 +4,7 @@ import {createUI,theme} from './ui.js'
 import * as world from './world.js'
 import {play,volume} from './sound.js'
 import {cases} from './cases.js'
-import {schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate,upgradeMotion} from './model.js'
+import {reviewLoad,REVIEW_LIMITS,oldestDue,schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate,upgradeMotion} from './model.js'
 import {createShift,update,endShift,useTool,toolsFor,tag,respond,answer,casePrompt,pendingPrompts,replyToCase,submitCase,closeCase,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
 import {clients,tools,controls,campaigns,stageNames} from './threats.js'
 import {debugSetup,editProgress,advanceDebug} from './debug.js'
@@ -264,22 +264,24 @@ const clientOf=i=>{const k=['Harbor','Copperline','Brightwater','Paperkite','Rid
 // mode can pick any scene, tickets included.
 // Plan 2F: a large review backlog turns the night into a review shift and
 // holds the story case until it drops. A follow-up is never held.
-const BACKLOG=40 // tools/reach.mjs uses the same limit
-// A card counts once it is three days overdue, so a player who drills a
-// little each day never sees the hold. tools/reach.mjs models that player.
-const LATE=3*864e5
-const neglected=()=>cards.filter((_,i)=>s.seen[i]?.due<=Date.now()-LATE).length
-const reviewHeld=()=>!debug&&!trial&&!s.followUp&&s.story!=null&&neglected()>BACKLOG
+const reviewHeld=load=>!debug&&!trial&&!s.followUp&&s.story!=null&&load.excess>0
+const cardCount=n=>n+' card'+(n===1?'':'s')
+const lateCount=load=>cardCount(load.late)+' at least 3 days late'
+function reviewNotice(load,x,y,w){
+ y=P.small('Review shift · '+lateCount(load),x,y,w,theme.amber)
+ y=P.p('The case is on hold. Clients will ask more questions while campaigns run. Review '+cardCount(load.excess)+' to reach the limit of '+load.limit+' and bring back '+(s.story<40?scenes[s.story].id:'the next ticket')+'.',x,y,w)
+ return y
+}
 function storyCase(){
- if(s.story==null||reviewHeld())return null
+ if(s.story==null)return null
  const i=debug||s.story<40?s.story:s.followUp?.story>=40?s.followUp.story:40+s.night%20
  if(s.followUp&&s.followUp.story!==i)s.followUp=null
  const sc=scenes[i];return {index:i,ticket:i>=40,row:cases[i],client:clientOf(i),id:sc.id,title:sc.title,summary:sc.summary}
 }
 const outlook=()=>campaignCount(s.night)
 function briefing(){
- const c=storyCase()
  open('Priya · shift briefing',(x,y,w)=>{
+  const load=reviewLoad(s),c=reviewHeld(load)?null:storyCase()
   y=P.h(s.night===1&&!s.history.length?'Welcome to nights.':'Night '+s.night+'.',x,y,w)
   if(s.night===1&&!s.history.length){
    y=P.p('“We watch five clients overnight. Alerts land in the queue at the console. Some are attackers moving toward a client. The rest are false alarms and routine work that still need the right call.',x,y,w)
@@ -290,19 +292,25 @@ function briefing(){
    if(s.followUp)y=P.p('“'+(s.followUp.missed?'We never got to this one last night.':'Last night’s change at '+clients[c.client].short+' went in wrong.')+' It’s back in the queue. Get it right this time.”',x,y,w)
    y=P.p(c.title+(c.summary&&c.summary!==c.title?'. '+c.summary:'')+'.',x,y,w)}
   if(c?.ticket&&!debug)y=P.small('The story cases are done. Each night brings one of the open tickets instead.',x,y,w)
-  if(reviewHeld()){
-   y+=4;y=P.small('Review shift · '+neglected()+' cards overdue by three days or more',x,y,w,theme.amber)
-   y=P.p('“Your review pile is past '+BACKLOG+' cards that are days late. Tonight the clients mostly have questions for you, so clear what you can. The next case waits until the pile is back under '+BACKLOG+'.”',x,y,w)
-  }
+  if(reviewHeld(load))y=reviewNotice(load,x,y+4,w)
   const [on,ny]=P.btn('go','Got it',x,y+6,w,{kind:'primary',key:'Enter'});if(on)close();return ny
  })
 }
 function shiftIntro(){
  open('LanternOS · SOC console',(x,y,w)=>{
+  const load=reviewLoad(s),held=reviewHeld(load)
   y=P.h('Start night '+s.night+'?',x,y,w)
+  if(held)y=reviewNotice(load,x,y,w)
+  else if(load.late&&s.story!=null&&!debug&&!trial)y=P.small((s.followUp?'Follow-up':'Tonight’s case')+' · '+storyCase().id+' · '+lateCount(load),x,y,w,theme.mint)
   y=P.p('The shift runs from 22:00 to 06:00, about six minutes. You start with '+(6+s.focusBonus)+' focus'+(s.focusBonus?' ('+s.focusBonus+' from drills)':'')+'. Each drill card you work before a shift adds one, up to six.',x,y,w)
   if(s.controls.length)y=P.small('Deployed: '+s.controls.map(id=>controls.find(c=>c.id===id).name).join(', '),x,y,w,theme.mint)
-  const [on,ny]=P.btn('start','Start shift',x,y+6,w,{kind:'primary',key:'Enter'});if(on){close();startShift()}return ny
+  const [on,ny]=P.btn('start',held?'Start review shift':'Start shift',x,y+6,w,{kind:'primary',key:'Enter'})
+  if(on){close();startShift();return ny}
+  if(!held)return ny
+  const n=Math.min(10,load.excess)
+  const [work,bottom]=P.btn('catchup','Drill '+cardCount(n)+' before clocking in',x,ny,w)
+  if(work)round('Drill',oldestDue(cards,s.seen).slice(0,n))
+  return P.small('Change the review limit at the Drills desk.',x,bottom,w)
  })
 }
 function controlsPanel(){
@@ -378,18 +386,38 @@ function round(title,ids,{mode='self',timed=false,onDone}={}){
   return ny
  })
 }
+function reviewSettings(){
+ open('Review shift limit',(x,y,w)=>{
+  y=P.p('A card counts once it’s 3 days late. Above your limit, a review shift takes the place of a new case. Follow-ups always go ahead.',x,y,w)
+  y=P.small('Off keeps cases on the schedule. You can still work due cards.',x,y,w)
+  const current=reviewLoad(s).limit
+  for(const limit of REVIEW_LIMITS){
+   const [on,ny]=P.btn('limit'+limit,limit?'Over '+limit+' late cards':'Off',x,y,w,{selected:limit===current})
+   y=ny
+   if(on){s.reviewLimit=limit;save();close();break}
+  }
+  return y
+ })
+}
 function drills(){
  open('Review desk · drills',(x,y,w)=>{
-  const d=due(),unseen=cards.map((_,i)=>i).filter(i=>!s.seen[i]?.last)
+  const load=reviewLoad(s),d=due(),unseen=cards.map((_,i)=>i).filter(i=>!s.seen[i]?.last)
   y=P.h(d.length+' due',x,y,w)
+  y=P.small(lateCount(load)+(reviewHeld(load)?' · Work '+cardCount(load.excess)+' to resume cases.':s.followUp?' · Follow-up goes ahead.':''),x,y,w,reviewHeld(load)?theme.amber:theme.muted)
   y=P.p('Rate yourself honestly. Every card you work adds one focus to your next shift, whatever you rate it, up to six. Focus bonus now: '+s.focusBonus+'.',x,y,w)
   y=P.small((cards.length-unseen.length)+' of '+cards.length+' concepts seen · '+s.reviews+' reviews',x,y,w)
-  const go=(id,t,list)=>{const [on,ny]=P.btn(id,t,x,y,w,{kind:id==='due'?'primary':''});y=ny;if(on)round('Drill',list.slice(0,10),{onDone:r=>done(r)})}
+  const go=(id,t,list)=>{const [on,ny]=P.btn(id,t,x,y,w,{kind:id==='due'?'primary':''});y=ny;if(on)round('Drill',list().slice(0,10),{onDone:r=>done(r)})}
   const done=r=>open('Drill done',(x,y,w)=>{y=P.h(r.length+' cards',x,y,w);y=P.p(r.filter(z=>z.ok).length+' remembered. Focus bonus for the next shift: '+s.focusBonus+'.',x,y,w);const [on,ny]=P.btn('ok','Done',x,y,w,{kind:'primary'});if(on)close();return ny})
-  if(d.length)go('due','Work due cards',shuffle(d))
-  if(unseen.length)go('new','Learn new concepts',shuffle(unseen))
-  go('weak','Weakest concepts',shuffle(cards.map((_,i)=>i)).sort((a,b)=>mastery(s.seen[a])-mastery(s.seen[b])))
-  go('ports','Ports',shuffle(cards.map((_,i)=>i).filter(i=>cards[i][1].endsWith(' port'))))
+  if(d.length)go('due','Work due cards · oldest first',()=>oldestDue(cards,s.seen))
+  if(debug||trial)y=P.small('Review shifts are disabled in this session.',x,y,w)
+  else{
+   const [change,ny]=P.btn('limit','Review shifts · '+(load.limit?'over '+load.limit+' late cards':'off'),x,y,w)
+   y=ny
+   if(change)reviewSettings()
+  }
+  if(unseen.length)go('new','Learn new concepts',()=>shuffle(unseen))
+  go('weak','Weakest concepts',()=>shuffle(cards.map((_,i)=>i)).sort((a,b)=>mastery(s.seen[a])-mastery(s.seen[b])))
+  go('ports','Ports',()=>shuffle(cards.map((_,i)=>i).filter(i=>cards[i][1].endsWith(' port'))))
   return y
  })
 }
@@ -553,6 +581,7 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v29 · Review shifts and drills target the oldest cards first. Adjust the limit at Drills or catch up before clocking in.',x,y,w,theme.soft)
   y=P.small('v28 · With more than 40 cards three days overdue, the night becomes a review shift and the next case waits until the pile is cleared. Drills keep it clear.',x,y,w,theme.soft)
   y=P.small('v27 · Reply to optional client messages in a featured case. Look for Case messages in the case details.',x,y,w,theme.soft)
   y=P.small('v26 · Client questions say what the contact is working on. Patch management now slows only poisoned updates, which is what it can stop.',x,y,w,theme.soft)
@@ -735,9 +764,9 @@ function debugPanel(x,y,w){
 // ---------- Shift ----------
 let shake=-1e9,mode='hub',sh=null,sel=null,tab='queue',result=null,seenLog=0,toasts=[],lastNow=performance.now()
 function startShift(){
- const c=storyCase()
+ const now=Date.now(),review=reviewHeld(reviewLoad(s,now)),c=review?null:storyCase()
  for(const id of ['clients','queue','detail'])ui.resetScroll(id)
- sh=createShift({seed:debug?.config.seed,night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?c.index:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus,review:reviewHeld()})
+ sh=createShift({seed:debug?.config.seed,night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?c.index:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus,review,now})
  sh.place='console';sh.inv=newInvestigation(c)
  mode='shift';sel=null;tab='queue';result=null;seenLog=0;toasts=[];cue('finish')
  if(!s.history.length&&!debug)open('How the console works',(x,y,w)=>{
@@ -774,6 +803,10 @@ function finishShift(){
  open('Shift report · night '+(s.night-1),(x,y,w)=>{
   y=P.h(sum.impacts?sum.impacts+' client'+(sum.impacts>1?'s':'')+' hit':'No client was hit',x,y,w)
   y=P.p(sum.handled+' alerts handled, '+sum.accuracy+'% right. Tags '+sum.tagAccuracy+'% right. '+sum.answered+' of '+sum.asked+' client questions answered. '+sum.expired+' items expired.',x,y,w)
+  if(sh.review){
+   const load=reviewLoad(s)
+   y=P.small('Review shift · '+lateCount(load)+'. '+(load.excess?'Work '+cardCount(load.excess)+' more to resume cases.':(s.story<40?scenes[s.story].id:'The next ticket')+' is available again.'),x,y,w,load.excess?theme.amber:theme.mint)
+  }
   if(sum.caseReplies)y=P.small('Case messages · '+sum.caseCorrect+' of '+sum.caseReplies+' replies correct',x,y,w,theme.mint)
   y=P.small('+'+sum.rep+' reputation · '+s.rep+' total',x,y,w,theme.gold)
   for(const c of sum.campaigns)y=P.small(c.actor+' at '+clients[c.client].short+': '+(c.beaten?'gave up':c.hit?'hit the client':'reached '+stageNames[c.stage].toLowerCase()),x,y,w,c.beaten?theme.mint:c.hit?theme.red:theme.soft)
