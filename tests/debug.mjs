@@ -53,7 +53,7 @@ assert.equal(game.modals.at(-1).title,'Menu')
 const back=()=>{press('Escape');tick()}
 tap('Start debug mode')
 tap('Edit progress')
-assert(text.has('SAVED GAME   /   READ ONLY'))
+assert(text.has('Your saved game (read only)'))
 tap('Reputation');press('4');press('2');press('Enter');tick()
 tap('Extra focus at shift start');press('4');press('Enter');tick()
 tap('Client trust');tap('Harbor trust');press('8');press('8');press('Enter');tick()

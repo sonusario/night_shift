@@ -286,12 +286,19 @@ console.log('PASS night queue: alert tags resolve, nights 1, 3 and 6 play to the
 
 // Run the game loop with its own window and clock, isolated from simulation tests.
 import {execFileSync} from 'node:child_process'
+// Plan 1G: no all-caps eyebrow labels above headings in shipped screens.
+for(const file of fs.readdirSync('.').filter(f=>f.endsWith('.js'))){
+ const hit=fs.readFileSync(file,'utf8').match(/'[A-Z][A-Z ]{3,}\s+\/\s+[^']*'|P\.small\('[A-Z][A-Z ]{4,}'/)
+ assert(!hit,file+' has an all-caps label: '+hit?.[0])
+}
 for(const suite of ['controls','debug','clients','investigation','s03','input','controller','playtest','trials'])execFileSync(process.execPath,['tests/'+suite+'.mjs'],{stdio:'inherit'})
 
 // Plan 2D: every objective turns up in the queue and in a case, and
 // COVERAGE.md matches the data.
 {
- const {out,choiceProblems,tagProblems}=await import('./tools/coverage.mjs')
+ const {out,choiceProblems,tagProblems,met}=await import('./tools/coverage.mjs')
+ // Plan 2G: half the client questions reach cards not yet met. v23 met 11%.
+ assert(met.share>=.17,'cards met in play fell to '+Math.round(100*met.share)+'%')
  assert.deepEqual(choiceProblems,[]);assert.deepEqual(tagProblems,[])
  for(const r of out){
   assert(r.alertKeys.length+r.noiseKeys.length,'objective '+r.o+' has a queue item')
@@ -299,5 +306,5 @@ for(const suite of ['controls','debug','clients','investigation','s03','input','
   assert.deepEqual(r.unlinked,[],'objective '+r.o+' cards link to a scene')
  }
  execFileSync(process.execPath,['tools/coverage.mjs','--check'],{stdio:'inherit'})
- console.log('PASS coverage: all',out.length,'objectives appear in the queue and in a case, and COVERAGE.md is current')
+ console.log('PASS coverage: all',out.length,'objectives appear in the queue and in a case, '+Math.round(100*met.share)+'% of cards are met in play, and COVERAGE.md is current')
 }

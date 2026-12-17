@@ -78,7 +78,15 @@ export const RETRY=90
 function spawnAsk(sh){
  const ids=sh.cards.map((_,i)=>i).filter(i=>{const q=sh.asked[i];return !q||(!q.right&&sh.t-q.at>=RETRY)})
  const due=ids.filter(i=>sh.seen[i]?.due<=sh.wall&&!sh.asked[i]),retry=ids.filter(i=>sh.asked[i]),fresh=ids.filter(i=>!sh.seen[i]?.last&&!sh.asked[i])
- const pool=due.length?due:retry.length?retry:fresh.length?fresh:ids.length?ids:sh.cards.map((_,i)=>i)
+ let pool=due.length?due:retry.length?retry:fresh.length?fresh:ids.length?ids:sh.cards.map((_,i)=>i)
+ // Plan 2G: every other question is a card the player has never met,
+ // preferably one linked to tonight's case, so play reaches the whole deck
+ // instead of cycling the same due cards.
+ if(sh.stats.asked%2===1&&fresh.length){
+  const scene=sh.story==null?null:(sh.story<40?'S':'T')+String(sh.story<40?sh.story+1:sh.story-39).padStart(2,'0')
+  const linked=fresh.filter(i=>sh.cards[i][2]?.includes(scene))
+  pool=linked.length?linked:fresh
+ }
  const card=pickOne(sh.r,pool),client=Math.floor(sh.r()*clients.length)
  sh.asked[card]={at:sh.t,right:false}
  push(sh,{type:'ask',card,client,ttl:30,choices:answerChoices(sh.cards,card,sh.r)})

@@ -540,6 +540,7 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v25 · Client questions now mix in cards you haven’t met, often from tonight’s case. Debug and playtest panels lose their all-caps labels.',x,y,w,theme.soft)
   y=P.small('v24 · Test your controller in the menu. Losing the active controller pauses the shift.',x,y,w,theme.soft)
   y=P.small('v23 · The anti-phishing control is now DNS filtering, which blocks lookalike domains. DMARC turns up as routine work.',x,y,w,theme.soft)
   y=P.small('v22 · Try night 1 or the USB case without changing your save. Review playtest results on this device.',x,y,w,theme.soft)
