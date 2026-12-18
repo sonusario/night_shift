@@ -75,7 +75,7 @@ const who=questText(quests[0],game.s.family).who.name.split(' ')[0]
 tap('Reply to '+who)
 assert.equal(game.modals.at(-1).title,'Message from '+who)
 key('Enter')
-const reviews=game.s.reviews
+const reviews=game.s.reviews,paid=game.s.family.savings
 for(let si=0;si<3;si++){
  const right=optionsFor(game.s.family,0,si).findIndex(([,r])=>r)
  key(String(right+1))
@@ -83,8 +83,8 @@ for(let si=0;si<3;si++){
 }
 assert.equal(game.s.family.done.giftcard,'right')
 assert.equal(game.s.family.pending,null)
-assert.equal(game.s.family.savings,REWARD.right)
+assert.equal(game.s.family.savings,paid+REWARD.right)
 assert.equal(game.s.reviews,reviews+3,'each step grades its card')
 const stored=JSON.parse(storage.get('lantern.v2'))
-assert(validSave2(stored,cards.length)&&stored.family.savings===REWARD.right,'the reward is in the save')
+assert(validSave2(stored,cards.length)&&stored.family.savings===paid+REWARD.right,'the reward is in the save')
 console.log('PASS 5E home: four quests teach named objectives, names vary by seed with the same answers, schedule and one retry, report, briefing, grading and savings in the save')
