@@ -4,7 +4,8 @@ import {LATE} from './model.js'
 import {alerts,noise,campaigns,controls,clients,tools,stageNames} from './threats.js'
 import {shiftNames,alertText} from './names.js'
 import {CLUE_AT,CLUE_TTL,EPIC_LINK} from './arcs.js'
-import {dutyFor,makeDuty,gradeDuty,DUTY_AT,DUTY_TTL} from './duties.js'
+import {DUTIES,dutyFor,makeDuty,gradeDuty,dutyCards,DUTY_AT,DUTY_TTL} from './duties.js'
+import {weight,twinShare,pickWeighted,dutyWeakness,DUTY_FREE_NIGHTS} from './director.js'
 
 export const SHIFT=360 // seconds of play per night
 export const clockAt=t=>{const m=22*60+Math.floor(t/SHIFT*480);return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
@@ -45,14 +46,14 @@ export const alertWindow=night=>Math.max(45,85-4*(night-1))
 export const CASE_DUE=SHIFT-45
 
 // Start a night. `story` is the next featured case (cases.js index) or null.
-export function createShift({night=1,controls:owned=[],cards,seen={},story=null,caseRow=null,followUp=null,focusBonus=0,seed=Date.now(),now=Date.now(),review=false,clue=null,epic=0}){
+export function createShift({night=1,controls:owned=[],cards,seen={},story=null,caseRow=null,followUp=null,focusBonus=0,seed=Date.now(),now=Date.now(),review=false,clue=null,epic=0,director=null}){
  const r=rng(seed),index=cardIndex(cards)
  const pool=campaigns.filter(c=>night>=4||c.actor!=='Tidewater')
  const count=campaignCount(night)
  const active=mix(r,pool).slice(0,count).map((c,i)=>({...c,stage:0,timer:20+i*35+r()*20,beaten:false,hit:false,resolve:2}))
  return {night,r,caseRandom:rng(seed^0x5a92bc61),index,cards,seen,owned:new Set(owned),t:0,done:false,
   focus:6+focusBonus,rep:0,streak:0,best:0,integrity:clients.map(()=>100),trust:clients.map(()=>0),
-  campaigns:active,queue:[],next:1,names:shiftNames(seed^0x3c6ef372),variantRandom:rng(Math.imul(seed^0x1b873593,0x9e3779b1)),dutyAt:DUTY_AT,dutySeed:seed,clue,clueAt:clue?CLUE_AT:Infinity,epic,noiseAt:25,askAt:review?20:45,review,storyAt:story==null?Infinity:60,story,caseRow,followUp,wall:now,asked:{},
+  campaigns:active,queue:[],next:1,names:shiftNames(seed^0x3c6ef372),variantRandom:rng(Math.imul(seed^0x1b873593,0x9e3779b1)),dutyAt:DUTY_AT,dutySeed:seed,clue,clueAt:clue?CLUE_AT:Infinity,epic,director,noiseAt:25,askAt:review?20:45,review,storyAt:story==null?Infinity:60,story,caseRow,followUp,wall:now,asked:{},
   stats:{handled:0,right:0,tags:0,tagsRight:0,stopped:0,impacts:0,asked:0,answered:0,caseReplies:0,caseCorrect:0,expired:0,duty:null},
   reviews:[],log:[]}
 }
@@ -81,10 +82,12 @@ function spawnAlert(sh,camp){
  return a
 }
 function spawnNoise(sh){
- const key=pickOne(sh.r,Object.keys(noise)),base=noise[key],card=sh.index.get(base.tag)
+ // Plan 5I: with a director, weaker objectives are likelier. Same single draw.
+ const keys=Object.keys(noise),objOf=k=>sh.cards[sh.index.get(noise[k].tag)][0]
+ const key=sh.director?pickWeighted(sh.r(),keys,keys.map(k=>weight(sh.director[objOf(k)]))):pickOne(sh.r,keys),base=noise[key],card=sh.index.get(base.tag)
  // Plan 5B: some routine items have a twin with one fact flipped. Which one
  // turns up comes from its own stream, so the campaign stream is untouched.
- const twin=base.twin&&sh.variantRandom()<TWIN_SHARE
+ const twin=base.twin&&sh.variantRandom()<(sh.director?twinShare(sh.director[objOf(key)]):TWIN_SHARE)
  const tpl=twin?{...base,...base.twin,hidden:{...base.hidden,...base.twin.hidden},twin:undefined}:base,text=alertText(tpl,sh.names)
  // Shuffle the same actions in the same order even if the facts flip.
  // Only the grade and explanation attached to an action may change.
@@ -125,8 +128,18 @@ function spawnAsk(sh){
 
 // Plan 5A: one duty a night, rotating. Its own seed keeps the campaign
 // random stream (and the pressure simulation) unchanged.
+// Plan 5I: the first nights rotate so every duty is seen; after that the
+// director picks the duty whose objectives are weakest.
+const dutyObjectives=Object.fromEntries(DUTIES.map(k=>[k,null]))
+function chooseDuty(sh){
+ const base=dutyFor(sh.night)
+ if(!sh.director||sh.night<=DUTY_FREE_NIGHTS)return base
+ const objs=k=>dutyObjectives[k]??=[...new Set(dutyCards(k).map(t=>sh.cards[sh.index.get(t)][0]))]
+ const order=[base,...DUTIES.filter(k=>k!==base)]
+ return order.reduce((best,k)=>dutyWeakness(objs(k),sh.director)>dutyWeakness(objs(best),sh.director)+1e-9?k:best)
+}
 function spawnDuty(sh){
- const kind=dutyFor(sh.night),duty=makeDuty(kind,(sh.dutySeed^0x2c1b3c6d)>>>0)
+ const kind=chooseDuty(sh),duty=makeDuty(kind,(sh.dutySeed^0x2c1b3c6d)>>>0)
  const client=Math.floor(rng(Math.imul(sh.dutySeed^0x51ed27,0x9e3779b1))()*clients.length)
  push(sh,{type:'duty',duty,client,ttl:DUTY_TTL,flags:[]})
 }

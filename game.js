@@ -12,6 +12,7 @@ import {playIntro} from './intro.js'
 import {variant,docs,decisions,grade as gradeFinding,dawn,lineText} from './investigation.js'
 import {recorder,LOG_KEY} from './playtest.js'
 import {frame as frameAsk,frameCase} from './framing.js'
+import {weakness} from './director.js'
 import {emptyFamily,questDue,quests,questText,optionsFor,finishQuest,REWARD} from './family.js'
 import {emptyArcs,clueFor,clueLines,settleClue,epicFound,fileLines,EPIC_LINK} from './arcs.js'
 import {playtests,feedback,review} from './playtest-ui.js'
@@ -644,6 +645,7 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v36 · Routine alerts, duties and look-alike twins now lean toward what you know least. Strong topics get trickier twins.',x,y,w,theme.soft)
   y=P.small('v35 · Every few nights someone from home needs help after a scam. Walk them through it from the briefing; it adds to your savings.',x,y,w,theme.soft)
   y=P.small('v34 · Odd findings now turn up some nights. Log them: over several nights they add up to something bigger, and what you kept changes later alerts.',x,y,w,theme.soft)
   y=P.small('v33 · Paired alerts now offer the same actions. Check the trace or logs to tell them apart.',x,y,w,theme.soft)
@@ -835,7 +837,7 @@ let shake=-1e9,mode='hub',sh=null,sel=null,tab='queue',result=null,seenLog=0,toa
 function startShift(){
  const now=Date.now(),review=reviewHeld(reviewLoad(s,now)),c=review?null:storyCase()
  for(const id of ['clients','queue','detail'])ui.resetScroll(id)
- sh=createShift({seed:debug?.config.seed,night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?c.index:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus,review,now,...arcShift()})
+ sh=createShift({seed:debug?.config.seed,night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?c.index:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus,review,now,...arcShift(),director:trial?null:weakness(cards,s.seen)})
  sh.place='console';sh.inv=newInvestigation(c)
  mode='shift';sel=null;tab='queue';result=null;seenLog=0;toasts=[];cue('finish')
  if(!s.history.length&&!debug)open('How the console works',(x,y,w)=>{
