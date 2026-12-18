@@ -29,6 +29,7 @@ for(const [k,a] of Object.entries({...alerts,...noise})){
  if(ch.filter(x=>x===label(cards[id])).length!==1||new Set(ch.map(x=>x.toLowerCase())).size!==ch.length)tagProblems.push(k)
 }
 
+import {hazards} from '../travel.js'
 import {reach} from './reach.mjs'
 const met=reach(5,40),skipped=reach(5,40,false),noDrills=[reach(5,40,false,0),reach(5,40,true,0)]
 const out=[]
@@ -38,13 +39,14 @@ for(const o of Object.keys(objectives)){
  const alertKeys=Object.entries(alerts).filter(([k,a])=>live.has(k)&&objOf(a.tag)===o).map(([k])=>k)
  const noiseKeys=Object.entries(noise).filter(([,a])=>objOf(a.tag)===o).map(([k])=>k)
  const ctrl=controls.filter(c=>objOf(c.tag)===o).map(c=>c.name)
+ const travel=hazards.filter(h=>objOf(h.card)===o).map(h=>h.title)
  const home=quests.filter(q=>q.steps.some(st=>objOf(st.card)===o)).map(q=>q.title)
  const findings=clues.filter(c=>objOf(c.tag)===o).map(c=>c.title)
  const duties=DUTIES.filter(k=>dutyCards(k).some(t=>objOf(t)===o)).map(k=>makeDuty(k,1).title)
  const links=new Set(mine.flatMap(([c])=>c[2]))
  const story=[...links].filter(id=>storyIDs.has(id)).sort(),tickets=[...links].filter(id=>ticketIDs.has(id)).sort()
  const unlinked=mine.filter(([c])=>!c[2].length).map(([,i])=>i)
- out.push({o,name:objectives[o],cards:mine.length,alertKeys,noiseKeys,ctrl,duties,findings,home,story,tickets,unlinked})
+ out.push({o,name:objectives[o],cards:mine.length,alertKeys,noiseKeys,ctrl,duties,findings,home,travel,story,tickets,unlinked})
 }
 
 const lines=['# Night Shift coverage','',
@@ -58,7 +60,7 @@ const lines=['# Night Shift coverage','',
 '- **Gap** marks an objective with no queue item or no case. "Whiteboard only" means the objective shows up as a control to deploy but not yet as something to handle in the queue. Gaps are tracked in [#2](https://github.com/sonusario/night_shift/issues/2) and [#13](https://github.com/sonusario/night_shift/issues/13).','',
 '| Objective | Cards | Meet in the queue | Apply in cases | Gap |','| --- | ---: | --- | --- | --- |']
 for(const r of out){
- const meet=[...r.alertKeys.map(k=>alerts[k].title),...r.noiseKeys.map(k=>noise[k].title+' (routine)'),...r.duties.map(n=>n+' (duty)'),...r.findings.map(n=>n+' (finding)'),...r.home.map(n=>n+' (home)'),...r.ctrl.map(n=>n+' (control)')]
+ const meet=[...r.alertKeys.map(k=>alerts[k].title),...r.noiseKeys.map(k=>noise[k].title+' (routine)'),...r.duties.map(n=>n+' (duty)'),...r.findings.map(n=>n+' (finding)'),...r.home.map(n=>n+' (home)'),...r.travel.map(n=>n+' (travel)'),...r.ctrl.map(n=>n+' (control)')]
  const apply=[...r.story,...r.tickets]
  lines.push('| '+r.o+' '+r.name+' | '+r.cards+' | '+(meet.join('; ')||'—')+' | '+(apply.join(', ')||'—')+' | '+(!meet.length&&!apply.length?'Recall only':!meet.length?'No queue item':!r.alertKeys.length&&!r.noiseKeys.length&&!r.duties.length&&!r.findings.length&&!r.home.length?'Whiteboard only, see [#12](https://github.com/sonusario/night_shift/issues/12)':!apply.length?'No case':'')+' |')
 }

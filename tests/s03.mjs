@@ -1,6 +1,7 @@
 // Plan 4B and 4C through the real game loop: drive to the lot, collect the
 // handoff record and the bag, work the case at the workstation, submit, and
 // see Copperline's answer at dawn.
+import {finishDrive} from './route-helper.mjs'
 import assert from 'node:assert/strict'
 import {game,world,text,tick,press,pointer,send,canvas,storage} from './canvas.mjs'
 import {update} from '../shift.js'
@@ -29,7 +30,7 @@ function startNight(){
 }
 function visitSite(sh){
  const before=sh.t
- tap('Drive to Copperline');tick(3)
+ tap('Drive to Copperline');tick(3);finishDrive()
  assert.equal(sh.place,'site');assert.equal(sh.t,before,'travel holds all deadlines')
  assert([...text.keys()].some(k=>k.includes('Walk to Walt')))
  // Suspend a live site, change worlds in debug and return to the same

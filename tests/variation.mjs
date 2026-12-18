@@ -145,7 +145,9 @@ for(const [k,t] of twins){
  const card=sh.index.get(tpl.tag)
  sh.queue.push({type:'alert',id:900,client:0,born:sh.t,ttl:60,tpl,text:copy,card,revealed:[],step:'respond',
   tagRight:true,responses:[['bad',...copy.bad],['weak',...copy.weak],['fix',...copy.fix]]})
- tick();clickLabel(tpl.title);press('1');tick(2)
+ tick();clickLabel(tpl.title);assert(text.has('Response'))
+ press('v');tick();assert(text.has('Hide runbook'))
+ press('1');tick(2);assert(text.has('Receipt'))
  assert([...text.keys()].join(' ').includes('Best call: '+copy.fix[0]))
 }
 console.log('PASS 5B variation: '+varied.length+' of '+Object.keys(all).length+' templates vary over 400 seeds, '+twins.length+' twins flip one fact and the right call, no token leaks a tag, linked alerts agree, renamed twin shifts play identically')

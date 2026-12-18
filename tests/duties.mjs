@@ -100,6 +100,8 @@ const sh=game.sh
 while(sh.t<DUTY_AT)update(sh,.25)
 const a=sh.queue.find(q=>q.type==='duty')
 tick();tap(a.duty.title)
+assert(text.has('Rule audit')||text.has('Door log')||text.has('Port scan'))
+assert(text.has(a.duty.items.length+' records  /  0 flagged'))
 assert([...text.keys()].some(t=>t.startsWith(a.duty.rule.slice(0,30))),'rule is shown')
 for(const i of badOf(a.duty))key(String(i+1))
 assert.deepEqual([...a.flags].sort(),badOf(a.duty))

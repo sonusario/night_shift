@@ -1,5 +1,6 @@
 // A single temporary shift on a phone-sized canvas. Use the real controls,
 // clock and menu rather than mutating the player's save or the queue.
+import {finishDrive} from './route-helper.mjs'
 import assert from 'node:assert/strict'
 import {game,world,text,storage,tick,press,resize} from './canvas.mjs'
 import {LOG_KEY,summarise,stats} from '../playtest.js'
@@ -54,7 +55,7 @@ key('q');tick(80,250)
 action('Copperline · Case')
 assert(has('Drive to Copperline'))
 const time=game.sh.t
-action('Drive to Copperline')
+action('Drive to Copperline');finishDrive()
 assert.equal(game.sh.place,'site')
 key('1');tick(120);action('Take the handoff')
 key('2');tick(120);action('Take it to the lab')
