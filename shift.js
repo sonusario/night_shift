@@ -77,7 +77,11 @@ function spawnNoise(sh){
  // turns up comes from its own stream, so the campaign stream is untouched.
  const twin=base.twin&&sh.variantRandom()<TWIN_SHARE
  const tpl=twin?{...base,...base.twin,hidden:{...base.hidden,...base.twin.hidden},twin:undefined}:base,text=alertText(tpl,sh.names)
- const a=push(sh,{type:'alert',key,twin,tpl,text,client:tpl.client??Math.floor(sh.r()*clients.length),camp:null,card,ttl:70,choices:conceptChoices(sh.cards,card,sh.r),responses:mix(sh.r,[['fix',...text.fix],['weak',...text.weak],['bad',...text.bad]])})
+ // Shuffle the same actions in the same order even if the facts flip.
+ // Only the grade and explanation attached to an action may change.
+ const actions=[['fix',...text.fix],['weak',...text.weak],['bad',...text.bad]]
+ if(base.twin)actions.sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:0)
+ const a=push(sh,{type:'alert',key,twin,tpl,text,client:tpl.client??Math.floor(sh.r()*clients.length),camp:null,card,ttl:70,choices:conceptChoices(sh.cards,card,sh.r),responses:mix(sh.r,actions)})
  if(sh.owned.has('siem'))a.revealed.push(Object.keys(tpl.hidden)[0])
 }
 // A client host asks a quick question: a card from the deck, due ones first.
@@ -114,7 +118,7 @@ function spawnAsk(sh){
 // random stream (and the pressure simulation) unchanged.
 function spawnDuty(sh){
  const kind=dutyFor(sh.night),duty=makeDuty(kind,(sh.dutySeed^0x2c1b3c6d)>>>0)
- const client=Math.floor(rng(sh.dutySeed^0x51ed27)()*clients.length)
+ const client=Math.floor(rng(Math.imul(sh.dutySeed^0x51ed27,0x9e3779b1))()*clients.length)
  push(sh,{type:'duty',duty,client,ttl:DUTY_TTL,flags:[]})
 }
 export function toggleFlag(a,i){a.flags=a.flags.includes(i)?a.flags.filter(x=>x!==i):[...a.flags,i];return a.flags}
@@ -219,10 +223,12 @@ function expire(sh,a){
 // A run of right calls multiplies reputation: ×1.5 at 3, ×2 at 6.
 export const mult=sh=>sh.streak>=6?2:sh.streak>=3?1.5:1
 
+// Some paired alerts have identical public evidence. Their deciding
+// check must be accessible even if the player has spent all focus.
+export const freeTool=(sh,a,tool)=>a.tpl.includedTool===tool||(tool==='hash'&&sh.owned.has('edr'))
 export function useTool(sh,a,tool){
  if(a.revealed.includes(tool)||!a.tpl.hidden[tool])return false
- const free=tool==='hash'&&sh.owned.has('edr')
- if(!free){if(sh.focus<1)return false;sh.focus-=1}
+ if(!freeTool(sh,a,tool)){if(sh.focus<1)return false;sh.focus-=1}
  a.revealed.push(tool);return true
 }
 export const toolsFor=a=>Object.keys(tools).filter(k=>a.tpl.hidden[k])

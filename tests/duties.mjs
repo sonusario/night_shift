@@ -48,6 +48,8 @@ function shiftAt(night,seed=200){
  return sh
 }
 {
+ const byClient=new Set(Array.from({length:100},(_,i)=>shiftAt(1,i+1).queue.find(q=>q.type==='duty').client))
+ assert.equal(byClient.size,5,'nearby seeds should reach all clients')
  const sh=shiftAt(1),a=sh.queue.find(q=>q.type==='duty')
  assert(a&&a.duty.kind===dutyFor(1))
  const plain=createShift({night:1,cards,seed:200});while(plain.t<DUTY_AT)update(plain,.25)
@@ -60,6 +62,14 @@ function shiftAt(night,seed=200){
  assert.equal(sh.stats.duty.grade,'right')
  assert(sh.reviews.length>=1&&sh.reviews.every(([,g])=>g===2))
  assert.equal(submitDuty(sh,a),null,'no double submit')
+}
+{
+ const sh=shiftAt(3),a=sh.queue.find(q=>q.type==='duty')
+ const trust=sh.trust[a.client],rep=sh.rep
+ sh.streak=3
+ toggleFlag(a,badOf(a.duty)[0])
+ assert.equal(submitDuty(sh,a).grade,'partial')
+ assert.equal(sh.trust[a.client],trust);assert.equal(sh.rep,rep);assert.equal(sh.streak,0)
 }
 {
  const sh=shiftAt(2),a=sh.queue.find(q=>q.type==='duty'),trust=sh.trust[a.client]

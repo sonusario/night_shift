@@ -84,6 +84,12 @@ The shift report shows how many replies were correct. Replies count toward study
 
 Client questions draw on due cards first. A card you answer correctly is not asked again that night while others remain, and a missed card returns after a short wait. Each card gets one grade per shift, and a miss counts over a correct answer. The featured case is due at 05:00. If it's wrong or missed, it returns the next night as a follow-up with your earlier picks shown. Closing the follow-up correctly wins back some trust. If the follow-up also fails, the report shows the right steps and the story moves on. Find completed case explanations in Records → Case history.
 
+### Duties and routine alerts
+
+About two minutes into a shift, look for a port scan, door log or firewall review. The three duties rotate by night. Flag each entry that violates the rule and send the review before the time runs out. The clock keeps running. A correct review earns two trust points. Partial credit leaves trust unchanged and breaks your streak. A wrong review costs two trust points and an expired review costs one.
+
+The same alert can return with a different cause. Read the evidence before choosing an action. On the two-city login alert, **Trace source** checks the VPN exit. On the backup CPU alert, **Pull logs** identifies the process. Both checks are free on those alerts, even at zero focus.
+
 ### Review shifts
 
 If more than 40 cards are at least three days past due, the next new case waits. Clients ask questions about twice as often, starting with the oldest late cards. Campaigns keep moving. Follow-ups always go ahead.

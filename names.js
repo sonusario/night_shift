@@ -31,6 +31,11 @@ export function roster(r,client,n=4){
 export function shiftNames(seed){
  const r=stream((seed>>>0)*2654435761+0x5b)
  const staff=[0,1,2,3,4].map(c=>roster(r,c))
+ // Keep profile details independent of the existing host and address draws.
+ const habits=stream(Math.imul(seed^0x71a5,0x9e3779b1))
+ for(const team of staff)for(const person of team){
+  person.habit=pick(habits,['checks mail before handoff','reviews tickets at shift change','reads the team log on arrival','checks the rota after signing in'])
+ }
  const octet=()=>int(r,11,223)+'.'+int(r,0,255)+'.x.x'
  const host=(prefix,lo=1,hi=19)=>prefix+'-'+pad(int(r,lo,hi))
  const time=(h0,h1)=>pad(int(r,h0,h1))+':'+pad(int(r,0,11)*5)
@@ -42,7 +47,8 @@ export function shiftNames(seed){
   recHost:host('rec'),elec:host('ELEC'),bk:host('BK'),ap:'AP-'+int(r,1,9),cr:'CR-'+int(r,100,399),
   c2:octet(),badIp:octet(),scanner:'10.0.9.'+int(r,10,60),
   installer:pick(r,['DICOMViewerSetup.exe','ImageViewerPro.exe','PACSLiteInstall.exe','ScanReaderSetup.exe']),
-  clinicUser:staff[0][0].user,nurse:staff[0][1].user,leaver:staff[2][3].user,tempAcct:pick(r,['temp-it','it-temp2','helpdesk-tmp','svc-temp']),
+  clinicUser:staff[0][1].user,nurse:staff[0][0].user,leaver:staff[2][3].user,tempAcct:pick(r,['temp-it','it-temp2','helpdesk-tmp','svc-temp']),
+  traveler:staff[3][0].user,profile:staff[3][0].name+' · '+staff[3][0].role+' · '+staff[3][0].habit,
   recips:String(int(r,9,40)),accounts:String(int(r,120,480)),hostsN:String(int(r,6,14)),mins:String(int(r,3,7)),
   files:grouped(int(r,1800,9500)),records:String(int(r,18,60)),acctNums:grouped(int(r,1200,8800)),countries:String(int(r,6,19)),
   ports:grouped(int(r,600,2400)),scanHosts:String(int(r,20,60)),blocks:String(int(r,120,600)),shareAccts:String(int(r,2,6)),

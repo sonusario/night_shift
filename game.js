@@ -5,7 +5,7 @@ import * as world from './world.js'
 import {play,volume} from './sound.js'
 import {cases} from './cases.js'
 import {reviewLoad,REVIEW_LIMITS,oldestDue,schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate,upgradeMotion} from './model.js'
-import {createShift,update,endShift,useTool,toolsFor,tag,respond,answer,casePrompt,pendingPrompts,replyToCase,submitCase,closeCase,toggleFlag,submitDuty,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
+import {createShift,update,endShift,freeTool,useTool,toolsFor,tag,respond,answer,casePrompt,pendingPrompts,replyToCase,submitCase,closeCase,toggleFlag,submitDuty,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
 import {clients,tools,controls,campaigns,stageNames} from './threats.js'
 import {debugSetup,editProgress,advanceDebug} from './debug.js'
 import {playIntro} from './intro.js'
@@ -581,6 +581,7 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v33 · Paired alerts now offer the same actions. Check the trace or logs to tell them apart.',x,y,w,theme.soft)
   y=P.small('v32 · Some routine alerts have a twin that looks the same but has one fact changed. Check the evidence before you dismiss.',x,y,w,theme.soft)
   y=P.small('v31 · Alerts name different hosts, people, addresses, counts and times each night. The right call stays the same.',x,y,w,theme.soft)
   y=P.small('v30 · A duty rotates in each night beside the queue: a port baseline check, a door and camera log, or a firewall rule review. Flag what breaks the rule.',x,y,w,theme.soft)
@@ -773,7 +774,7 @@ function startShift(){
  sh.place='console';sh.inv=newInvestigation(c)
  mode='shift';sel=null;tab='queue';result=null;seenLog=0;toasts=[];cue('finish')
  if(!s.history.length&&!debug)open('How the console works',(x,y,w)=>{
-  y=P.p('1. Pick an alert from the queue.',x,y,w);y=P.p('2. Read the evidence. Tools reveal more for one focus each.',x,y,w)
+  y=P.p('1. Pick an alert from the queue.',x,y,w);y=P.p('2. Read the evidence. Check the tool cost. Some checks are free, others use one focus.',x,y,w)
   y=P.p('3. Tag what it is. A wrong tag costs a focus and the card comes back in drills.',x,y,w)
   y=P.p('4. Make the call. Right calls push the attacker back. Wrong calls or waiting too long let them advance.',x,y,w)
   y=P.p('Select a client to see its profile. Filtering is optional. Time stops in menus and while you work a featured case.',x,y,w,{color:theme.muted})
@@ -1119,7 +1120,7 @@ function drawDetail(x,y,w,h,now){
   ui.rect(X,yy,W,eh,'#0b1021');let ly=yy+8
   ev.forEach((l,i)=>{ly=ui.text(l,X+12,ly,W-24,{size:13,family:ui.mono,color:i<a.text.lines.length?'#9df9eb':theme.gold,lh:1.45})+4});yy+=eh+10
   const ts=toolsFor(a).filter(k=>!a.revealed.includes(k))
-  if(ts.length){const bw=(W-8*(ts.length-1))/ts.length;ts.forEach((k,i)=>{const free=k==='hash'&&sh.owned.has('edr')
+  if(ts.length){const bw=(W-8*(ts.length-1))/ts.length;ts.forEach((k,i)=>{const free=freeTool(sh,a,k)
    if(ui.button('tool'+k,X+i*(bw+8),yy,bw,48,tools[k],{sub:free?'free':'1 focus',disabled:!free&&sh.focus<1,size:14}))if(useTool(sh,a,k))cue('turn')});yy+=56}
   if(a.step==='tag'){
    yy=ui.text(clients[a.client].host.split(' ')[0]+(a.camp?' · “I’m filing the incident. Which tag fits the evidence?”':' · “I’m updating the work log. Which tag should I use?”'),X,yy,W,{size:16,weight:700,color:theme.text})+8
@@ -1132,7 +1133,7 @@ function drawDetail(x,y,w,h,now){
   yy=ui.text('Make the call',X,yy+2,W,{size:16,weight:700,color:theme.text})+8
   a.responses.forEach(([k,txt,out],i)=>{const [on,ny]=P.btn('r'+i,(i+1)+'. '+txt,X,yy,W,{key:String(i+1)});yy=ny
    if(on){const camp=a.camp,r=respond(sh,a,i);cue(r.kind==='fix'?'done':'held')
-    result={title:t.title,good:r.kind==='fix',partial:r.kind==='weak',head:r.kind==='fix'?(camp?(camp.beaten?camp.actor+' gave up.':camp.actor+' pushed back.'):'Handled.'):r.kind==='weak'?'Partly handled.':'That made it worse.',text:r.outcome,more:r.kind!=='fix'?'Best call: '+t.fix[0]+'.':null}}})
+    result={title:t.title,good:r.kind==='fix',partial:r.kind==='weak',head:r.kind==='fix'?(camp?(camp.beaten?camp.actor+' gave up.':camp.actor+' pushed back.'):'Handled.'):r.kind==='weak'?'Partly handled.':'That made it worse.',text:r.outcome,more:r.kind!=='fix'?'Best call: '+a.text.fix[0]+'.':null}}})
   return yy
  },{key:result||[a?.id,a?.step].join('-')})
 }
