@@ -12,6 +12,7 @@ import {playIntro} from './intro.js'
 import {variant,docs,decisions,grade as gradeFinding,dawn,lineText} from './investigation.js'
 import {recorder,LOG_KEY} from './playtest.js'
 import {frame as frameAsk,frameCase} from './framing.js'
+import {emptyFamily,questDue,quests,questText,optionsFor,finishQuest,REWARD} from './family.js'
 import {emptyArcs,clueFor,clueLines,settleClue,epicFound,fileLines,EPIC_LINK} from './arcs.js'
 import {playtests,feedback,review} from './playtest-ui.js'
 import {BUILD,version,checkUpdate,reloadApp,changeLog,REPO_URL,HUB_URL} from './about.js'
@@ -22,9 +23,9 @@ const ui=createUI(canvas,live),ctx=ui.ctx
 
 // ---------- Save ----------
 const KEY='lantern.v2',LEGACY='lantern.v1'
-function fresh(){return {v:2,night:1,story:0,rep:0,controls:[],trust:clients.map(()=>70),seen:{},reviews:0,cal:[0,0],exams:[],focusBonus:0,intro:false,sound:true,volume:55,quiet:false,instantTravel:false,history:[],arcs:emptyArcs()}}
+function fresh(){return {v:2,night:1,story:0,rep:0,controls:[],trust:clients.map(()=>70),seen:{},reviews:0,cal:[0,0],exams:[],focusBonus:0,intro:false,sound:true,volume:55,quiet:false,instantTravel:false,history:[],arcs:emptyArcs(),family:emptyFamily(Math.random()*2**32)}}
 function load(){
- try{const v2=JSON.parse(localStorage.getItem(KEY)||'null');if(v2&&validSave2(v2,cards.length)){v2.history??=[];v2.arcs??=emptyArcs();return upgradeMotion(v2)}}catch{}
+ try{const v2=JSON.parse(localStorage.getItem(KEY)||'null');if(v2&&validSave2(v2,cards.length)){v2.history??=[];v2.arcs??=emptyArcs();v2.family??=emptyFamily(Math.random()*2**32);return upgradeMotion(v2)}}catch{}
  try{const v1=JSON.parse(localStorage.getItem(LEGACY)||'null');if(v1)return migrate(v1,fresh())}catch{}
  return fresh()
 }
@@ -298,6 +299,8 @@ function briefing(){
   else if(!s.arcs.revealed&&epicFound(s.arcs)>=EPIC_LINK)y=P.small('Your findings file has '+epicFound(s.arcs)+' linked findings.',x,y,w,theme.amber)
   if(c?.ticket&&!debug)y=P.small('The story cases are done. Each night brings one of the open tickets instead.',x,y,w)
   if(reviewHeld(load))y=reviewNotice(load,x,y+4,w)
+  if(s.family.pending&&!trial){const q=quests.find(q=>q.id===s.family.pending),{who}=questText(q,s.family)
+   const [home,hy]=P.btn('home','Reply to '+who.name.split(' ')[0],x,y+4,w,{sub:'Your '+who.role+' is waiting on a message from you'});y=hy;if(home){close();homeMessage()}}
   const [on,ny]=P.btn('go','Got it',x,y+6,w,{kind:'primary',key:'Enter'});if(on)close();return ny
  })
 }
@@ -427,6 +430,50 @@ function drills(){
  })
 }
 const domains=['General security concepts','Threats and mitigations','Security architecture','Security operations','Program management'],weights=[12,22,18,28,20]
+// Plan 5E: a family member needs help after a scam. Three steps: two to clean
+// up, one habit for next time. Each step grades its card; the result pays
+// into savings. No shift clock runs here.
+function homeMessage(){
+ const id=s.family.pending,qi=quests.findIndex(q=>q.id===id),q=quests[qi]
+ if(!q)return
+ const {who,story}=questText(q,s.family),first=who.name.split(' ')[0]
+ let step=-1,rights=[],picked=null,done=null
+ const panel=open('Message from '+first,(x,y,w)=>{
+  y=P.small('Your '+who.role+' · '+q.title,x,y,w,theme.mint)
+  if(step<0){
+   y=P.p('“'+story+' What do I do?”',x,y,w)
+   const [go,gy]=P.btn('homeStart','Walk '+first+' through it',x,y+4,w,{kind:'primary',key:'Enter'})
+   if(go){step=0;ui.focus=null;ui.resetScroll(panel.id)}
+   const [later,ly]=P.btn('homeLater','Later',x,gy,w,{sub:'It will wait in the briefing'})
+   if(later)close()
+   return ly
+  }
+  if(done){
+   y=P.h(done.grade==='right'?first+' is sorted.':done.grade==='partial'?'Mostly sorted.':'Still a mess.',x,y,w)
+   y=P.p(done.grade==='right'?'“Thank you. I wrote the rule on the fridge.”':done.grade==='partial'?'“I think I’m OK now. I’ll ask you again if something looks odd.”':'“I’m not sure that fixed it. Can we try again some other time?”',x,y,w)
+   y=P.small('+$'+done.reward+' savings · $'+s.family.savings+' total',x,y,w,theme.gold)
+   const [ok,oy]=P.btn('homeDone','Done',x,y+4,w,{kind:'primary',key:'Enter'});if(ok)close();return oy
+  }
+  const st=q.steps[step],opts=optionsFor(s.family,qi,step),card=cards.findIndex(c=>c[1]===st.card)
+  y=ui.text(st.ask,x,y,w,{size:18,weight:700,color:theme.text})+10
+  opts.forEach(([t,right],i)=>{
+   const [hit,ny]=P.btn('homeOpt'+i,(i+1)+'. '+t,x,y,w,{key:String(i+1),selected:picked!=null&&right,disabled:picked!=null&&!right&&picked!==i});y=ny
+   if(hit&&picked==null){picked=i;rights[step]=right;if(card>=0)grade(card,right?2:0);cue(right?'done':'held')}
+  })
+  if(picked!=null){
+   y=P.p((rights[step]?'Right. ':'Not quite. ')+st.why,x,y+2,w,{color:rights[step]?theme.mint:theme.amber})
+   if(card>=0)y=P.small('Objective '+cards[card][0]+' · '+objectives[cards[card][0]],x,y,w)
+   const last=step===q.steps.length-1
+   const [next,ny]=P.btn('homeNext',last?'Finish':'Next',x,y+4,w,{kind:'primary',key:'Enter'});y=ny
+   if(next){
+    if(last){const r=finishQuest(s.family,id,rights);s.family=r.family;done=r;save()}
+    else{step++;picked=null}
+    ui.focus=null;ui.resetScroll(panel.id)
+   }
+  }
+  return y
+ })
+}
 function records(){
  open('Records · mastery and practice',(x,y,w)=>{
   const objIDs=Object.keys(objectives),score=o=>mean(cards.map((_,i)=>i).filter(i=>cards[i][0]===o).map(i=>mastery(s.seen[i])))
@@ -454,6 +501,12 @@ function records(){
      return P.p(cases[i][5],x,y+8,w)
     })
    }
+  }
+  const homeDone=quests.filter(q=>s.family.done[q.id])
+  if(homeDone.length||s.family.savings){
+   y=ui.text('Home',x,y+8,w,{size:17,weight:700,color:theme.text})+8
+   y=P.small('Savings · $'+s.family.savings,x,y,w,theme.gold)
+   for(const q of homeDone)y=P.small(q.title+' · '+{right:'sorted out',partial:'mostly sorted',wrong:'still a mess'}[s.family.done[q.id]],x,y,w,s.family.done[q.id]==='wrong'?theme.amber:theme.soft)
   }
   const file=fileLines(s.arcs)
   if(file.length){
@@ -591,6 +644,7 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v35 · Every few nights someone from home needs help after a scam. Walk them through it from the briefing; it adds to your savings.',x,y,w,theme.soft)
   y=P.small('v34 · Odd findings now turn up some nights. Log them: over several nights they add up to something bigger, and what you kept changes later alerts.',x,y,w,theme.soft)
   y=P.small('v33 · Paired alerts now offer the same actions. Check the trace or logs to tell them apart.',x,y,w,theme.soft)
   y=P.small('v32 · Some routine alerts have a twin that looks the same but has one fact changed. Check the evidence before you dismiss.',x,y,w,theme.soft)
@@ -820,6 +874,8 @@ function finishShift(){
  clients.forEach((_,i)=>s.trust[i]=Math.max(0,Math.min(100,s.trust[i]+sum.trust[i])))
  s.rep+=sum.rep
  const caseResult=settleCase(sum),cr=sh.caseRow
+ // Plan 5E: a message from home may be waiting after this night.
+ if(!trial&&!s.family.pending){const q=questDue(s.family,s.night);if(q)s.family.pending=q}
  const clueFile=sum.clue&&!trial?(s.arcs=settleClue(s.arcs,sum.clue.id,sum.clue.outcome)).epic[sum.clue.id]:null
  s.history.push({night:s.night,rep:sum.rep,handled:sum.handled,right:sum.right,stopped:sum.stopped,impacts:sum.impacts,case:sum.caseDone,caseIndex:caseResult?sh.story:null,review:sh.review||undefined});s.history=s.history.slice(-60)
  s.night++;s.focusBonus=0;s.cal[0]+=sum.tagsRight;s.cal[1]+=sum.tags;save()
@@ -831,6 +887,7 @@ function finishShift(){
    const load=reviewLoad(s)
    y=P.small('Review shift · '+lateCount(load)+'. '+(load.excess?'Work '+cardCount(load.excess)+' more to resume cases.':(s.story<40?scenes[s.story].id:'The next ticket')+' is available again.'),x,y,w,load.excess?theme.amber:theme.mint)
   }
+  if(s.family.pending&&!trial){const q=quests.find(q=>q.id===s.family.pending);y=P.small('Message from home · '+questText(q,s.family).who.name.split(' ')[0]+' needs help. Reply from Priya’s briefing.',x,y,w,theme.mint)}
   if(clueFile)y=P.small('Odd finding · '+(clueFile==='logged'?'logged in your file.':'not kept. It may turn up again.'),x,y,w,clueFile==='logged'?theme.mint:theme.amber)
   if(sum.duty)y=P.small('Duty · '+{ports:'Port baseline check',doors:'Door and camera log',rules:'Firewall rule review'}[sum.duty.kind]+': '+{right:'done right',partial:'partly done',wrong:'wrong',missed:'not done'}[sum.duty.grade]+'.',x,y,w,sum.duty.grade==='right'?theme.mint:theme.amber)
   if(sum.caseReplies)y=P.small('Case messages · '+sum.caseCorrect+' of '+sum.caseReplies+' replies correct',x,y,w,theme.mint)

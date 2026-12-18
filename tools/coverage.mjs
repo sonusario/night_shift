@@ -8,6 +8,7 @@ import {alerts,noise,campaigns,controls} from '../threats.js'
 import {cases} from '../cases.js'
 import {DUTIES,makeDuty,dutyCards} from '../duties.js'
 import {clues} from '../arcs.js'
+import {quests} from '../family.js'
 import {answerChoices,conceptChoices,label,rng} from '../shift.js'
 
 const {cards,scenes,objectives}=JSON.parse(readFileSync(new URL('../content.json',import.meta.url),'utf8'))
@@ -37,12 +38,13 @@ for(const o of Object.keys(objectives)){
  const alertKeys=Object.entries(alerts).filter(([k,a])=>live.has(k)&&objOf(a.tag)===o).map(([k])=>k)
  const noiseKeys=Object.entries(noise).filter(([,a])=>objOf(a.tag)===o).map(([k])=>k)
  const ctrl=controls.filter(c=>objOf(c.tag)===o).map(c=>c.name)
+ const home=quests.filter(q=>q.steps.some(st=>objOf(st.card)===o)).map(q=>q.title)
  const findings=clues.filter(c=>objOf(c.tag)===o).map(c=>c.title)
  const duties=DUTIES.filter(k=>dutyCards(k).some(t=>objOf(t)===o)).map(k=>makeDuty(k,1).title)
  const links=new Set(mine.flatMap(([c])=>c[2]))
  const story=[...links].filter(id=>storyIDs.has(id)).sort(),tickets=[...links].filter(id=>ticketIDs.has(id)).sort()
  const unlinked=mine.filter(([c])=>!c[2].length).map(([,i])=>i)
- out.push({o,name:objectives[o],cards:mine.length,alertKeys,noiseKeys,ctrl,duties,findings,story,tickets,unlinked})
+ out.push({o,name:objectives[o],cards:mine.length,alertKeys,noiseKeys,ctrl,duties,findings,home,story,tickets,unlinked})
 }
 
 const lines=['# Night Shift coverage','',
@@ -50,14 +52,15 @@ const lines=['# Night Shift coverage','',
 '- **Meet** lists the queue items whose tag belongs to the objective: alerts on attacker campaigns, and routine items (false alarms and everyday work) that turn up between them. The player reads the evidence, tags the concept and makes a call, so meeting an item also applies it. Controls are deployed from the whiteboard after a recall question.',
 '- **Duties** (plan 5A) rotate one a night beside the queue: a port baseline check, a door and camera log and a firewall rule review. The player flags the entries that break a stated rule. A duty is listed under every objective whose cards it grades.',
 '- **Findings** (plan 5D) are the odd items that build the Tidewater file over nights 2 to 4. Logging one grades its card, and what the file holds changes later evidence.',
+'- **Home** (plan 5E) quests come every third night from night 3: a family member needs help after a scam. Each step grades a card.',
 '- **Recall** counts the objective\'s cards. Client questions and drills draw from all of them, due cards first.',
 '- **Apply in cases** lists the featured cases whose linked cards belong to the objective. The story cases S01–S40 come one per night. Once they are done, tickets T01–T20 rotate as the nightly case. The link is through the cards, so a case may test only part of an objective.',
 '- **Gap** marks an objective with no queue item or no case. "Whiteboard only" means the objective shows up as a control to deploy but not yet as something to handle in the queue. Gaps are tracked in [#2](https://github.com/sonusario/night_shift/issues/2) and [#13](https://github.com/sonusario/night_shift/issues/13).','',
 '| Objective | Cards | Meet in the queue | Apply in cases | Gap |','| --- | ---: | --- | --- | --- |']
 for(const r of out){
- const meet=[...r.alertKeys.map(k=>alerts[k].title),...r.noiseKeys.map(k=>noise[k].title+' (routine)'),...r.duties.map(n=>n+' (duty)'),...r.findings.map(n=>n+' (finding)'),...r.ctrl.map(n=>n+' (control)')]
+ const meet=[...r.alertKeys.map(k=>alerts[k].title),...r.noiseKeys.map(k=>noise[k].title+' (routine)'),...r.duties.map(n=>n+' (duty)'),...r.findings.map(n=>n+' (finding)'),...r.home.map(n=>n+' (home)'),...r.ctrl.map(n=>n+' (control)')]
  const apply=[...r.story,...r.tickets]
- lines.push('| '+r.o+' '+r.name+' | '+r.cards+' | '+(meet.join('; ')||'—')+' | '+(apply.join(', ')||'—')+' | '+(!meet.length&&!apply.length?'Recall only':!meet.length?'No queue item':!r.alertKeys.length&&!r.noiseKeys.length&&!r.duties.length&&!r.findings.length?'Whiteboard only, see [#12](https://github.com/sonusario/night_shift/issues/12)':!apply.length?'No case':'')+' |')
+ lines.push('| '+r.o+' '+r.name+' | '+r.cards+' | '+(meet.join('; ')||'—')+' | '+(apply.join(', ')||'—')+' | '+(!meet.length&&!apply.length?'Recall only':!meet.length?'No queue item':!r.alertKeys.length&&!r.noiseKeys.length&&!r.duties.length&&!r.findings.length&&!r.home.length?'Whiteboard only, see [#12](https://github.com/sonusario/night_shift/issues/12)':!apply.length?'No case':'')+' |')
 }
 const unl=out.flatMap(r=>r.unlinked)
 lines.push('','## Checks','',

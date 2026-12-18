@@ -13,7 +13,7 @@ const grouped=n=>n>=1000?Math.floor(n/1000)+','+String(n%1000).padStart(3,'0'):S
 
 const FIRST=['Ana','Ben','Cora','Dev','Eli','Farah','Gus','Hana','Ivan','Jade','Kofi','Lena','Milo','Nia','Omar','Pia','Quinn','Rafa','Sana','Tom','Uma','Vic','Wren','Yara','Zane']
 const LAST=['Abbott','Baker','Castro','Dunn','Ekwueme','Flores','Grant','Hale','Iqbal','Jensen','Kowalski','Lund','Moreau','Nakamura','Okafor','Price','Quist','Reyes','Sato','Tran','Underwood','Vance','Weber','Young','Zhou']
-const ROLES={0:['nurse','radiology tech','front desk','billing clerk'],1:['teller','loan officer','branch manager','member services'],2:['plant operator','SCADA engineer','field tech','dispatcher'],3:['developer','SRE','support engineer','designer'],4:['records clerk','deputy clerk','IT liaison','archivist']}
+const ROLES={0:['nurse','radiology tech','front desk','billing clerk'],1:['teller','loan officer','branch manager','member services'],2:['plant operator','SCADA engineer','field tech','dispatcher'],3:['developer','SRE','support engineer','designer'],4:['records clerk','deputy clerk','IT liaison','archivist'],family:['grandmother','brother','partner','father']}
 // Far-apart city pairs for impossible-travel style alerts.
 const CITY_PAIRS=[['Lisbon','Denver'],['Seoul','Chicago'],['Nairobi','Toronto'],['Oslo','Phoenix'],['Lima','Warsaw'],['Perth','Boston']]
 
@@ -27,6 +27,9 @@ export function roster(r,client,n=4){
  }
  return out
 }
+
+// The analyst's family (plan 5E). One cast per save, from the save's own seed.
+export const familyNames=seed=>roster(stream((seed>>>0)*2246822519+0x2f),'family')
 
 export function shiftNames(seed){
  const r=stream((seed>>>0)*2654435761+0x5b)
