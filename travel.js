@@ -15,7 +15,7 @@ export const hazards=[
   prompt:'Someone behind you leans in as you unlock your phone to read a client message.',
   choices:['Turn down the brightness and continue','Lock the screen and move somewhere private','Hold the phone above your shoulder'],right:1,
   why:'Locking the screen protects the message and moving prevents someone watching your PIN.'},
- {title:'Evil-twin hotspot',card:'Unsecure networks: wireless',
+ {title:'Evil-twin hotspot',card:'Network: wireless',
   prompt:'Two hotspots use the same venue name. One asks you to install a certificate to read your work mail.',
   choices:['Stay on mobile data and report the suspicious network','Choose the stronger signal','Accept the certificate for this session'],right:0,
   why:'A familiar network name does not prove who runs it. Avoid an unverified hotspot and its certificate.'},

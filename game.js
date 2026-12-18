@@ -1213,7 +1213,7 @@ function dutyDetail(a,X,yy,W,left){
  yy=P.p(d.rule,X,yy,W)
  yy=windowStrip(d.items.length+' records  /  '+a.flags.length+' flagged',X,yy,W,theme.mint)
  d.items.forEach((it,i)=>{
-  const [hit,ny]=consoleRow('f'+i,i,it.text,X,yy,W,a.flags.includes(i));yy=ny
+  const [hit,ny]=consoleRow('f'+i,i,it.text.replace(/^\d+\. /,''),X,yy,W,a.flags.includes(i));yy=ny
   if(hit)toggleFlag(a,i)
  })
  const [go,ny]=P.btn('dutySubmit','Send the review',X,yy+4,W,{kind:'primary',key:'Enter',disabled:!a.flags.length});yy=ny
