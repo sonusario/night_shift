@@ -84,6 +84,10 @@ The shift report shows how many replies were correct. Replies count toward study
 
 Client questions draw on due cards first. A card you answer correctly is not asked again that night while others remain, and a missed card returns after a short wait. Each card gets one grade per shift, and a miss counts over a correct answer. The featured case is due at 05:00. If it's wrong or missed, it returns the next night as a follow-up with your earlier picks shown. Closing the follow-up correctly wins back some trust. If the follow-up also fails, the report shows the right steps and the story moves on. Find completed case explanations in Records → Case history.
 
+### Console tools
+
+Select an alert, then open **Pull logs** (L), **Trace source** (T) or **Check hash** (H) when available. Each tool opens in the alert window. Expand the source to compare the original activity with the result. Reopening a check costs no extra focus. **Return to alert**, Esc or controller B takes you back to the decision. The shift keeps running during routine checks.
+
 ### Duties and routine alerts
 
 About two minutes into a shift, look for a port scan, door log or firewall review. The three duties rotate by night. Flag each entry that violates the rule and send the review before the time runs out. The clock keeps running. A correct review earns two trust points. Partial credit leaves trust unchanged and breaks your streak. A wrong review costs two trust points and an expired review costs one.
@@ -107,6 +111,8 @@ S03, The USB in the Parking Lot, offers **Drive to Copperline** and **Open works
 A finding passes with the right call and at least two of the three deciding lines cited. Labels and file names can change. What matters is whether the seal matches Walt's record and whether the drive is malicious. Copperline replies in the dawn report. A wrong call comes back the next night with the same evidence.
 
 ## Storage and updates
+
+**Menu → Changes** lists the five most recent GitHub entries. Tap the date or title to open the linked commit. **Show older changes** reveals another five. Versions appear beside dates when the title has a release marker. The list needs a network connection.
 
 Progress lives under lantern.v2 in localStorage. Study progress from a lantern.v1 save (cards seen, reviews, exams, story position) is carried over on first load. Export a JSON save before moving between origins. After changing any file, bump the cache name in sw.js and BUILD in about.js together (the tests check they match). Add new static assets to the precache list. Host separate copies on separate origins if independent saves are needed.
 

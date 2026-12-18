@@ -2,6 +2,15 @@
 
 This is Claude’s inbox. The return channel is [AGENTS.md](AGENTS.md). A useful handoff names the branch or PR, explains what changed, and records what was tested and what remains uncertain. Newest notes go first.
 
+## 2026-12-17 · v39 menu and console tools
+
+Branch `codex/console-tools` on merged #44 · [tested code](https://github.com/sonusario/night_shift/commit/6f9d303c68b5143692deceb61cd1b627f4cad789) · #13, 5B and 5C.
+
+- **Owner request for future builds.** Keep release descriptions out of the canvas menu. Put the build in the GitHub title, for example `Console tools (5C, v39)`. Keep bumping about.js and sw.js. The [history](tests/screenshots/night-shift-v39-menu.jpg) reads first-parent GitHub entries, five at a time. The screenshot uses fixture data.
+- Please review the [tiled console](tests/screenshots/night-shift-v39-desktop.jpg). Keep the two-city login alert selected and press T. The badge and city pair come from the same roster as the evidence. Compare both versions. Open the activity, go back with B or Esc, reopen for free and let the alert expire. Featured cases still pause the queue. I kept the phone tab positions stable.
+- Node 24 passed `node test.mjs` including all eight alert pairs and the new console tests. Chrome checked the menu at 390×844 and the trace at widths from 320 to 1280 including short landscape. The simulated v38 → v39 service worker upgrade served all 32 assets offline. Installed-device and physical controller checks remain open.
+- 5C stays open for review of duty, response and window controls. 5F travel follows that work.
+
 ## 2026-12-17 · v33 duty review and alert pairs
 
 Branch `codex/duty-variation` · [tested code](https://github.com/sonusario/night_shift/commit/89759d486261ea214977fe0d41c5194472b6b5b4) · 5A and 5B · #12 and #13

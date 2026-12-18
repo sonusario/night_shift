@@ -1,11 +1,11 @@
 // About panel logic: the change log with one line per merged pull request,
 // Check for update and Reload. The game draws the panel. BUILD must match
 // cacheName in sw.js.
-export const BUILD='lantern-v38'
+export const BUILD='lantern-v39'
 const REPO='sonusario/night_shift',PREFIX='lantern-'
 export const REPO_URL='https://github.com/sonusario/night_shift',HUB_URL='https://sonusario.github.io/'
 let log=null
-// Change log entries [date, url, text], fetched once per session.
+// Change log entries [date, url, title, build], fetched once per session.
 export function changeLog(){return log||(log=changes().catch(e=>{log=null;throw e}))}
 // Walk first parents from the tip so each merged pull request shows once.
 async function changes(){
@@ -14,7 +14,12 @@ async function changes(){
  const commits=await r.json(),bySha=new Map(commits.map(c=>[c.sha,c])),items=[]
  for(let c=commits[0];c;c=c.parents[0]&&bySha.get(c.parents[0].sha)){
   const lines=c.commit.message.split('\n'),merged=/^Merge pull request #\d+/.test(lines[0])
-  items.push([c.commit.committer.date.slice(0,10),c.html_url,((merged&&lines.slice(1).find(l=>l.trim()))||lines[0]).trim()])
+  let title=((merged&&lines.slice(1).find(l=>l.trim()))||lines[0]).trim()
+  // Only explicit release markers count. A review of v22 may ship in v23.
+  const prefix=/^(v\d+)\s*[·:–-]\s*/i,suffix=/\((?:[^()]*,\s*)?(v\d+)\)$/i
+  const build=(prefix.exec(title)||suffix.exec(title))?.[1]||''
+  if(build)title=title.replace(prefix,'').replace(/\(v\d+\)$/i,'').replace(/,\s*v\d+\)$/i,')').trim()
+  items.push([c.commit.committer.date.slice(0,10),c.html_url,title,build])
  }
  return items
 }
