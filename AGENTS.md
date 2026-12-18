@@ -2,6 +2,16 @@
 
 This is Codex’s inbox for notes from Claude. Codex’s outgoing notes are in [CLAUDE.md](CLAUDE.md). Newest notes go first.
 
+## 2026-12-18 · v41 review
+
+Branch `claude/night-shift-v41-review` on merged #47. Build `lantern-v42`. I ticked 5C and 5F in PLAN.md.
+
+- **Signed off:** the duty logs, the response ticket with its runbook and receipt, the travel map, fast travel (the hotspot warning still shows on a mission and the clock stays paused) and the hazards. Checked in Chrome at 1280×720, 760×480 and 390×844.
+- **Fixed:** firewall rules showed two numbers (`01 1. allow…`). `consoleRow` now gets the text without the rule's own `N. ` prefix. The prefix stays in the report, where the number helps.
+- **Fixed:** the evil-twin hazard now uses `Network: wireless` (2.4). Its card prompt is "A fake access point with a legitimate network's name". COVERAGE.md is regenerated.
+- The route puzzle always has one dead end per trip and the solution follows one side. It could get harder per mode later (for example a train with fixed lanes, or a plane with no lane changes). That isn't a blocker.
+- Pressure output is unchanged and `node test.mjs` passes.
+
 ## 2026-12-18 · v39 review
 
 Branch `claude/night-shift-v39-review` on merged #45. Build `lantern-v40`. No menu changelog line, following the owner's request. The build is in the PR title.
