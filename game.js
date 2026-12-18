@@ -1017,14 +1017,17 @@ function desktop(){
  ui.rect(0,49,ui.W,ui.H-49,'#0c1220',0)
  ctx.fillStyle='#ffffff0c';for(let gx=12;gx<ui.W;gx+=24)for(let gy=60;gy<ui.H;gy+=24)ctx.fillRect(gx,gy,1,1)
 }
-function panel(x,y,w,h,title,accent='#93b8ff'){
+// bar is the title bar height. A window with a button in its bar (Back to
+// queue) passes a taller bar so the button sits inside it.
+function panel(x,y,w,h,title,accent='#93b8ff',bar=32){
+ const m=(bar-32)/2
  ui.rect(x,y,w,h,theme.panel,8)
  ui.stroke(x,y,w,h,theme.line,8)
- ui.rect(x,y,w,32,'#22304a',8)
- ui.rect(x+11,y+10,12,12,accent,3)
- ui.rect(x+13,y+14,8,6,'#22304a',1)
- ui.text(title,x+30,y+7,w-42,{size:13,weight:700,color:theme.text})
- return y+38
+ ui.rect(x,y,w,bar,'#22304a',8)
+ ui.rect(x+11,y+10+m,12,12,accent,3)
+ ui.rect(x+13,y+14+m,8,6,'#22304a',1)
+ ui.text(title,x+30,y+7+m,w-42,{size:13,weight:700,color:theme.text})
+ return y+bar+6
 }
 // The filter belongs to this shift. It never changes queue order in the
 // simulation or pauses a hidden item. The red part of a timer is urgent.
@@ -1255,10 +1258,10 @@ function drawDetail(x,y,w,h,now){
   if(ui.device!=='touch')ui.focusFirst=new RegExp('^'+a.toolFocus+'$')
   a.toolFocus=null
  }
- let top=panel(x,y,w,h,a?.app?apps[a.app].title:paused?(w<260?'Case':'Featured case'):a?.type==='duty'?'Duty':a?.type==='clue'?'Finding':'Alert',a?.app?apps[a.app].color:theme.gold)
+ let top=panel(x,y,w,h,a?.app?apps[a.app].title:paused?(w<260?'Case':'Featured case'):a?.type==='duty'?'Duty':a?.type==='clue'?'Finding':'Alert',a?.app?apps[a.app].color:theme.gold,paused||ui.W<760?46:32)
  if(paused||ui.W<760){
-  if(ui.button('returnQueue',x+w-132,y+5,124,38,'Back to queue',{size:13,align:'center'}))backToQueue()
-  top=y+50
+  if(ui.button('returnQueue',x+w-132,y+4,124,38,'Back to queue',{size:13,align:'center'}))backToQueue()
+  top=y+52
  }
  ui.scroll('detail',x+14,top,w-28,h-(top-y)-10,yy=>{
   const X=x+14,W=w-28
