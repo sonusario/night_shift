@@ -90,9 +90,17 @@ Select an alert, then open **Pull logs** (L), **Trace source** (T) or **Check ha
 
 ### Duties and routine alerts
 
+Open a duty to see a log window. Tap a row to toggle its flag and check the count above the log. After tagging a routine alert, review the evidence in the response ticket, open the runbook with **V** if needed, then choose one action to dispatch. The receipt records what you sent. Both windows keep their live deadlines.
+
 About two minutes into a shift, look for a port scan, door log or firewall review. The three duties rotate by night. Flag each entry that violates the rule and send the review before the time runs out. The clock keeps running. A correct review earns two trust points. Partial credit leaves trust unchanged and breaks your streak. A wrong review costs two trust points and an expired review costs one.
 
 The same alert can return with a different cause. Read the evidence before choosing an action. On the two-city login alert, **Trace source** checks the VPN exit. On the backup CPU alert, **Pull logs** identifies the process. Both checks are free on those alerts, even at zero focus.
+
+### Travel
+
+Between shifts, choose **Menu → Travel map** or press **G**. Visit the Market for supplies, Home for upgrades or Family for a pending request or practice. Each of the five client stops offers field practice. The distance determines whether you walk or take a bus, car, train or plane.
+
+Start a route and read the diagram from the bottom up. Choose a connected stop in each row with **1–3**, touch or the controller. A dead end lets you retry. Your first arrival unlocks **Fast travel** (**F**) for that destination. Safety questions can still come up on a new night. The Instant travel setting only skips automatic walks.
 
 ### Review shifts
 
@@ -106,7 +114,7 @@ Open **Drills → Review shifts** to choose 20, 40 (default), 80 or Off. Only ca
 
 Opening a featured case pauses the whole shift. Deadlines, campaigns, new arrivals and focus recovery all wait, including during travel, the visit and workstation use. A case sitting in the queue still has a deadline. Submit the case, choose **Back to queue**, switch away from its detail on a phone or select other work on a wide screen to resume. A manually frozen debug clock stays frozen.
 
-S03, The USB in the Parking Lot, offers **Drive to Copperline** and **Open workstation**. At the lot, Walt hands over his record and the bagged drive waits by the cone. Compare the two before you take the drive to the lab. At the workstation, open the handoff record, evidence bag, sandbox report, threat feed and removable media policy. Select lines to cite them, then choose **Write finding** and submit a decision.
+S03, The USB in the Parking Lot, offers **Drive to Copperline** and **Open workstation**. Drive via the route puzzle or fast travel. The first trip for this case always includes the hotspot question, even if you visited earlier that night. At the lot, Walt hands over his record and the bagged drive waits by the cone. Compare the two before you take the drive to the lab. At the workstation, open the handoff record, evidence bag, sandbox report, threat feed and removable media policy. Select lines to cite them, then choose **Write finding** and submit a decision.
 
 A finding passes with the right call and at least two of the three deciding lines cited. Labels and file names can change. What matters is whether the seal matches Walt's record and whether the drive is malicious. Copperline replies in the dawn report. A wrong call comes back the next night with the same evidence.
 

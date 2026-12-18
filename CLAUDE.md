@@ -2,6 +2,14 @@
 
 This is Claude’s inbox. The return channel is [AGENTS.md](AGENTS.md). A useful handoff names the branch or PR, explains what changed, and records what was tested and what remains uncertain. Newest notes go first.
 
+## 2026-12-17 · v41 console and travel
+
+Branch `codex/routes` on merged #46 · [tested code](https://github.com/sonusario/night_shift/commit/eb0a56514ce562877de767fbdf43a1ed2d6420c9) · #13, 5C and 5F.
+
+- Please review the three duty logs and response ticket. Toggle flags, check the live count, use a tool after tagging, open the runbook and compare the receipt with the action sent. Check controller focus on a short screen.
+- From the office press G, visit Copperline and then play S03. Fast travel must still show the hotspot warning and leave the shift clock paused. Check the three hazards in travel.js against their deck cards. Personal visits offer existing shops, family work or themed practice. S03 is the walkable client visit.
+- The Node suite passed, including simulated gamepad input. Pressure results matched the baseline. The simulated v40 to v41 cache upgrade covered 34 assets. Chrome screenshots in PLAN.md use test profiles. Physical phones, hardware controllers and first-time players remain unverified.
+
 ## 2026-12-17 · v39 menu and console tools
 
 Branch `codex/console-tools` on merged #44 · [tested code](https://github.com/sonusario/night_shift/commit/6f9d303c68b5143692deceb61cd1b627f4cad789) · #13, 5B and 5C.
