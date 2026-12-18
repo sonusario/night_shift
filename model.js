@@ -1,3 +1,4 @@
+import {validArcs} from './arcs.js'
 export const day=86400000
 // Only cards at least three full days past their due date can hold a case.
 export const LATE=3*day,DEFAULT_LIMIT=40,REVIEW_LIMITS=[20,DEFAULT_LIMIT,80,0]
@@ -111,6 +112,7 @@ export function validSave2(t,cardCount){
   t.seen&&typeof t.seen==='object'&&Object.entries(t.seen).every(([i,m])=>range(+i,cardCount)&&m&&Object.values(m).every(Number.isFinite))&&
   range(t.reviews,1e8)&&list(t.cal,Number.isFinite)&&list(t.exams,x=>x&&text(x.name)&&range(x.total,91)&&range(x.score,x.total+1))&&
   (t.reviewLimit===undefined||REVIEW_LIMITS.includes(t.reviewLimit))&&
+  (t.arcs===undefined||validArcs(t.arcs))&&
   range(t.focusBonus,7)&&list(t.history||[],h=>h&&typeof h==='object')&&(t.volume==null||(Number.isFinite(t.volume)&&t.volume>=0&&t.volume<=100))&&
   (t.followUp==null||(typeof t.followUp==='object'&&range(t.followUp.story,60)&&range(t.followUp.night,100000)&&typeof t.followUp.missed==='boolean'&&list(t.followUp.picked,text))))
 }

@@ -5,13 +5,14 @@ import * as world from './world.js'
 import {play,volume} from './sound.js'
 import {cases} from './cases.js'
 import {reviewLoad,REVIEW_LIMITS,oldestDue,schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate,upgradeMotion} from './model.js'
-import {createShift,update,endShift,freeTool,useTool,toolsFor,tag,respond,answer,casePrompt,pendingPrompts,replyToCase,submitCase,closeCase,toggleFlag,submitDuty,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
+import {createShift,update,endShift,freeTool,useTool,toolsFor,tag,respond,answer,casePrompt,pendingPrompts,replyToCase,submitCase,closeCase,toggleFlag,submitDuty,resolveClue,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
 import {clients,tools,controls,campaigns,stageNames} from './threats.js'
 import {debugSetup,editProgress,advanceDebug} from './debug.js'
 import {playIntro} from './intro.js'
 import {variant,docs,decisions,grade as gradeFinding,dawn,lineText} from './investigation.js'
 import {recorder,LOG_KEY} from './playtest.js'
 import {frame as frameAsk,frameCase} from './framing.js'
+import {emptyArcs,clueFor,clueLines,settleClue,epicFound,fileLines,EPIC_LINK} from './arcs.js'
 import {playtests,feedback,review} from './playtest-ui.js'
 import {BUILD,version,checkUpdate,reloadApp,changeLog,REPO_URL,HUB_URL} from './about.js'
 
@@ -21,9 +22,9 @@ const ui=createUI(canvas,live),ctx=ui.ctx
 
 // ---------- Save ----------
 const KEY='lantern.v2',LEGACY='lantern.v1'
-function fresh(){return {v:2,night:1,story:0,rep:0,controls:[],trust:clients.map(()=>70),seen:{},reviews:0,cal:[0,0],exams:[],focusBonus:0,intro:false,sound:true,volume:55,quiet:false,instantTravel:false,history:[]}}
+function fresh(){return {v:2,night:1,story:0,rep:0,controls:[],trust:clients.map(()=>70),seen:{},reviews:0,cal:[0,0],exams:[],focusBonus:0,intro:false,sound:true,volume:55,quiet:false,instantTravel:false,history:[],arcs:emptyArcs()}}
 function load(){
- try{const v2=JSON.parse(localStorage.getItem(KEY)||'null');if(v2&&validSave2(v2,cards.length)){v2.history??=[];return upgradeMotion(v2)}}catch{}
+ try{const v2=JSON.parse(localStorage.getItem(KEY)||'null');if(v2&&validSave2(v2,cards.length)){v2.history??=[];v2.arcs??=emptyArcs();return upgradeMotion(v2)}}catch{}
  try{const v1=JSON.parse(localStorage.getItem(LEGACY)||'null');if(v1)return migrate(v1,fresh())}catch{}
  return fresh()
 }
@@ -291,6 +292,10 @@ function briefing(){
   if(c){y+=4;y=P.small((s.followUp?'Follow-up':'Tonight’s case')+' · '+c.id+' · '+clients[c.client].name,x,y,w,theme.gold)
    if(s.followUp)y=P.p('“'+(s.followUp.missed?'We never got to this one last night.':'Last night’s change at '+clients[c.client].short+' went in wrong.')+' It’s back in the queue. Get it right this time.”',x,y,w)
    y=P.p(c.title+(c.summary&&c.summary!==c.title?'. '+c.summary:'')+'.',x,y,w)}
+  if(s.arcs.revealed&&!s.arcs.announced){y+=4;y=P.small('Your findings file',x,y,w,theme.amber)
+   y=P.p('“I read your file. The TXT lookups, the Ridgeway scanner and the PumpCo certificate all lead to the same infrastructure. That’s Tidewater, a nation-state group, and they want Brightwater’s pumps. Their alerts will come with your file attached from now on.”',x,y,w)
+   if(!debug&&!trial){s.arcs.announced=true;save()}}
+  else if(!s.arcs.revealed&&epicFound(s.arcs)>=EPIC_LINK)y=P.small('Your findings file has '+epicFound(s.arcs)+' linked findings.',x,y,w,theme.amber)
   if(c?.ticket&&!debug)y=P.small('The story cases are done. Each night brings one of the open tickets instead.',x,y,w)
   if(reviewHeld(load))y=reviewNotice(load,x,y+4,w)
   const [on,ny]=P.btn('go','Got it',x,y+6,w,{kind:'primary',key:'Enter'});if(on)close();return ny
@@ -450,6 +455,11 @@ function records(){
     })
    }
   }
+  const file=fileLines(s.arcs)
+  if(file.length){
+   y=ui.text(s.arcs.revealed?'Tidewater file':'Findings file',x,y+8,w,{size:17,weight:700,color:theme.text})+8
+   for(const f of file)y=P.small(f.title+' · '+(f.state==='logged'?'logged':f.state==='recovered'?'recovered by correlation':'passed over'),x,y,w,f.state==='missed'?theme.amber:theme.soft)
+  }
   if(s.exams.length){y=P.small('Recent: '+s.exams.slice(-4).reverse().map(e=>e.name+' '+e.score+'/'+e.total).join(' · '),x,y+4,w)}
   return y
  })
@@ -581,6 +591,7 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v34 · Odd findings now turn up some nights. Log them: over several nights they add up to something bigger, and what you kept changes later alerts.',x,y,w,theme.soft)
   y=P.small('v33 · Paired alerts now offer the same actions. Check the trace or logs to tell them apart.',x,y,w,theme.soft)
   y=P.small('v32 · Some routine alerts have a twin that looks the same but has one fact changed. Check the evidence before you dismiss.',x,y,w,theme.soft)
   y=P.small('v31 · Alerts name different hosts, people, addresses, counts and times each night. The right call stays the same.',x,y,w,theme.soft)
@@ -770,7 +781,7 @@ let shake=-1e9,mode='hub',sh=null,sel=null,tab='queue',result=null,seenLog=0,toa
 function startShift(){
  const now=Date.now(),review=reviewHeld(reviewLoad(s,now)),c=review?null:storyCase()
  for(const id of ['clients','queue','detail'])ui.resetScroll(id)
- sh=createShift({seed:debug?.config.seed,night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?c.index:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus,review,now})
+ sh=createShift({seed:debug?.config.seed,night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?c.index:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus,review,now,...arcShift()})
  sh.place='console';sh.inv=newInvestigation(c)
  mode='shift';sel=null;tab='queue';result=null;seenLog=0;toasts=[];cue('finish')
  if(!s.history.length&&!debug)open('How the console works',(x,y,w)=>{
@@ -781,10 +792,15 @@ function startShift(){
   const [on,ny]=P.btn('go','Clock in',x,y,w,{kind:'primary',key:'Enter'});if(on)close();return ny
  })
 }
-const kindColor=a=>a.type==='case'?theme.gold:a.type==='ask'?theme.mint:a.type==='duty'?theme.soft:'#7fa8ff'
+// Plan 5D: tonight's clue (if any) and how much of the file is built.
+function arcShift(){
+ const c=trial?null:clueFor(s.arcs,s.night)
+ return {clue:c&&{...c,lines:clueLines(c,s.arcs)},epic:epicFound(s.arcs)}
+}
+const kindColor=a=>a.type==='case'?theme.gold:a.type==='ask'?theme.mint:a.type==='duty'?theme.soft:a.type==='clue'?theme.amber:'#7fa8ff'
 // Queue titles shared by the list, client profiles, the playtest log and speech.
-const itemTitle=a=>a.type==='alert'?a.tpl.title:a.type==='ask'?clients[a.client].host.split(' ')[0]+' has a question':a.type==='duty'?a.duty.title:(a.followUp?'Follow-up · ':'Case · ')+sh.caseRow.title
-const itemKind=a=>a.type==='alert'?'Alert':a.type==='ask'?'Question':a.type==='duty'?'Duty':'Featured case'
+const itemTitle=a=>a.type==='alert'?a.tpl.title:a.type==='ask'?clients[a.client].host.split(' ')[0]+' has a question':a.type==='duty'?a.duty.title:a.type==='clue'?a.clue.title:(a.followUp?'Follow-up · ':'Case · ')+sh.caseRow.title
+const itemKind=a=>a.type==='alert'?'Alert':a.type==='ask'?'Question':a.type==='duty'?'Duty':a.type==='clue'?'Odd finding':'Featured case'
 // A wrong or missed featured case comes back once the next night as a
 // follow-up. Getting the follow-up right wins back some trust.
 function settleCase(sum){
@@ -804,6 +820,7 @@ function finishShift(){
  clients.forEach((_,i)=>s.trust[i]=Math.max(0,Math.min(100,s.trust[i]+sum.trust[i])))
  s.rep+=sum.rep
  const caseResult=settleCase(sum),cr=sh.caseRow
+ const clueFile=sum.clue&&!trial?(s.arcs=settleClue(s.arcs,sum.clue.id,sum.clue.outcome)).epic[sum.clue.id]:null
  s.history.push({night:s.night,rep:sum.rep,handled:sum.handled,right:sum.right,stopped:sum.stopped,impacts:sum.impacts,case:sum.caseDone,caseIndex:caseResult?sh.story:null,review:sh.review||undefined});s.history=s.history.slice(-60)
  s.night++;s.focusBonus=0;s.cal[0]+=sum.tagsRight;s.cal[1]+=sum.tags;save()
  mode='hub';cue('finish')
@@ -814,6 +831,7 @@ function finishShift(){
    const load=reviewLoad(s)
    y=P.small('Review shift · '+lateCount(load)+'. '+(load.excess?'Work '+cardCount(load.excess)+' more to resume cases.':(s.story<40?scenes[s.story].id:'The next ticket')+' is available again.'),x,y,w,load.excess?theme.amber:theme.mint)
   }
+  if(clueFile)y=P.small('Odd finding · '+(clueFile==='logged'?'logged in your file.':'not kept. It may turn up again.'),x,y,w,clueFile==='logged'?theme.mint:theme.amber)
   if(sum.duty)y=P.small('Duty · '+{ports:'Port baseline check',doors:'Door and camera log',rules:'Firewall rule review'}[sum.duty.kind]+': '+{right:'done right',partial:'partly done',wrong:'wrong',missed:'not done'}[sum.duty.grade]+'.',x,y,w,sum.duty.grade==='right'?theme.mint:theme.amber)
   if(sum.caseReplies)y=P.small('Case messages · '+sum.caseCorrect+' of '+sum.caseReplies+' replies correct',x,y,w,theme.mint)
   y=P.small('+'+sum.rep+' reputation · '+s.rep+' total',x,y,w,theme.gold)
@@ -1042,6 +1060,21 @@ function caseChat(a){
   return end
  },{onClose:()=>{if(ui.device==='keyboard'||ui.device==='gamepad')ui.focus='caseInbox'}})
 }
+// Plan 5D: an odd finding. Nothing is attacking yet; the call is whether
+// it is worth keeping. The clock keeps running.
+function clueDetail(a,X,yy,W,left){
+ const c=a.clue
+ yy=P.small(clients[a.client].name+' · odd finding · act by '+clockAt(a.born+a.ttl),X,yy,W,theme.soft);ui.bar(X,yy,W,4,left,left<.3?theme.red:theme.amber);yy+=12
+ yy=ui.text(c.title,X,yy,W,{size:20,weight:700,color:theme.text})+8
+ const eh=c.lines.reduce((n,l)=>n+ui.textHeight(l,W-24,13,400,ui.mono,1.45)+4,0)+16
+ ui.rect(X,yy,W,eh,'#0b1021');let ly=yy+8
+ c.lines.forEach(l=>{ly=ui.text(l,X+12,ly,W-24,{size:13,family:ui.mono,color:'#9df9eb',lh:1.45})+4});yy+=eh+10
+ yy=ui.text(clients[a.client].host.split(' ')[0]+' · “Probably nothing. What do you want to do with it?”',X,yy,W,{size:16,weight:700,color:theme.text})+8
+ c.choices.forEach(([k,t],i)=>{const [on,ny]=P.btn('clue'+i,(i+1)+'. '+t,X,yy,W,{key:String(i+1)});yy=ny
+  if(on){const r=resolveClue(sh,a,k);if(r){cue(r.kind==='log'?'done':'held')
+   result={title:c.title,good:r.kind==='log',head:r.kind==='log'?'Logged.':'Not kept.',text:r.outcome+' '+c.why,more:'Objective '+cards[a.card][0]+' · '+objectives[cards[a.card][0]]}}}})
+ return yy
+}
 // Plan 5A: a duty is a list of entries to flag against a stated rule.
 // Number keys toggle entries, Enter submits; the clock keeps running.
 function dutyDetail(a,X,yy,W,left){
@@ -1068,7 +1101,7 @@ const objectiveLine=d=>{const ids=[...new Set([d.card,...d.items.map(it=>it.card
 const cardIndexOf=concept=>cards.findIndex(c=>c[1]===concept)
 function drawDetail(x,y,w,h,now){
  const a=sh.queue.find(q=>q.id===sel),paused=a?.type==='case'
- let top=panel(x,y,w,h,paused?(w<260?'Case':'Featured case'):a?.type==='duty'?'Duty':'Alert')
+ let top=panel(x,y,w,h,paused?(w<260?'Case':'Featured case'):a?.type==='duty'?'Duty':a?.type==='clue'?'Finding':'Alert')
  if(paused||ui.W<760){
   if(ui.button('returnQueue',x+w-132,y+5,124,38,'Back to queue',{size:13,align:'center'}))backToQueue()
   top=y+50
@@ -1098,6 +1131,7 @@ function drawDetail(x,y,w,h,now){
    return yy
   }
   if(a.type==='duty')return dutyDetail(a,X,yy,W,left)
+  if(a.type==='clue')return clueDetail(a,X,yy,W,left)
   if(a.type==='case'&&sh.inv)return investigationDetail(a,X,yy,W)
   if(a.type==='case'){
    const c=sh.caseRow,[app,ev,goal,yes,no,why]=c.row,acts=a.acts||(a.acts=caseActions(sh))
@@ -1473,7 +1507,7 @@ function pauseButton(){
 function playView(){
  const inv=sh?.inv,visible=sh?.place!=='console'||ui.W>=760||tab==='alert'
  const labels={}
- for(const a of sh?.queue??[])labels[a.id]={kind:a.type,title:a.type==='alert'?a.tpl.title:a.type==='case'?sh.caseRow.title:a.type==='duty'?a.duty.title:'Client question'}
+ for(const a of sh?.queue??[])labels[a.id]={kind:a.type,title:a.type==='alert'?a.tpl.title:a.type==='case'?sh.caseRow.title:a.type==='duty'?a.duty.title:a.type==='clue'?a.clue.title:'Client question'}
  return {mode,night:s.night,story:sh?.story,t:sh?.t,modal:modals.at(-1)?.title,
   build:BUILD,layout:ui.W+'×'+ui.H,device:ui.lastInput,pad:ui.padConnected,
   sel:visible?sel:null,...labels[sel],labels,early:sh?.done&&sh.t<SHIFT,
@@ -1507,7 +1541,7 @@ function frame(now){
  drawModal()
  if(playtest.on&&!debug)playtest.observe(playView())
  if(!modals.length&&mode==='hub')ui.say('Night '+s.night+'. Lantern Security office. Stations: '+stationNames.join(', ')+'. Use the arrow keys to walk and E to use the nearest station, or Tab to the station labels.')
- else if(!modals.length&&mode==='shift'){const a=sh?.queue.find(q=>q.id===sel);ui.say(a?(a.type==='alert'?a.tpl.title+'. '+a.text.lines.join('. '):a.type==='duty'?a.duty.title+'. '+a.duty.rule:'Selected item'):(clients[sh.clientFilter]?.name||'Shift console')+'. '+queueItems().length+' items in the queue.')}
+ else if(!modals.length&&mode==='shift'){const a=sh?.queue.find(q=>q.id===sel);ui.say(a?(a.type==='alert'?a.tpl.title+'. '+a.text.lines.join('. '):a.type==='duty'?a.duty.title+'. '+a.duty.rule:a.type==='clue'?a.clue.title+'. '+a.clue.lines.join('. '):'Selected item'):(clients[sh.clientFilter]?.name||'Shift console')+'. '+queueItems().length+' items in the queue.')}
  ui.end()
  lastNow=now
 }
