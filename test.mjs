@@ -311,7 +311,7 @@ for(const file of fs.readdirSync('.').filter(f=>f.endsWith('.js'))){
  const hit=fs.readFileSync(file,'utf8').match(/'[A-Z][A-Z ]{3,}\s+\/\s+[^']*'|P\.small\('[A-Z][A-Z ]{4,}'/)
  assert(!hit,file+' has an all-caps label: '+hit?.[0])
 }
-for(const suite of ['controls','debug','clients','investigation','s03','input','controller','case-messages','playtest','trials','review-load','duties','variation','arcs'])execFileSync(process.execPath,['tests/'+suite+'.mjs'],{stdio:'inherit'})
+for(const suite of ['controls','debug','clients','investigation','s03','input','controller','case-messages','playtest','trials','review-load','duties','variation','arcs','family'])execFileSync(process.execPath,['tests/'+suite+'.mjs'],{stdio:'inherit'})
 
 // Plan 2D: every objective turns up in the queue and in a case, and
 // COVERAGE.md matches the data.
