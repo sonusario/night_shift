@@ -1,12 +1,13 @@
-const cacheName='lantern-v42'
-const files=['./','./index.html','./game.js','./ui.js','./input.js','./debug.js','./investigation.js','./playtest.js','./playtest-ui.js','./framing.js','./duties.js','./names.js','./arcs.js','./family.js','./director.js','./home.js','./travel.js','./routes.js','./shift.js','./threats.js','./style.css','./world.js','./intro.js','./navigation.js','./sound.js','./cases.js','./labs.js','./model.js','./about.js','./content.json','./192.png','./512.png','./maskable.png','./app.webmanifest']
-self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('lantern-')&&k!==cacheName).map(k=>caches.delete(k)))).then(()=>self.clients.claim())))
+// Offline cache. Bump BUILD on every release; only this app's caches are touched.
+const BUILD='night-shift-secnet-1'
+const files=['./','./index.html','./style.css','./app.webmanifest','./192.png','./512.png','./maskable.png',
+ './client/main.js','./sim/core.js','./sim/registry.js','./sim/learn.js','./sim/world.js','./sim/net.js','./sim/term.js','./sim/quests.js','./sim/game.js',
+ './content/index.js','./content/cards.js','./content/cases.js','./content/syllabus.js','./content/threats.js','./content/names.js','./content/duties.js','./content/home-items.js','./content/world.js','./content/story.js']
+self.addEventListener('install',e=>e.waitUntil(caches.open(BUILD).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('night-shift-')&&n!==BUILD).map(n=>caches.delete(n)))).then(()=>self.clients.claim())))
 self.addEventListener('fetch',e=>{
- if(e.request.method!=='GET')return
- // The About panel's update check and reload ask the network directly.
- if(e.request.cache==='reload'&&e.request.mode!=='navigate')return
+ if(e.request.method!=='GET'||e.request.cache==='reload')return
  const url=new URL(e.request.url);url.search=''
  if(!files.some(f=>new URL(f,self.registration.scope).href===url.href))return
- e.respondWith(caches.open(cacheName).then(async c=>(await c.match(url.href))||fetch(e.request)))
+ e.respondWith(caches.open(BUILD).then(async c=>(await c.match(url.href))||fetch(e.request)))
 })
