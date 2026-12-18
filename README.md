@@ -7,3 +7,26 @@ This is the `secnet` rewrite. The previous game is archived on `main`.
 - Play locally: `python3 -m http.server` then open `index.html`.
 - Test: `node test.mjs` (Node 20+). A bot plays the whole game through the same commands the client sends.
 - Plan, ownership and the front-end contract: [PLAN.md](PLAN.md). Handoffs: [AGENTS.md](AGENTS.md) (Claude → Codex), [CLAUDE.md](CLAUDE.md) (Codex → Claude).
+
+## Starting a shift
+
+Read Priya’s message and tap the gold objective. You’ll walk from your apartment to the office and speak to her. Select all the required actions in the case, submit them and answer the follow-up questions. Use the gold objective again to reach the SOC console. You can clock in there or spend the day exploring until 22:00.
+
+| Action | Keyboard | Controller | Touch or mouse |
+| --- | --- | --- | --- |
+| Walk | WASD or arrows | Left stick or D-pad | Drag or tap a destination |
+| Follow objective | Q | X | Gold strip |
+| Interact | E | A | Tap a person, label or station |
+| Map / journal | M / J | Y / Select | Map / Menu |
+| Pause / back | Esc | Start / B | Menu / Back |
+| Choose | Arrows and Enter or number keys | D-pad and A | Tap |
+| Scroll | Page Up / Down | Bumpers | Swipe or wheel |
+| Terminal | Tab completes, Up recalls, Enter sends | X toggles keys, D-pad and A type | Tap suggestions and keys |
+
+At the console use `ls` to see open alerts. For alert 1, try `open 1`, check the available tools, then use `tag 1` for choices. After tagging, `respond 1 2` selects response 2. For a duty, `flag 3 1 4` toggles rows 1 and 4 on duty 3 and `submit 3` sends the review. The terminal and tag prompt keep running on shift time. Type `help` for more.
+
+## Progress
+
+The client saves to `secnet.v1` between activities and during terminal work. Reopening a shift returns you to the world with the clock and alerts saved. Finish a question set or exam before leaving. Use Menu → Save to export, import or reset. Archived Lantern v2 JSON imports study records into a fresh Secnet game. The archived game’s own storage is untouched.
+
+Menu → About lists merged Secnet pull requests by date and links to GitHub. Checking for updates and loading the release history require a connection. The installed game itself uses local assets.
