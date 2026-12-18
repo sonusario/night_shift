@@ -64,7 +64,7 @@ export function quests(g,ui){
 
  g.on('use',ev=>{
   let handled=false,wait=null
-  for(const q of open()){
+  for(const q of open().sort((a,b)=>(b.id===ev.quest)-(a.id===ev.quest))){
    const s=cur(q)
    if(s.do==='talk'&&ev.ref===s.npc){handled=true;ui.dialog({who:s.npc,lines:s.say||q.text?.[st(q.id).step]||[q.summary||q.title],quest:q.id,onDone:()=>advance(q)});break}
    if(s.do==='use'&&ev.id===s.ent){handled=true;advance(q);break}

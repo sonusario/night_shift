@@ -25,7 +25,7 @@ export function world(g){
    const [x,y]=q[i];if(x===ex&&y===ey)break
    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
     const nx=x+dx,ny=y+dy,k=key(nx,ny)
-    if(prev.has(k)||z.block(nx,ny)||(dx&&dy&&(z.block(x+dx,y)||z.block(x,y+dy))))continue
+    if((portalAt(z,nx,ny)&&(nx!==ex||ny!==ey))||prev.has(k)||z.block(nx,ny)||(dx&&dy&&(z.block(x+dx,y)||z.block(x,y+dy))))continue
     prev.set(k,key(x,y));q.push([nx,ny])
    }
   }
@@ -47,15 +47,18 @@ export function world(g){
   const hop=goal.z===e.pos.z?null:route(e.pos.z,goal.z)?.[0]
   const t=hop?[hop.x+.5,hop.y+.5]:[goal.x,goal.y]
   e.path=path(e.pos.z,e.pos.x,e.pos.y,...t)
+  if(e.path&&!e.path.length){delete e.goal;g.emit('arrived',{id})}
   if(!e.path){delete e.goal;g.emit('blocked',{id})}
  }
  function enter(id,p){
   const e=g.ent(id);e.pos={z:p.to,x:p.tx+.5,y:p.ty+.5};delete e.path
   g.emit('entered',{id,zone:p.to,from:p.from})
-  if(e.goal)plan(id)
+  if(e.goal?.z===p.from){delete e.goal;g.emit('arrived',{id})}
+  else if(e.goal)plan(id)
  }
 
  g.system('move',dt=>{
+  if(g.stack.length)return
   const speed=reg.rule('walkSpeed')
   for(const [id,e] of g.q('pos','body')){
    const z=zone(e.pos.z);let dx=e.walk?.dx||0,dy=e.walk?.dy||0
@@ -84,12 +87,12 @@ export function world(g){
  })
 
  g.handle('walk',({dx=0,dy=0})=>{const p=g.ent('player');if(dx||dy)p.walk={dx,dy};else delete p.walk})
- g.handle('walkTo',({z,x,y})=>{const p=g.ent('player');delete p.walk;p.goal={z:z??p.pos.z,x,y};plan('player');return !!p.goal})
- g.handle('use',({id}={})=>{
+ g.handle('walkTo',({z,x,y})=>{const p=g.ent('player');delete p.walk;p.goal={z:z??p.pos.z,x,y};plan('player');return !!p.path})
+ g.handle('use',({id,quest}={})=>{
   const p=g.ent('player'),reach=reg.rule('reach')
   let best=null,bd=reach
   for(const [eid,e] of g.q('use','pos')){if(e.pos.z!==p.pos.z||(id&&eid!==id))continue;const d=Math.hypot(e.pos.x-p.pos.x,e.pos.y-p.pos.y);if(d<=bd){bd=d;best=eid}}
-  if(best)g.emit('use',{id:best,...g.ent(best).use})
+  if(best){delete p.path;delete p.goal;delete p.walk;g.emit('use',{id:best,quest,...g.ent(best).use})}
   return best
  })
  return {zones,zone,path,route,nearest:(z,x,y)=>{let b=null,bd=1e9;for(const [id,e] of g.q('use','pos'))if(e.pos.z===z){const d=Math.hypot(e.pos.x-x,e.pos.y-y);if(d<bd){bd=d;b=id}}return b}}

@@ -124,7 +124,7 @@ export function net(g){
  }
 
  // Terminal-facing actions. Each returns lines of output.
- const get=id=>{const a=sh()?.alerts[id];if(!a)throw new UserError('No alert '+id);return a}
+ const get=id=>{const a=sh()?.alerts[id];if(!Object.hasOwn(sh()?.alerts||{},id))throw new UserError('No alert '+id);return a}
  const live=id=>{const a=get(id);if(a.done)throw new UserError(`Alert ${id} is already closed (${a.done}).`);return a}
  return {start,end,
   list:()=>Object.values(sh()?.alerts||{}).filter(a=>!a.done),
@@ -141,7 +141,9 @@ export function net(g){
    return ok?[`Tagged: ${label(c.concept)}.`]:[`Not quite. This is ${label(c.concept)}: ${c.answer}.`]
   },
   tagChoices(id){
-   const a=live(id),c=g.reg.get('card',a.card),r=rng(hash(sh().seed,id)),group=x=>(x.concept.match(/^([^:]+): /)||[])[1],mine=group(c)
+   const a=live(id)
+   if(a.type==='duty')throw new UserError('Use flag and submit for duties.')
+   const c=g.reg.get('card',a.card),r=rng(hash(sh().seed,id)),group=x=>(x.concept.match(/^([^:]+): /)||[])[1],mine=group(c)
    const pool=g.reg.all('card').filter(x=>x.id!==c.id)
    const tiers=[pool.filter(x=>mine&&x.obj===c.obj&&group(x)===mine),pool.filter(x=>x.obj===c.obj),pool.filter(x=>x.obj[0]===c.obj[0])]
    const out=[label(c.concept)];for(const x of tiers.flatMap(t=>shuffle(r,t))){const l=label(x.concept);if(!out.some(y=>y.toLowerCase()===l.toLowerCase()))out.push(l);if(out.length===4)break}

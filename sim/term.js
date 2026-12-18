@@ -16,7 +16,7 @@ export function terminal(g,net){
    return [`${clock(s.t)}  focus ${s.focus}`,...list.map(a=>`[${a.id}] ${pad(g.reg.get('client',a.client).short,11)}${pad(a.type,7)}${pad(Math.max(0,Math.ceil(a.born+a.ttl-s.t))+'m',5)}${a.tag===null?'  ':a.tag?'✓ ':'✗ '}${a.title}`)]
   }},
   open:{use:'open <id>',does:'Read an alert',run:([id])=>{
-   const a=net.list().find(x=>x.id===id)||g.s.shift?.alerts[id];if(!a)throw new UserError('No alert '+id)
+   const a=net.list().find(x=>x.id===id)||(Object.hasOwn(g.s.shift?.alerts||{},id)?g.s.shift.alerts[id]:null);if(!a)throw new UserError('No alert '+id)
    const out=[`[${a.id}] ${a.title} · ${g.reg.get('client',a.client).name}`,...a.lines.map(l=>'  '+l)]
    for(const t of a.revealed)out.push(`  ${t}: ${a.hidden[t]}`)
    if(a.type==='duty'){a.items.forEach((it,i)=>out.push(`  ${a.flags.includes(i)?'⚑':' '} ${i+1}. ${it.text}`));out.push('flag <id> <n...> then submit <id>')}
@@ -53,7 +53,7 @@ export function terminal(g,net){
   run(line){
    const [name,...args]=line.trim().split(/\s+/),c=C[name?.toLowerCase()]
    if(!name)return []
-   if(!c)return [`${name}: unknown. Type help.`]
+   if(!Object.hasOwn(C,name.toLowerCase()))return [`${name}: unknown. Type help.`]
    try{return c.run(args)}catch(e){if(e instanceof UserError)return [e.message];throw e}
   },
   complete(prefix){const [w,...rest]=prefix.split(' ');if(!rest.length)return Object.keys(C).filter(k=>k.startsWith(w));return net.list().map(a=>a.id).filter(id=>id.startsWith(rest.at(-1)))}
