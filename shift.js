@@ -3,6 +3,7 @@
 import {LATE} from './model.js'
 import {alerts,noise,campaigns,controls,clients,tools,stageNames} from './threats.js'
 import {shiftNames,alertText} from './names.js'
+import {CLUE_AT,CLUE_TTL,EPIC_LINK} from './arcs.js'
 import {dutyFor,makeDuty,gradeDuty,DUTY_AT,DUTY_TTL} from './duties.js'
 
 export const SHIFT=360 // seconds of play per night
@@ -44,14 +45,14 @@ export const alertWindow=night=>Math.max(45,85-4*(night-1))
 export const CASE_DUE=SHIFT-45
 
 // Start a night. `story` is the next featured case (cases.js index) or null.
-export function createShift({night=1,controls:owned=[],cards,seen={},story=null,caseRow=null,followUp=null,focusBonus=0,seed=Date.now(),now=Date.now(),review=false}){
+export function createShift({night=1,controls:owned=[],cards,seen={},story=null,caseRow=null,followUp=null,focusBonus=0,seed=Date.now(),now=Date.now(),review=false,clue=null,epic=0}){
  const r=rng(seed),index=cardIndex(cards)
  const pool=campaigns.filter(c=>night>=4||c.actor!=='Tidewater')
  const count=campaignCount(night)
  const active=mix(r,pool).slice(0,count).map((c,i)=>({...c,stage:0,timer:20+i*35+r()*20,beaten:false,hit:false,resolve:2}))
  return {night,r,caseRandom:rng(seed^0x5a92bc61),index,cards,seen,owned:new Set(owned),t:0,done:false,
   focus:6+focusBonus,rep:0,streak:0,best:0,integrity:clients.map(()=>100),trust:clients.map(()=>0),
-  campaigns:active,queue:[],next:1,names:shiftNames(seed^0x3c6ef372),variantRandom:rng(Math.imul(seed^0x1b873593,0x9e3779b1)),dutyAt:DUTY_AT,dutySeed:seed,noiseAt:25,askAt:review?20:45,review,storyAt:story==null?Infinity:60,story,caseRow,followUp,wall:now,asked:{},
+  campaigns:active,queue:[],next:1,names:shiftNames(seed^0x3c6ef372),variantRandom:rng(Math.imul(seed^0x1b873593,0x9e3779b1)),dutyAt:DUTY_AT,dutySeed:seed,clue,clueAt:clue?CLUE_AT:Infinity,epic,noiseAt:25,askAt:review?20:45,review,storyAt:story==null?Infinity:60,story,caseRow,followUp,wall:now,asked:{},
   stats:{handled:0,right:0,tags:0,tagsRight:0,stopped:0,impacts:0,asked:0,answered:0,caseReplies:0,caseCorrect:0,expired:0,duty:null},
   reviews:[],log:[]}
 }
@@ -69,6 +70,14 @@ function spawnAlert(sh,camp){
  const key=camp.stages[camp.stage],tpl=alerts[key],card=sh.index.get(tpl.tag),text=alertText(tpl,sh.names)
  const a=push(sh,{type:'alert',key,tpl,text,client:camp.client,camp,card,ttl:alertWindow(sh.night),choices:conceptChoices(sh.cards,card,sh.r),responses:mix(sh.r,[['fix',...text.fix],['weak',...text.weak],['bad',...text.bad]])})
  if(sh.owned.has('siem'))a.revealed.push(Object.keys(tpl.hidden)[0])
+ // Plan 5D: with the Tidewater file built up, their alerts arrive already
+ // traced and tied to it. Nothing here draws from the campaign stream.
+ if(camp.actor==='Tidewater'&&sh.epic>=EPIC_LINK){
+  a.epic=true
+  a.text={...a.text,lines:[...a.text.lines,'Ties to tide-relay.net in your Tidewater file']}
+  const k=tpl.hidden.trace?'trace':Object.keys(tpl.hidden).find(x=>!a.revealed.includes(x))
+  if(k&&!a.revealed.includes(k))a.revealed.push(k)
+ }
  return a
 }
 function spawnNoise(sh){
@@ -120,6 +129,18 @@ function spawnDuty(sh){
  const kind=dutyFor(sh.night),duty=makeDuty(kind,(sh.dutySeed^0x2c1b3c6d)>>>0)
  const client=Math.floor(rng(Math.imul(sh.dutySeed^0x51ed27,0x9e3779b1))()*clients.length)
  push(sh,{type:'duty',duty,client,ttl:DUTY_TTL,flags:[]})
+}
+// Plan 5D: an odd finding for the epic. Logging it is right; it grades the
+// clue's card and is folded into the save's arcs at dawn.
+export function resolveClue(sh,a,choice){
+ if(!sh.queue.includes(a))return null
+ const c=a.clue,[kind]=c.choices.find(([k])=>k===choice)||[]
+ if(!kind)return null
+ remove(sh,a)
+ if(a.card!=null)sh.reviews.push([a.card,kind==='log'?2:0])
+ sh.clueResult={id:c.id,outcome:kind}
+ if(kind==='log'){sh.streak++;sh.best=Math.max(sh.best,sh.streak);sh.rep+=Math.round(mult(sh))}else sh.streak=0
+ return {kind,outcome:c.outcome[kind]}
 }
 export function toggleFlag(a,i){a.flags=a.flags.includes(i)?a.flags.filter(x=>x!==i):[...a.flags,i];return a.flags}
 // Right: +2 trust and reputation. Partial: nothing gained, streak broken.
@@ -183,6 +204,7 @@ export function update(sh,dt){
  if(sh.t>=sh.askAt){spawnAsk(sh);sh.askAt=sh.t+(sh.review?22+sh.r()*15:50+sh.r()*30)}
  if(sh.t>=sh.storyAt&&sh.caseRow){sh.storyAt=Infinity;push(sh,{type:'case',ttl:CASE_DUE-sh.t,picked:[],prompts:casePrompts(sh),client:sh.caseRow.client,followUp:sh.followUp})}
  if(sh.t>=sh.dutyAt){sh.dutyAt=Infinity;spawnDuty(sh)}
+ if(sh.t>=sh.clueAt){sh.clueAt=Infinity;push(sh,{type:'clue',clue:sh.clue,client:sh.clue.client,card:sh.index.get(sh.clue.tag),ttl:CLUE_TTL})}
  for(const a of [...sh.queue])if(sh.t-a.born>a.ttl)expire(sh,a)
  sh.focus=Math.min(12,sh.focus+dt/60)
 }
@@ -215,6 +237,7 @@ function expire(sh,a){
  remove(sh,a);sh.stats.expired++;sh.streak=0
  if(a.type==='alert'){if(a.camp){advance(sh,a.camp);a.camp.timer=stageTime(sh,a.camp)*MISS_GAP}note(sh,'Missed: '+a.tpl.title+'.','warn')}
  if(a.type==='ask'){sh.trust[a.client]-=1;note(sh,clients[a.client].host.split(' ')[0]+'’s question went unanswered.','warn')}
+ if(a.type==='clue'){sh.clueResult={id:a.clue.id,outcome:'expired'};note(sh,'An odd finding at '+clients[a.client].short+' was never looked at.','warn',a.client)}
  if(a.type==='duty'){sh.trust[a.client]-=1;sh.stats.duty={kind:a.duty.kind,grade:'missed'};note(sh,a.duty.title+' for '+clients[a.client].short+' was never done.','warn',a.client)}
  if(a.type==='case'){sh.trust[a.client]-=5;sh.caseDone='missed';note(sh,sh.t<CASE_DUE?'The shift ended with the featured case open.':'The featured case passed its '+clockAt(a.born+a.ttl)+' deadline.','bad',a.client)}
 }
@@ -247,7 +270,7 @@ export function tag(sh,a,choice){
 export function respond(sh,a,i){
  const [kind,,outcome]=a.responses[i],c=a.camp
  remove(sh,a);sh.stats.handled++
- if(kind==='fix'){sh.stats.right++;sh.streak++;sh.best=Math.max(sh.best,sh.streak);sh.rep+=Math.round((c?2:1)*mult(sh));sh.trust[a.client]+=1;if(c)setback(sh,c)}
+ if(kind==='fix'){sh.stats.right++;sh.streak++;sh.best=Math.max(sh.best,sh.streak);sh.rep+=Math.round((c?2:1)*mult(sh));sh.trust[a.client]+=a.epic?2:1;if(c)setback(sh,c)}
  else{sh.streak=0
   if(c&&kind==='weak'){c.timer=stageTime(sh,c)*PARTIAL_GAP;note(sh,c.actor+' is held at '+stageNames[c.stage].toLowerCase()+' for now.','info',c.client)}
   else if(c){advance(sh,c);c.timer=stageTime(sh,c)*MISS_GAP}
@@ -296,5 +319,5 @@ export function caseActions(sh){const [,,,yes,no]=sh.caseRow.row;return mix(rng(
 export function summary(sh){
  const s=sh.stats
  return {...s,rep:sh.rep,best:sh.best,accuracy:s.handled?Math.round(100*s.right/s.handled):0,tagAccuracy:s.tags?Math.round(100*s.tagsRight/s.tags):0,
-  integrity:sh.integrity,trust:sh.trust,campaigns:sh.campaigns.map(c=>({actor:c.actor,client:c.client,stage:c.stage,beaten:c.beaten,hit:c.hit})),caseDone:sh.caseDone||null,picked:sh.casePicked||null}
+  integrity:sh.integrity,trust:sh.trust,campaigns:sh.campaigns.map(c=>({actor:c.actor,client:c.client,stage:c.stage,beaten:c.beaten,hit:c.hit})),caseDone:sh.caseDone||null,picked:sh.casePicked||null,clue:sh.clueResult||null}
 }
