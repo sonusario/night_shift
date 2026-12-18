@@ -19,6 +19,8 @@ export const SAVE_VERSION=3
 export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=()=>Date.now()}={}){
  const reg=registry();for(const p of packs)p(reg);reg.freeze()
  const s=save?load(save):fresh(seed,reg)
+ // JSON encodes the disabled duty timer (Infinity) as null.
+ if(s.shift?.dutyAt===null)s.shift.dutyAt=Infinity
  const g=engine(s);g.reg=reg;g.now=now;g.stack=[]
  const top=()=>g.stack.at(-1)
  g.paused=()=>g.stack.some(a=>a.pause)
@@ -135,7 +137,11 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  g.handle('travel',({zone})=>{
   if(top()?.kind==='travel')pop()
   const z=reg.get('zone',zone),cost=reg.rule('travelCost');if(!z||zone==='city'||s.money<cost)return false
-  s.money-=cost;if(!s.shift)s.clock.min+=reg.rule('travelMinutes')
+  s.money-=cost
+  if(!s.shift){
+   s.clock.min+=reg.rule('travelMinutes')
+   if(s.clock.min>=reg.rule('shiftStart'))startShift()
+  }
   const p=g.ent('player'),door=W.zone(zone).portals[0];p.pos={z:zone,x:door?door.x+.5:2.5,y:door?door.y-1.5:2.5};delete p.path;delete p.goal
   g.emit('entered',{id:'player',zone,from:'travel'});return true
  })

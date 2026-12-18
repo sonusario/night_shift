@@ -114,3 +114,4 @@ test('injection: a quest spliced mid-line and a new card are played',()=>{
  assert(g.s.quests.X1.done&&g.s.seen['x/new'])
 })
 console.log(n,'passed')
+await import('./tests/client.mjs')

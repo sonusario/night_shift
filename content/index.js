@@ -1,3 +1,4 @@
+import {storyText} from './story-text.js'
 // Default packs, in load order. A pack is (reg)=>void. To inject content,
 // append a pack (or a module exporting one) after these; ids that already
 // exist are patched, new ids are added, `after/before` splice lines.
@@ -55,4 +56,4 @@ export const story=reg=>{
  reg.add('exam',exams())
 }
 
-export const packs=[rules,syllabus,threats,world,story]
+export const packs=[rules,syllabus,threats,world,story,storyText]

@@ -1,0 +1,309 @@
+import {scene,portrait} from './art.js'
+import {intro,endings} from '../content/story-text.js'
+import {BUILD,repo,hub,changes,update,download,pickSave,loadGame} from './system.js'
+
+const wrapped=new Map()
+const bg='#0c1323',rim='#35496a',slate='#192942',white='#edf6ff',muted='#abc1d9',gold='#ffd27c',mint='#65f0c8',rose='#ff9184'
+const clock=m=>[Math.floor(m/60)%24,Math.floor(m%60)].map(v=>String(v).padStart(2,'0')).join(':')
+const jump=url=>window.open(url,'_blank','noopener,noreferrer')
+export function display(ui,c,W,H,time){
+ const {g,view:v}=ui,a=v.activity
+ const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h))}
+ const font=(size,bold=false,mono=false)=>{c.font=(bold?'bold ':'')+size+'px '+(mono?'monospace':'system-ui,sans-serif')}
+ function text(str,x,y,color=white,size=15,align='left',max=W,bold=false,mono=false){
+  font(size,bold,mono);c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';c.fillText(str,x,y,max)
+ }
+ function wrap(str,w,size,mono=false){
+  const key=[w,size,mono,str].join('|')
+  if(wrapped.has(key))return wrapped.get(key)
+  font(size,false,mono)
+  const out=[]
+  for(const line of String(str).split('\n')){
+   let row=''
+   for(let word of line.split(' ')){
+    if(row&&c.measureText(row+' '+word).width>w){out.push(row);row=''}
+    for(const ch of word){
+     if(c.measureText(row+ch).width>w){out.push(row);row=''}
+     row+=ch
+    }
+    row+=' '
+   }
+   out.push(row.trimEnd())
+  }
+  if(wrapped.size>=1000)wrapped.clear()
+  wrapped.set(key,out)
+  return out
+ }
+ ui.buttons=[]
+ let area=null
+ function hit(id,x,y,w,h,fn){
+  const b={id,x,y,w,h,fn,area}
+  ui.buttons.push(b)
+  if(ui.focus===id){
+   c.strokeStyle=gold;c.lineWidth=3;c.strokeRect(x+1.5,y+1.5,w-3,h-3)
+  }
+ }
+ function button(id,label,x,y,w,h,fn,color=slate,sz=14){
+  const light=color===gold||color===mint
+  box(x,y,w,h,bg);box(x+1,y+1,w-2,h-3,color);box(x+2,y+1,w-4,2,light?'#ffffff70':rim)
+  text(label,x+w/2,y+h/2,light?bg:white,sz,'center',w-10,true,true)
+  hit(id,x,y,w,h,fn)
+ }
+ const menu=id=>ui.open(id),send=(t,o)=>ui.send(t,o)
+ const main=v.tracker.find(q=>q.line==='main')
+ const task=v.shift?{do:'shift',title:'Night watch'}:main
+ const target=task?.do==='shift'?'use:console':task&&g.quests.where(task.quest)?.ent
+ const targetName=target?g.ent(target)?.name:task?.where
+ const heading=task?.blocked?'Retake after shift':task?.do==='shift'?(v.shift?v.shift.open+' open  /  '+v.focus+' focus':'Clock in at Lantern'):task?.title
+ box(0,0,W,H,bg)
+ c.textBaseline='alphabetic'
+ if(!a||a.kind==='dialog'||ui.page)ui.map=scene(c,v,W,H,time,ui.moving,ui.dir,target)
+ c.textBaseline='middle'
+ if(!ui.page&&!a){
+  box(0,0,W,51,bg);box(0,50,W,2,rim)
+  text('N'+v.night+'  '+clock(v.clock),12,15,mint,15,'left',104,true,true)
+  text('$'+v.money+'   REP '+v.rep,12,36,muted,12,'left',110,true,true)
+  text(v.zone.name,124,25,white,14,'left',W-211,true)
+  button('menu','MENU',W-77,4,72,43,()=>menu('menu'))
+  const y=H-62
+  box(0,y,W,62,bg)
+  button('map','MAP',5,y+7,55,49,()=>menu('map'))
+  if(task){
+   box(66,y+6,W-151,50,'#332c2b');box(66,y+6,3,50,gold)
+   text(heading,77,y+21,gold,14,'left',W-171,true)
+   text('› '+targetName,77,y+41,white,13,'left',W-171)
+   hit('objective',66,y+6,W-151,50,()=>ui.track(task))
+  }else button('journal','Journal',66,y+7,W-151,49,()=>menu('journal'))
+  const nearby=ui.near()
+  button('use',nearby?(nearby.npc?'TALK':'USE'):'E · USE',W-80,y+7,75,49,()=>ui.use(),nearby?mint:slate)
+  if(nearby){
+   const name=nearby.name
+   box(W-154,y-26,149,25,bg);text(name,W-80,y-14,mint,13,'center',141,true)
+  }
+  if(ui.stick){
+   const {x,y,dx,dy}=ui.stick
+   for(const [u,l,r,color] of [[x,y,40,'#08112988'],[x+dx*30,y+dy*30,16,mint]]){
+    c.beginPath();c.arc(u,l,r,0,Math.PI*2);c.fillStyle=color;c.fill()
+   }
+  }
+  toast(60)
+  return
+ }
+ function toast(y){
+  if(ui.message&&ui.until>time){
+   const w=Math.min(W-16,480)
+   box((W-w)/2,y,w,32,bg);box((W-w)/2,y,4,32,ui.tone)
+   text(ui.message,W/2,y+16,ui.tone,14,'center',w-14,true)
+  }
+ }
+ const page=ui.page||a.kind,term=page==='terminal',ask=page==='ask'
+ const q=ask&&!a.done&&!a.feedback?a.questions[a.i]:null
+ const typing=term||q?.mode==='typed'
+ const keyboard=typing&&ui.keys
+ const side=keyboard&&W>H*1.5&&W>=580
+ const radio=['intro','dialog','ending'].includes(page)
+ const width=Math.min(W-(side?Math.min(475,W*.49):0),term?1024:750)
+ const x=side?0:(W-width)/2,top=radio?Math.max(0,H-380):0
+ const bottom=H-(keyboard&&!side?Math.min(222,H*.39):0)
+ const start=top+48,end=bottom-(typing?(term?85:45):0)
+ const L=x+16,B=width-32
+ box(0,0,W,H,'#050a15aa');box(x,top,width,bottom-top,bg)
+ box(x,top,width,46,slate);box(x,top,width,3,radio?gold:mint)
+ const titles={intro:'NIGHT SHIFT   /   01',ending:'DAYBREAK',menu:'LANTERN   /   PAUSE',journal:'Field journal',map:'Lantern City',save:'Save station',reset:'Reset progress?',restore:'Replace progress?',about:'About Night Shift',help:'Field guide',terminal:'SOC   '+clock(v.clock)+'   '+(v.shift?v.shift.open+' open · '+v.focus+' focus':'Standby'),travel:'City bus',shop:'Supply desk   $'+v.money,notice:'Dispatch',dialog:a?.quest?g.reg.get('quest',a.quest)?.title:'Conversation',report:a?.title,ask:a?.title,brief:'Clock in',recovery:'Save recovery'}
+ const canClose=!['intro','dialog','ask','report','notice','recovery'].includes(page)
+ text(titles[page]||page,L,top+24,radio?gold:mint,16,'left',B-(canClose?60:0),true,true)
+ if(canClose)button('back','BACK',x+width-69,top+4,64,40,()=>ui.back())
+ const vh=end-start
+ area=ui.area={top:start,end}
+ c.save();c.beginPath();c.rect(x,start,width,vh);c.clip()
+ let y=start+10-ui.scroll
+ function para(s,color=white,size=16,mono=false){
+  for(const row of wrap(s,B,size,mono)){
+   if(y>start-size-9&&y<end)text(row,L,y+size*.7,color,size,'left',B,false,mono)
+   y+=size+6
+  }
+  y+=6
+ }
+ const cap=s=>para(s,mint,13,true)
+ function row(id,label,fn,active=false){
+  const lines=wrap(label,B-32,15),h=Math.max(45,lines.length*21+17)
+  box(L,y,B,h,active?'#21483f':slate);box(L,y,3,h,active?mint:rim)
+  lines.forEach((l,i)=>text(l,L+13,y+18+i*21,active?mint:white,15,'left',B-28))
+  hit(id,L,y,B,h,fn);y+=h+6
+ }
+ const next=()=>row('next','Continue  ›',()=>send('next'),true)
+ function speaker(id){
+  portrait(c,id,L+31,y+72,3.5)
+  const n=g.reg.get('npc',id)
+  text(n?.name||'Lantern City',L+67,y+30,gold,18,'left',B-70,true)
+  text(n?.role||'New analyst',L+67,y+54,muted,14)
+  y+=85
+ }
+ switch(page){
+ case 'intro':
+  speaker(ui.intro?'priya':'player')
+  para(intro[ui.intro],white,18)
+  row('begin',ui.intro?'Start walking':'Read message  ›',()=>{if(ui.intro++)ui.begin();else ui.resetView()},true)
+  if(!ui.intro)row('import','Import a save',()=>ui.pick())
+  break
+ case 'dialog':
+  speaker(a.who);para(a.lines[a.i],white,18);next();break
+ case 'ending':
+  speaker('priya');para(endings[v.ending],white,18);cap('SECURITY+   /   '+v.ending.toUpperCase())
+  row('stay','Keep exploring',()=>menu(null),true);break
+ case 'ask':
+  if(a.done){
+   para(a.result.right+' / '+a.result.total+' correct',gold,22)
+   if(a.exam)para('Continue for your exam result.')
+   else if(a.quest&&a.result.ratio<a.pass)para('Review the evidence and try again with your contact.',rose)
+   next()
+  }else if(a.feedback){
+   const f=a.feedback
+   para(f.ok?'Correct':'Review',f.ok?mint:rose,21)
+   para(a.questions[a.i].prompt,muted)
+   para([f.answer].flat().join('  ·  '),gold)
+   if(f.why)para(f.why)
+   next()
+  }else{
+   cap((a.exam?'EXAM':q.kind.toUpperCase())+'  '+(a.i+1)+' / '+a.questions.length+(q.obj?'    SY0-701 '+q.obj:''))
+   if(q.evidence)para(q.evidence,muted,15,true)
+   para(q.prompt,white,17)
+   if(q.mode==='select')cap('Select every required action.')
+   if(typing)cap('Type your answer below.')
+   else q.options.forEach((o,i)=>row('option'+i,(i+1)+'  '+(q.mode==='select'?(ui.selected.has(o)?'[x] ':'[ ] '):'')+o,()=>ui.choose(i),ui.selected.has(o)))
+   if(q.mode==='select')row('submit','Submit '+ui.selected.size+' selected',()=>ui.answer([...ui.selected]),true)
+  }
+  break
+ case 'notice':para(a.text);next();break
+ case 'report':
+  for(const [name,value] of a.rows){text(name,L,y+14,muted);text(String(value),L+B,y+14,gold,16,'right',130,true,true);y+=30}
+  next()
+  for(const line of a.summary.log)para(clock(1320+line.t)+'   '+line.text,muted,13,true)
+  break
+ case 'shop':
+  para('Answer correctly to buy. A missed answer costs nothing.',muted)
+  for(const item of a.items){
+   const need=item.needs?.filter(id=>!g.s.owned.includes(id)).map(id=>g.reg.get('item',id).name)
+   row(item.id,(item.owned?'Owned':'$'+item.price)+'  '+item.name+'\n'+item.note+(need?.length?'\nRequires '+need.join(', '):''),()=>ui.buy(item.id),item.owned)
+  }
+  break
+ case 'travel':
+  para('$'+g.reg.rule('travelCost')+' fare  /  '+g.reg.rule('travelMinutes')+' min by day  /  $'+v.money+' available')
+  for(const z of a.zones)row(z.id,z.name,()=>{if(!send('travel',{zone:z.id}))ui.notify('Not enough money for the bus',rose)})
+  break
+ case 'terminal':
+  if(!v.shift)row('start','Start the night shift at 22:00',()=>send('clockIn'),true)
+  if(a.lines.length===1)para('ls lists alerts. Open one with open 1, then try tag 1 for choices. Type help for commands.',muted,14)
+  for(const line of a.lines)para(line,line.startsWith('>')?mint:line.startsWith('[')?gold:white,14,true)
+  break
+ case 'menu':
+  cap(v.zone.name+'   /   '+clock(v.clock))
+  row('resume','Resume',()=>menu(null),true)
+  row('journal','Journal  ·  tasks & progress',()=>menu('journal'))
+  row('map','Map  ·  walk to a destination',()=>menu('map'))
+  row('help','How to play',()=>menu('help'))
+  if(v.ending)row('ending','Replay ending',()=>menu('ending'))
+  row('mute','Sound  ·  '+(g.s.settings.mute?'off':'on'),()=>{g.s.settings.mute=!g.s.settings.mute;ui.save()})
+  row('save','Save  /  import  /  reset',()=>menu('save'))
+  row('about','About  /  updates',()=>ui.about())
+  break
+ case 'journal':
+  cap('ACT '+(v.act+1)+'   /   '+Object.keys(g.s.seen).length+' of '+g.reg.all('card').length+' cards seen')
+  for(const item of v.tracker)row(item.quest,item.quest+'  '+item.title+'\n'+(item.blocked?'Retake after shift':item.do==='shift'?'Work the shift at Lantern':item.do+'  ·  '+item.where),()=>ui.track(item),item.line==='main')
+  cap('CLIENT TRUST')
+  for(const [id,n] of Object.entries(v.trust))para(g.reg.get('client',id).name+'   '+Math.round(n))
+  cap('EXAMS')
+  for(const e of [...g.s.exams].reverse())para(e.id+'  ·  '+e.score)
+  break
+ case 'map':{
+  const city=g.reg.get('zone','city'),scale=Math.min(9,B/city.map[0].length)
+  cap('Walk to a pin or choose a station.')
+  box(L,y,B,city.map.length*scale,'#204047')
+  city.map.forEach((line,j)=>[...line].forEach((a,i)=>{
+   if(a!==' '&&a!==',')box(L+i*scale,y+j*scale,scale,scale,a==='='?bg:a==='#'?'#16253b':'#547180')
+  }))
+  city.portals.forEach((p,i)=>{
+   const xx=L+(p.x+.5)*scale,yy=y+(p.y-2)*scale
+   button('pin'+i,String(i+1),xx-16,yy-16,32,32,()=>ui.goZone(p.to),p.to===v.zone.id?gold:slate)
+  })
+  if(v.zone.outdoor)box(L+v.player.pos.x*scale-3,y+v.player.pos.y*scale-3,7,7,gold)
+  y+=city.map.length*scale+10
+  row('bus','Bus stop',()=>ui.go('use:bus'))
+  for(const [i,p] of city.portals.entries()){
+   const z=g.reg.get('zone',p.to)
+   row(z.id,(i+1)+'  '+z.name,()=>ui.goZone(z.id),z.id===v.zone.id)
+   for(const e of z.ents)row('station'+e.id,'   › '+e.name,()=>ui.go('use:'+e.id))
+  }
+  break
+ }
+ case 'help':
+  para('Tap the gold objective to walk to your contact. The journal lists other tasks. Tap a person or station to approach and interact.')
+  para('Q or X follows the gold objective. Drag to walk or use WASD, arrows or the left stick. E or A interacts. M opens the map, J the journal, Esc or Start the menu. D-pad moves focus. B goes back. Scroll with a swipe, wheel or Page Up / Down.')
+  para('At the SOC console, clock in to skip to 22:00. Use ls to list alerts and open 1 to inspect alert 1. Try logs 1, trace 1 or hash 1 when available. Use tag 1, then open 1 again and respond 1 2 to send option 2.')
+  para('For a duty, flag 3 1 4 toggles rows 1 and 4 on duty 3. Submit with submit 3. Type help for all commands. Shift time runs while working. At dawn, read your report.')
+  para('Study at desks. Use the laptop for home gear and Procurement for security controls. Speak to your contact to retry a failed step. Exam retries require another shift.')
+  break
+ case 'save':
+ case 'recovery':
+  if(page==='recovery')para('This save could not be opened. Export a copy before replacing it.',rose)
+  else para(ui.error||'Progress saves between activities and during terminal work.',muted)
+  row('export','Export JSON',()=>download(ui.broken||g.save()))
+  row('import','Import JSON',()=>ui.pick())
+  row('reset','Reset progress',()=>menu('reset'));break
+ case 'reset':
+ case 'restore':{
+  const reset=page==='reset'
+  para(reset?'Erase the Secnet save on this device and start over?':'Replace your current progress? Legacy files transfer study history only.',gold)
+  row('cancel','Cancel',()=>ui.back())
+  row('confirm',reset?'Erase and restart':'Replace save',()=>ui.replace(reset?loadGame():ui.pending,reset));break
+ }
+ case 'about':
+  cap(BUILD)
+  row('repo','GitHub  ↗',()=>jump(repo))
+  row('hub','Project hub  ↗',()=>jump(hub))
+  row('check','Check for update',()=>{ui.status='Checking…';update().then(s=>ui.status=s,()=>ui.status='Cannot check while offline.')})
+  row('reload','Reload',()=>{ui.save();location.reload()})
+  if(ui.status)para(ui.status,gold)
+  cap('MERGED CHANGES')
+  if(typeof ui.log==='string')para(ui.log,muted)
+  else for(const p of ui.log)row(p.url,p.label+' ↗',()=>jump(p.url))
+  break
+ }
+ c.restore()
+ ui.max=Math.max(0,y+ui.scroll-end+8)
+ if(ui.follow){ui.scroll=term&&!v.shift&&a.lines.length===1?0:ui.max;ui.follow=false}
+ ui.scroll=Math.min(ui.max,ui.scroll)
+ if(ui.max>0)box(x+width-6,start+vh*ui.scroll/(ui.max+vh),4,vh*vh/(ui.max+vh),mint)
+ area=null
+ if(typing){
+  if(term){
+   const picks=ui.suggestions()
+   const w=width/(picks.length||1)
+   picks.forEach((s,i)=>button('suggest'+i,s,x+i*w,end,w,39,()=>ui.complete(s)))
+  }
+  const by=bottom-44
+  button('keys',keyboard?'Hide':'Keys',x,by,54,44,()=>{ui.keys=!keyboard;ui.follow=term})
+  box(x+54,by,width-119,42,'#132d39')
+  text('> '+ui.input.slice(-Math.max(3,Math.floor((width-156)/9)))+'_',x+61,by+22,mint,15,'left',width-134,false,true)
+  button('send','Send',x+width-65,by,65,44,()=>ui.submit(),mint)
+  if(keyboard){
+   const rows=ui.symbols?['1234567890','-+./:()_%=','@#&,!?$*[]',['abc','Space','Del','Enter']]:['1234567890','qwertyuiop','asdfghjkl','zxcvbnm',['#+','Space','Del','Enter']]
+   const sx=side?width:0,sy=side?0:bottom,kh=(H-sy)/rows.length
+   rows.forEach((line,j)=>{
+    const kw=(W-sx)/line.length
+    ;[...line].forEach((key,i)=>button('key'+key,key,sx+i*kw,sy+j*kh,kw,kh,()=>ui.type(key),key==='Enter'?mint:slate,16))
+   })
+  }
+ }
+ toast(top+48)
+}
+export function attachServices(ui){
+ ui.about=()=>{
+  ui.open('about')
+  if(!Array.isArray(ui.log)){
+   ui.log='Checking GitHub…'
+   changes().then(rows=>ui.log=rows,()=>ui.log='History unavailable offline.')
+  }
+ }
+ ui.pick=()=>pickSave(g=>{ui.pending=g;ui.open('restore')},()=>ui.notify('Invalid save. Progress unchanged.',rose))
+}
