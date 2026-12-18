@@ -13,6 +13,7 @@ import {variant,docs,decisions,grade as gradeFinding,dawn,lineText} from './inve
 import {recorder,LOG_KEY} from './playtest.js'
 import {frame as frameAsk,frameCase} from './framing.js'
 import {weakness} from './director.js'
+import {items as homeItems,payFor,emptyHome,canBuy,focusBonus as homeFocus,LAB_FOCUS} from './home.js'
 import {emptyFamily,questDue,quests,questText,optionsFor,finishQuest,REWARD} from './family.js'
 import {emptyArcs,clueFor,clueLines,settleClue,epicFound,fileLines,EPIC_LINK} from './arcs.js'
 import {playtests,feedback,review} from './playtest-ui.js'
@@ -24,9 +25,9 @@ const ui=createUI(canvas,live),ctx=ui.ctx
 
 // ---------- Save ----------
 const KEY='lantern.v2',LEGACY='lantern.v1'
-function fresh(){return {v:2,night:1,story:0,rep:0,controls:[],trust:clients.map(()=>70),seen:{},reviews:0,cal:[0,0],exams:[],focusBonus:0,intro:false,sound:true,volume:55,quiet:false,instantTravel:false,history:[],arcs:emptyArcs(),family:emptyFamily(Math.random()*2**32)}}
+function fresh(){return {v:2,night:1,story:0,rep:0,controls:[],trust:clients.map(()=>70),seen:{},reviews:0,cal:[0,0],exams:[],focusBonus:0,intro:false,sound:true,volume:55,quiet:false,instantTravel:false,history:[],arcs:emptyArcs(),family:emptyFamily(Math.random()*2**32),home:emptyHome()}}
 function load(){
- try{const v2=JSON.parse(localStorage.getItem(KEY)||'null');if(v2&&validSave2(v2,cards.length)){v2.history??=[];v2.arcs??=emptyArcs();v2.family??=emptyFamily(Math.random()*2**32);return upgradeMotion(v2)}}catch{}
+ try{const v2=JSON.parse(localStorage.getItem(KEY)||'null');if(v2&&validSave2(v2,cards.length)){v2.history??=[];v2.arcs??=emptyArcs();v2.family??=emptyFamily(Math.random()*2**32);v2.home??=emptyHome();return upgradeMotion(v2)}}catch{}
  try{const v1=JSON.parse(localStorage.getItem(LEGACY)||'null');if(v1)return migrate(v1,fresh())}catch{}
  return fresh()
 }
@@ -475,6 +476,42 @@ function homeMessage(){
   return y
  })
 }
+// Plan 5G: spend savings on the home. A purchase is made by explaining its
+// concept. A wrong answer costs nothing, so the player can read up and retry.
+function homeShop(){
+ open('Home upgrades',(x,y,w)=>{
+  y=P.h('$'+s.family.savings+' saved',x,y,w)
+  y=P.p('Each upgrade asks you to explain what you are buying. A wrong answer costs nothing.',x,y,w)
+  let tier=null
+  for(const it of homeItems){
+   if(it.tier!==tier){tier=it.tier;y=P.small(tier,x,y+6,w,theme.muted)}
+   const owned=s.home.owned.includes(it.id),missing=(it.needs||[]).filter(n=>!s.home.owned.includes(n))
+   const sub=owned?'Bought':missing.length?'Needs '+missing.map(n=>{const m=homeItems.find(i=>i.id===n).name;return m[0].toLowerCase()+m.slice(1)}).join(' and '):it.note
+   const [on,ny]=P.btn('home-'+it.id,it.name+' · $'+it.price,x,y,w,{sub,disabled:!canBuy(s.home,s.family.savings,it),selected:owned});y=ny
+   if(on)buyHome(it)
+  }
+  return y
+ })
+}
+function buyHome(it){
+ const id=cards.findIndex(c=>c[1]===it.card),choices=answerChoices(cards,id)
+ let picked=null
+ open(it.name,(x,y,w)=>{
+  y=P.p('$'+it.price+' · '+it.note,x,y,w)
+  y=ui.text(cards[id][3],x,y,w,{size:18,weight:700,color:theme.text})+12
+  choices.forEach((ch,i)=>{
+   const right=ch===cards[id][4],sel=picked!=null
+   const [on,ny]=P.btn('c'+i,(i+1)+'. '+ch,x,y,w,{key:String(i+1),selected:sel&&right,disabled:sel&&!right&&picked!==ch});y=ny
+   if(on&&!sel){picked=ch;grade(id,right?2:0);if(right){s.family.savings-=it.price;s.home.owned.push(it.id);cue('done')}else cue('held');save()}
+  })
+  if(picked!=null){
+   const ok=picked===cards[id][4]
+   y=P.p(ok?'Bought.'+(it.id==='lab'?' Each shift now starts with '+LAB_FOCUS+' more focus.':''):'Not quite. It’s '+cards[id][4]+'. Nothing was charged.',x,y+4,w,{color:ok?theme.mint:theme.red})
+   const [on,ny]=P.btn('ok','Back to upgrades',x,y,w,{kind:'primary',key:'Enter'});if(on)close();y=ny
+  }
+  return y
+ })
+}
 function records(){
  open('Records · mastery and practice',(x,y,w)=>{
   const objIDs=Object.keys(objectives),score=o=>mean(cards.map((_,i)=>i).filter(i=>cards[i][0]===o).map(i=>mastery(s.seen[i])))
@@ -504,9 +541,10 @@ function records(){
    }
   }
   const homeDone=quests.filter(q=>s.family.done[q.id])
-  if(homeDone.length||s.family.savings){
+  {
    y=ui.text('Home',x,y+8,w,{size:17,weight:700,color:theme.text})+8
-   y=P.small('Savings · $'+s.family.savings,x,y,w,theme.gold)
+   const [shop,sy]=P.btn('homeShop','Spend savings · $'+s.family.savings,x,y,w,{sub:s.home.owned.length?s.home.owned.length+' of '+homeItems.length+' upgrades bought':'Upgrades for your home and gear'});y=sy
+   if(shop)homeShop()
    for(const q of homeDone)y=P.small(q.title+' · '+{right:'sorted out',partial:'mostly sorted',wrong:'still a mess'}[s.family.done[q.id]],x,y,w,s.family.done[q.id]==='wrong'?theme.amber:theme.soft)
   }
   const file=fileLines(s.arcs)
@@ -645,6 +683,7 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v37 · Each shift pays into your savings. Spend it from Records on home upgrades, from a password manager to a house, each with a concept to explain.',x,y,w,theme.soft)
   y=P.small('v36 · Routine alerts, duties and look-alike twins now lean toward what you know least. Strong topics get trickier twins.',x,y,w,theme.soft)
   y=P.small('v35 · Every few nights someone from home needs help after a scam. Walk them through it from the briefing; it adds to your savings.',x,y,w,theme.soft)
   y=P.small('v34 · Odd findings now turn up some nights. Log them: over several nights they add up to something bigger, and what you kept changes later alerts.',x,y,w,theme.soft)
@@ -837,7 +876,7 @@ let shake=-1e9,mode='hub',sh=null,sel=null,tab='queue',result=null,seenLog=0,toa
 function startShift(){
  const now=Date.now(),review=reviewHeld(reviewLoad(s,now)),c=review?null:storyCase()
  for(const id of ['clients','queue','detail'])ui.resetScroll(id)
- sh=createShift({seed:debug?.config.seed,night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?c.index:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus,review,now,...arcShift(),director:trial?null:weakness(cards,s.seen)})
+ sh=createShift({seed:debug?.config.seed,night:s.night,controls:s.controls,cards,seen:s.seen,caseRow:c,story:c?c.index:null,followUp:c?s.followUp:null,focusBonus:s.focusBonus+homeFocus(s.home),review,now,...arcShift(),director:trial?null:weakness(cards,s.seen)})
  sh.place='console';sh.inv=newInvestigation(c)
  mode='shift';sel=null;tab='queue';result=null;seenLog=0;toasts=[];cue('finish')
  if(!s.history.length&&!debug)open('How the console works',(x,y,w)=>{
@@ -876,6 +915,8 @@ function finishShift(){
  clients.forEach((_,i)=>s.trust[i]=Math.max(0,Math.min(100,s.trust[i]+sum.trust[i])))
  s.rep+=sum.rep
  const caseResult=settleCase(sum),cr=sh.caseRow
+ // Plan 5G: every shift pays into savings. Trials and debug runs pay nothing.
+ const pay=trial?0:payFor(sum);s.family.savings+=pay
  // Plan 5E: a message from home may be waiting after this night.
  if(!trial&&!s.family.pending){const q=questDue(s.family,s.night);if(q)s.family.pending=q}
  const clueFile=sum.clue&&!trial?(s.arcs=settleClue(s.arcs,sum.clue.id,sum.clue.outcome)).epic[sum.clue.id]:null
@@ -889,6 +930,7 @@ function finishShift(){
    const load=reviewLoad(s)
    y=P.small('Review shift · '+lateCount(load)+'. '+(load.excess?'Work '+cardCount(load.excess)+' more to resume cases.':(s.story<40?scenes[s.story].id:'The next ticket')+' is available again.'),x,y,w,load.excess?theme.amber:theme.mint)
   }
+  if(pay)y=P.small('+$'+pay+' pay · $'+s.family.savings+' savings',x,y,w,theme.gold)
   if(s.family.pending&&!trial){const q=quests.find(q=>q.id===s.family.pending);y=P.small('Message from home · '+questText(q,s.family).who.name.split(' ')[0]+' needs help. Reply from Priya’s briefing.',x,y,w,theme.mint)}
   if(clueFile)y=P.small('Odd finding · '+(clueFile==='logged'?'logged in your file.':'not kept. It may turn up again.'),x,y,w,clueFile==='logged'?theme.mint:theme.amber)
   if(sum.duty)y=P.small('Duty · '+{ports:'Port baseline check',doors:'Door and camera log',rules:'Firewall rule review'}[sum.duty.kind]+': '+{right:'done right',partial:'partly done',wrong:'wrong',missed:'not done'}[sum.duty.grade]+'.',x,y,w,sum.duty.grade==='right'?theme.mint:theme.amber)
