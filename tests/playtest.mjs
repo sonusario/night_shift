@@ -1,6 +1,7 @@
 // The optional playtest log (plan 2A and 4D): it stays silent until the
 // tester turns it on, records a real shift through the game loop, skips
 // debug sessions, and the summary leaves menu time out of every duration.
+import {finishDrive} from './route-helper.mjs'
 import assert from 'node:assert/strict'
 import {recorder,summarise,stats,caseId,LOG_KEY} from '../playtest.js'
 import {game,world,text,tick,press,pointer,send,canvas,storage} from './canvas.mjs'
@@ -87,7 +88,7 @@ world.walk(2);tick(90);press('Enter');tick()
 const sh=game.sh
 while(!sh.queue.some(a=>a.type==='case'))update(sh,.25)
 tick();tap('Case · The USB');tick()
-tap('Drive to Copperline');tick(3)
+tap('Drive to Copperline');tick(3);finishDrive()
 assert.equal(sh.place,'site')
 const kinds=events().map(e=>e.e)
 for(const k of ['start','shift','open','place'])assert(kinds.includes(k),'records '+k)

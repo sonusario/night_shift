@@ -1,12 +1,13 @@
 // Night Shift: the whole game is drawn on one canvas. The office is the hub
 // between shifts; a shift is the live alert queue (shift.js).
+import {routePlanner} from './routes.js'
 import {createUI,theme} from './ui.js'
 import * as world from './world.js'
 import {play,volume} from './sound.js'
 import {cases} from './cases.js'
 import {reviewLoad,REVIEW_LIMITS,oldestDue,schedule,mastery,domainPool,fullExam,shuffle,validSave2,migrate,upgradeMotion} from './model.js'
 import {createShift,update,endShift,freeTool,useTool,toolsFor,tag,respond,answer,casePrompt,pendingPrompts,replyToCase,submitCase,closeCase,toggleFlag,submitDuty,resolveClue,caseActions,summary,clockAt,label,answerChoices,mult,SHIFT,campaignCount,nextMove,grades} from './shift.js'
-import {clients,tools,controls,campaigns,stageNames} from './threats.js'
+import {alerts,clients,tools,controls,campaigns,stageNames} from './threats.js'
 import {debugSetup,editProgress,advanceDebug} from './debug.js'
 import {playIntro} from './intro.js'
 import {variant,docs,decisions,grade as gradeFinding,dawn,lineText} from './investigation.js'
@@ -478,12 +479,13 @@ function homeMessage(){
 }
 // Plan 5G: spend savings on the home. A purchase is made by explaining its
 // concept. A wrong answer costs nothing, so the player can read up and retry.
-function homeShop(){
- open('Home upgrades',(x,y,w)=>{
+function homeShop(market=false){
+ open(market?'Market · Equipment':'Home upgrades',(x,y,w)=>{
   y=P.h('$'+s.family.savings+' saved',x,y,w)
   y=P.p('Each upgrade asks you to explain what you are buying. A wrong answer costs nothing.',x,y,w)
   let tier=null
   for(const it of homeItems){
+   if(market&&!['badge','key','ups','vlan','lab'].includes(it.id))continue
    if(it.tier!==tier){tier=it.tier;y=P.small(tier,x,y+6,w,theme.muted)}
    const owned=s.home.owned.includes(it.id),missing=(it.needs||[]).filter(n=>!s.home.owned.includes(n))
    const sub=owned?'Bought':missing.length?'Needs '+missing.map(n=>{const m=homeItems.find(i=>i.id===n).name;return m[0].toLowerCase()+m.slice(1)}).join(' and '):it.note
@@ -652,6 +654,10 @@ function menu(reason=''){
   const [check,afterCheck]=P.btn('padTest','Controller check',x,y,w)
   y=afterCheck
   if(check)controllerCheck()
+  if(mode==='hub'){
+   const [travel,end]=P.btn('travelMap','Travel map',x,y,w,{sub:'Personal trips and client visits'})
+   y=end;if(travel){close();travelTo()}
+  }
   const toggle=(id,t,k)=>{
    const [on,ny]=P.btn(id,t+(s[k]?': on':': off'),x,y,w);y=ny
    if(!on)return
@@ -1453,6 +1459,20 @@ function syncWorld(){
  world.setWorld(2,0,s.quiet,'Walt Brennan','Parking lot','Walt')
  world.setStationHandler(siteStation)
 }
+function travelTo(mission=null){
+ routePlanner({ui,P,open,close,profile:s,save,cue,
+  assess:(concept,ok)=>grade(cardIndexOf(concept),ok?2:0),
+  visit:p=>{
+   if(mission)return goSite()
+   if(p.id==='home'||p.id==='market')return homeShop(p.id==='market')
+   if(p.id==='family'&&s.family.pending)return homeMessage()
+   const practice=p.id==='family'?quests.flatMap(q=>q.steps.map(step=>step.card)):
+    [...new Set(campaigns.filter(c=>c.client===p.client).flatMap(c=>c.stages.map(key=>alerts[key].tag)))]
+   const ids=shuffle([...new Set(practice.map(cardIndexOf))]).slice(0,3)
+   round(p.name+' · Field practice',ids)
+  }
+ },mission)
+}
 function goSite(){sh.place='site';syncWorld();world.reset();cue('turn')}
 function goDesk(){sh.place='desk';officeWorld();cue('turn')}
 function goConsole(){sh.place='console';officeWorld();cue('turn')}
@@ -1591,7 +1611,7 @@ function investigationDetail(a,X,yy,W){
  const steps=[['Meet Walt at the lot for the handoff record',inv.have.has('handoff')],['Check the bag and take the drive to the lab',inv.have.has('bag')],['Review the lab report, threat feed and policy at the workstation',inv.wins.length>0||inv.cited.length>0],['Submit a finding with evidence',!!inv.graded]]
  for(const [t,done] of steps)yy=P.small((done?'Done · ':'To do · ')+t,X,yy,W,done?theme.mint:theme.soft)
  yy=P.small('The shift stays paused during travel and at the workstation. Choose Back to queue to resume.',X,yy,W)
- let [go,ny]=P.btn('goSite','Drive to Copperline',X,yy+4,W,{kind:inv.have.has('bag')?'':'primary'});yy=ny;if(go)goSite()
+ let [go,ny]=P.btn('goSite','Drive to Copperline',X,yy+4,W,{kind:inv.have.has('bag')?'':'primary'});yy=ny;if(go)travelTo(inv)
  ;[go,ny]=P.btn('goDesk','Open workstation',X,yy,W,{kind:inv.have.has('bag')?'primary':''});yy=ny;if(go)goDesk()
  return caseInbox(a,X,yy,W)
 }
@@ -1619,7 +1639,7 @@ function shortcuts(){
   y=P.p(ui.hint('Type the letters beside an action, or use Tab and Enter.','Use the D-pad to choose an action. Press A to confirm and B to return.','Choose an action below.'),x,y,w)
   const pad=ui.device==='gamepad'
   const action=mode==='hub'||sh?.place==='site'
-   ?pad?'Left stick moves. X uses a station.':'WASD moves. E uses a station.'
+   ?pad?'Left stick moves. X uses a station.':'WASD moves. E uses a station. G opens travel from the office.'
    :sh?.place==='desk'
     ?pad?'Select a document with the D-pad. A opens it or cites a line.':'1–6 open workstation apps. Tab and Enter select evidence.'
     :pad?'X opens the first queue item. LB and RB switch panes.':'E opens the first queue item. Q, R and C open Queue, Alert and Clients. L opens logs, T traces and H checks a hash.'
@@ -1672,6 +1692,7 @@ function commands(){
  }
  if(m)return
  if(walk){
+  if(mode==='hub'&&k==='g'){ui.key=null;travelTo();return}
   if(heldDir())ui.focus=null
   if(/^[1-5]$/.test(k)){ui.key=null;useStation(Number(k)-1)}
   return
