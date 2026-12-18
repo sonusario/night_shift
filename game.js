@@ -683,6 +683,7 @@ function menu(reason=''){
   if(ui.button('rel',x+bw+8,y,bw,48,updMsg.includes('ready')?'Reload to update':'Reload',{align:'center',kind:updMsg.includes('ready')?'primary':''})){updMsg='Fetching the latest copy…';reloadApp().then(ok=>{if(!ok)updMsg='You seem to be offline. Nothing changed.'})}
   y+=56;y=P.small(updMsg,x,y,w,theme.soft)
   y=ui.text('Changes',x,y+4,w,{size:15,weight:700,color:theme.text})+6
+  y=P.small('v38 · Three more routine alerts have look-alike twins: a kiosk scan finding, a firewall change and a new access point. Read the evidence before you pick.',x,y,w,theme.soft)
   y=P.small('v37 · Each shift pays into your savings. Spend it from Records on home upgrades, from a password manager to a house, each with a concept to explain.',x,y,w,theme.soft)
   y=P.small('v36 · Routine alerts, duties and look-alike twins now lean toward what you know least. Strong topics get trickier twins.',x,y,w,theme.soft)
   y=P.small('v35 · Every few nights someone from home needs help after a scam. Walk them through it from the briefing; it adds to your savings.',x,y,w,theme.soft)
