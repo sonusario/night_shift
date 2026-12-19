@@ -50,6 +50,8 @@ export function display(ui,c,W,H,time){
   text(label,x+w/2,y+h/2,light?bg:white,sz,'center',w-10,true,true)
   hit(id,x,y,w,h,fn)
  }
+ // a tick or a cross: success and failure differ in shape, not only colour
+ const mark=(ok,x,yy,size=22)=>{box(x,yy,size,size,ok?mint:rose);c.strokeStyle=bg;c.lineWidth=3;c.beginPath();if(ok){c.moveTo(x+size*.22,yy+size*.52);c.lineTo(x+size*.43,yy+size*.72);c.lineTo(x+size*.8,yy+size*.3)}else{c.moveTo(x+size*.27,yy+size*.27);c.lineTo(x+size*.73,yy+size*.73);c.moveTo(x+size*.73,yy+size*.27);c.lineTo(x+size*.27,yy+size*.73)}c.stroke()}
  const menu=id=>ui.open(id),send=(t,o)=>ui.send(t,o)
  const main=v.tracker.find(q=>q.line==='main')
  const calls=g.s.field.calls.filter(c=>c.state==='open'&&c.due>=v.clock&&!v.shift)
@@ -102,7 +104,15 @@ export function display(ui,c,W,H,time){
    }
   }
   toast(60)
+  flash()
   return
+ }
+ // the result flash: a coloured frame with a tick or cross, fading over half a second
+ function flash(){
+  const f=ui.flash;if(!f||f.ok==null||time-f.at>.7)return
+  const k=1-(time-f.at)/.7,col=f.ok?'101,240,200':'255,145,132'
+  c.fillStyle=`rgba(${col},${.55*k})`;for(const [x,y,w,h] of [[0,0,W,6],[0,H-6,W,6],[0,0,6,H],[W-6,0,6,H]])c.fillRect(x,y,w,h)
+  c.globalAlpha=Math.min(1,k*1.6);mark(f.ok,W/2-17,64,34);c.globalAlpha=1
  }
  function toast(y){
   if(ui.message&&ui.until>time){
@@ -153,9 +163,10 @@ export function display(ui,c,W,H,time){
   y+=6
  }
  const cap=s=>para(s,mint,13,true)
- function row(id,label,fn,active=false){
+ const section=(s,color)=>{y+=8;box(L,y,B,2,color);y+=8;para(s,color,13,true)}
+ function row(id,label,fn,active=false,accent=null){
   const lines=wrap(label,B-32,15),h=Math.max(45,lines.length*21+17)
-  box(L,y,B,h,active?'#21483f':slate);box(L,y,3,h,active?mint:rim)
+  box(L,y,B,h,active?'#21483f':slate);box(L,y,accent?5:3,h,accent||(active?mint:rim))
   lines.forEach((l,i)=>text(l,L+13,y+18+i*21,active?mint:white,15,'left',B-28))
   hit(id,L,y,B,h,fn);y+=h+6
  }
@@ -181,13 +192,14 @@ export function display(ui,c,W,H,time){
   row('stay','Keep exploring',()=>menu(null),true);break
  case 'ask':
   if(a.done){
-   para(a.result.right+' / '+a.result.total+' correct',gold,22)
+   const good=a.result.ratio>=(a.pass||0)&&a.result.ratio>=.5
+   box(L,y,B,44,good?'#173d36':'#3d1f27');mark(good,L+10,y+11);text(a.result.right+' / '+a.result.total+' correct',L+44,y+22,good?mint:rose,22,'left',B-54,true);y+=54
    if(a.exam)para('Continue for your exam result.')
    else if(a.quest&&a.result.ratio<a.pass)para('Review the evidence and try again with your contact.',rose)
    next()
   }else if(a.feedback){
    const f=a.feedback
-   para(f.ok?'Correct':'Review',f.ok?mint:rose,21)
+   box(L,y,B,38,f.ok?'#173d36':'#3d1f27');mark(f.ok,L+8,y+8);text(f.ok?'Correct':'Not quite',L+40,y+19,f.ok?mint:rose,20,'left',B-50,true);y+=48
    para(a.questions[a.i].prompt,muted)
    para([f.answer].flat().join('  ·  '),gold)
    if(f.why)para(f.why)
@@ -229,32 +241,36 @@ export function display(ui,c,W,H,time){
    if(!live&&a.lines.length===1)para('Type help for commands. The queue opens at 22:00.',muted,14)
    for(const line of a.lines)para(line,line.startsWith('>')?mint:/^[·\[]/.test(line)?gold:white,14,true)
   }else if(ui.pane==='case'&&incident){
-   const d=model.detail
-   cap(d.type.toUpperCase()+'  /  '+d.client)
+   const d=model.detail,tone=incident.left<=10?rose:incident.left<=25?gold:mint
+   // header: client and type, then a deadline bar that shrinks and turns red
+   box(L,y,B,30,'#13233a');box(L,y,5,30,tone)
+   text(d.client+'  ·  '+d.type,L+14,y+15,white,14,'left',B-110,true,true);text(incident.left+' min',L+B-10,y+15,tone,14,'right',90,true,true)
+   y+=32;box(L,y,B,4,'#1b2b45');box(L,y,B*Math.max(0,Math.min(1,incident.left/60)),4,tone);y+=12
    para(d.title,gold,17)
-   if(ui.reply?.id===d.id)for(const line of ui.reply.lines)para(line,mint,15)
-   if(d.responses){
-    cap('Choose a response')
-    d.responses.forEach((r,i)=>row('resp'+i,(i+1)+'.  '+r.label,()=>run(r.line)))
-    cap('Evidence')
+   if(ui.reply?.id===d.id){
+    const bad=ui.reply.lines.some(l=>/^Not quite/.test(l)),good=!bad&&ui.reply.lines.some(l=>/^Tagged:/.test(l))
+    const h=ui.reply.lines.reduce((n,l)=>n+wrap(l,B-50,15).length,0)*21+16
+    box(L,y,B,h,good?'#173d36':bad?'#3d1f27':'#1b2b45');if(good||bad)mark(good,L+8,y+8,20)
+    let yy=y+18;for(const l of ui.reply.lines)for(const w of wrap(l,B-50,15)){text(w,L+38,yy,good?mint:bad?rose:white,15,'left',B-46);yy+=21}
+    y+=h+8
    }
+   section('EVIDENCE','#76cbff')
    for(const l of d.lines)para(l,white,14,true)
    for(const [t,l] of d.revealed)if(!ui.reply?.lines.includes(l))para(t+' · '+l,gold,14,true)
    if(d.duty){
-    cap(d.duty.filter(it=>it.flagged).length+' flagged  /  '+d.duty.length+' records')
-    d.duty.forEach((it,i)=>row('flag'+i,(it.flagged?'[x] ':'[ ] ')+(i+1)+'. '+it.text,()=>run(it.line),it.flagged))
+    section(d.duty.filter(it=>it.flagged).length+' FLAGGED  /  '+d.duty.length+' RECORDS',gold)
+    d.duty.forEach((it,i)=>row('flag'+i,(it.flagged?'[x] ':'[ ] ')+(i+1)+'. '+it.text,()=>run(it.line),it.flagged,it.flagged?gold:null))
     row('submit','Submit duty   ›   '+d.submit,()=>run(d.submit),true)
    }else{
-    for(const t of d.tools)row('tool'+t.line,t.label+(t.cost?'  ·  1 focus':'  ·  free')+'   ›   '+t.line,()=>run(t.line))
-    if(d.tags){
-     cap('Identify the alert')
-     d.tags.forEach((t,i)=>row('tag'+i,t.label,()=>run(t.line)))
-    }
+    if(d.tools.length){section('INVESTIGATE  ·  tools cost focus','#76cbff');for(const t of d.tools)row('tool'+t.line,t.label+(t.cost?'  ·  1 focus':'  ·  free')+'   ›   '+t.line,()=>run(t.line),false,'#76cbff')}
+    if(d.tags){section('IDENTIFY  ·  name the alert',gold);d.tags.forEach((t,i)=>row('tag'+i,t.label,()=>run(t.line),false,gold))}
    }
+   if(d.responses){section('RESPOND  ·  choose one',mint);d.responses.forEach((r,i)=>row('resp'+i,(i+1)+'.  '+r.label,()=>run(r.line),false,mint))}
   }else{
    if(ui.receipt){
-    cap('CLOSED   /   #'+ui.receipt.id)
-    para(ui.receipt.lines[0],gold,15)
+    const o=ui.receipt.outcome,bad=o?o==='bad'||o==='missed':/expired/i.test(ui.receipt.lines[0]),good=o==='fix'
+    box(L,y,B,40,good?'#173d36':bad?'#3d1f27':'#1b2b45');if(good||bad)mark(good,L+9,y+9)
+    text('#'+ui.receipt.id+'  '+ui.receipt.lines[0],L+40,y+20,good?mint:bad?rose:gold,14,'left',B-50,true);y+=50
     if(ui.receipt.lines.length>1)row('details','Review duty in terminal',()=>ui.consolePane('log'))
    }
    if(!model.alerts.length)para('All clear. New alerts appear here.',muted)
@@ -262,7 +278,7 @@ export function display(ui,c,W,H,time){
     cap('Soonest deadline first')
     for(const al of model.alerts){
      const tag=al.tag===null?'':al.tag?'  ·  tagged':'  ·  tag missed'
-     row('alert'+al.id,'['+al.id+']  '+al.client+'  ·  '+al.left+' min'+tag+(al.urgent?'  ·  URGENT':'')+'\n'+al.title,()=>run(al.line),al.id===ui.sel)
+     row('alert'+al.id,'['+al.id+']  '+al.client+'  ·  '+al.left+' min'+tag+(al.urgent?'  ·  URGENT':'')+'\n'+al.title,()=>run(al.line),al.id===ui.sel,al.left<=10?rose:al.left<=25?gold:mint)
     }
    }
    const hint=a.lines.findLast(l=>l.startsWith('· '))
@@ -294,7 +310,7 @@ export function display(ui,c,W,H,time){
   cap('JUMP TO A STORY QUEST')
   for(const id of g.reg.line('quest','main')){const q=g.reg.get('quest',id);row('dbg-'+id,id+'  '+q.title,()=>{d('jump',{quest:id});menu(null)},g.s.quests[id]?.done)}
   cap('TELEPORT')
-  for(const p of g.reg.all('place').filter(p=>p.kind!=='flats'||p.id==='flat-home'))row('dbg-tp-'+p.id,p.name,()=>{d('teleport',{zone:p.id});menu(null)})
+  for(const p of g.reg.all('place').filter(p=>p.kind!=='flats'&&p.kind!=='house'||p.id==='flat-home'||p.id==='myhouse'))row('dbg-tp-'+p.id,p.name,()=>{d('teleport',{zone:p.id});menu(null)})
   break}
  case 'sound':
   row('mute',g.s.settings.mute?'Unmute audio':'Mute all audio',()=>ui.sound('mute'))
@@ -372,17 +388,18 @@ export function display(ui,c,W,H,time){
  case 'map':{
   const city=g.reg.get('zone','city'),cols=city.map[0].length,scale=Math.max(1,Math.min(9,B/cols))
   cap('Tap a number or choose a destination below.')
-  for(const [i,[label,color]] of [['You',gold],['Bus','#76cbff'],['! Call',rose],['Park','#86bf83']].entries()){
-   const u=L+i*B/4
-   box(u,y+4,9,9,color);text(label,u+14,y+9,white,13,'left',B/4-16)
+  for(const [i,[label,color]] of [['You',gold],['⌂ Home',white],['Bus','#76cbff'],['! Call',rose],['Park','#86bf83']].entries()){
+   const u=L+i*B/5
+   box(u,y+4,9,9,color);text(label,u+14,y+9,white,13,'left',B/5-16)
   }
   y+=26
   const mh=city.map.length*scale
   box(L,y,cols*scale,mh,'#204047')
-  const colour={'=':'#2b3550','+':'#5c6c80','_':'#6b5a4c','w':'#25577b','#':'#16253b','.':'#86bf83'}
+  const colour={'=':'#2b3550','+':'#5c6c80','v':'#5c6c80',':':'#2f384c','_':'#6b5a4c','w':'#25577b','#':'#16253b','G':'#16253b','.':'#86bf83'}
   city.map.forEach((line,j)=>{let run=null,start=0;for(let i=0;i<=line.length;i++){const k=colour[line[i]]||null;if(k!==run){if(run)box(L+start*scale,y+j*scale,(i-start)*scale,scale,run);run=k;start=i}}})
   for(const e of city.ents)if(e.kind==='travel')box(L+e.x*scale-1,y+e.y*scale-1,3,3,'#76cbff')
-  const key=g.reg.all('place').filter(p=>p.kind==='story'||p.id==='flat-home'||['police','dealer','library'].includes(p.kind))
+  const homePlace=g.reg.get('place',v.home.place)
+  const key=g.reg.all('place').filter(p=>p.kind==='story'||['police','dealer','library','arena','school','community','gym'].includes(p.kind))
   // Keep close markers individually selectable even at phone scale.
   const slots=[]
   for(let x=L;x<=L+B-26;x+=26)for(let h=y;h<=y+mh-26;h+=26)slots.push({x,h})
@@ -394,19 +411,23 @@ export function display(ui,c,W,H,time){
    slots.splice(slots.indexOf(best),1)
    button('pin-'+label,label,best.x,best.h,26,26,fn,color,12)
   }
+  if(homePlace)pin(homePlace,'⌂',white,()=>ui.goHome())
   for(const c of calls)pin(g.reg.get('place',c.place),'!'+(calls.length>1?c.id.slice(1):''),rose,()=>ui.phone(c.id))
   key.forEach((p,i)=>pin(p,String(i+1),slate,()=>ui.goZone(p.id)))
   const me=g.travel.street(v.player.pos);if(me)box(L+me.x*scale-3,y+me.y*scale-3,7,7,gold)
   y+=mh+10
   for(const c of calls)row('map-'+c.id,'!  '+clock(c.due)+' · '+c.title+'\n'+g.reg.get('place',c.place).name,()=>ui.phone(c.id),true)
+  if(homePlace)row('home','⌂  Home  ·  '+homePlace.name+'\n'+homePlace.addr+'  ·  '+(t=>t.mode+' ~'+t.min+' min')(g.travel.best(v.player.pos,homePlace.id)),()=>ui.goHome(),true)
   row('bus','Nearest bus stop',()=>ui.busStop())
   key.forEach((p,i)=>row('place-'+p.id,(i+1)+'  '+p.name+'\n'+p.addr+'  ·  '+(t=>t.mode+' ~'+t.min+' min')(g.travel.best(v.player.pos,p.id)),()=>ui.goZone(p.id),p.id===g.travel.placeOf(v.zone.id)?.id))
   cap('AROUND TOWN')
-  for(const p of g.reg.all('place').filter(p=>!key.includes(p)&&p.kind!=='flats'))row('place-'+p.id,p.name+'  ·  '+p.kind+'\n'+p.addr,()=>ui.goZone(p.id))
+  for(const p of g.reg.all('place').filter(p=>!key.includes(p)&&p.kind!=='flats'&&p.kind!=='house'))row('place-'+p.id,p.name+'  ·  '+p.kind+'\n'+p.addr,()=>ui.goZone(p.id))
   break
  }
  case 'help':
   para('Tap the gold objective to walk to your contact. The journal lists other tasks. Tap a person or station to approach and interact.')
+  para('Map → Home walks you home. Your flat is on Lantern Flats floor 2; buy a house from the laptop shop and Home moves there.')
+  para('Your bike and car stay where you leave them: tap the ride button to walk to them and get on, tap again to park. Cars keep to roads, car parks and driveways; a tapped destination drives to the nearest kerb, parks and walks the rest.')
   para('P opens the field phone. B cycles rides outdoors. On a controller, click the right stick for calls or the left stick for rides. Bus jobs still require you to confirm the fare.')
   para('Q or X follows the gold objective. Drag to walk or use WASD, arrows or the left stick. E or A interacts. M opens the map, J the journal, Esc or Start the menu. D-pad moves focus. B goes back. Scroll with a swipe, wheel or Page Up / Down.')
   para('At the SOC console, clock in to skip to 22:00. Use ls to list alerts and open 1 to inspect alert 1. Try logs 1, trace 1 or hash 1 when available. Use tag 1, then open 1 again and respond 1 2 to send option 2.')
@@ -467,6 +488,7 @@ export function display(ui,c,W,H,time){
   }
  }
  toast(start)
+ flash()
 }
 export function attachServices(ui){
  ui.about=()=>{

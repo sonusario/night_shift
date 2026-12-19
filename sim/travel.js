@@ -59,7 +59,13 @@ export function travel(g,W){
    const s=nearestStop(from),p=g.reg.get('place',placeId);if(!s||!p)return Infinity
    return s.d/tilesPerMin(1)+R('busWait')+(Math.abs(p.city.x-s.stop.x)+Math.abs(p.city.y-s.stop.y))/R('busSpeed')
   }
-  return tiles(from,placeId)/tilesPerMin(v?v.avg:1)
+  if(!v||g.s.ride===mode)return tiles(from,placeId)/tilesPerMin(v?v.avg:1)
+  // walk to where the vehicle is parked first
+  const at=W.vehicleAt(mode),a=street(from),p=g.reg.get('place',placeId)
+  if(!at||at.z!=='city'||!a||!p)return tiles(from,placeId)/tilesPerMin(v.avg)
+  const toCar=field(at.x,at.y)[a.y*city().w+a.x],drive=field(p.city.x,p.city.y)[at.y*city().w+at.x]
+  if(toCar<0||drive<0)return Infinity
+  return (toCar+a.inside)/tilesPerMin(1)+(drive+3)/tilesPerMin(v.avg)
  }
  function best(from,placeId,list=modes()){
   let b={mode:'walk',min:Infinity};for(const m of list){const t=eta(from,placeId,m);if(t<b.min)b={mode:m,min:t}}
@@ -71,6 +77,7 @@ export function travel(g,W){
   if(!p||g.s.money<R('travelCost'))return false
   const min=Math.ceil(eta(pl.pos,placeId,'bus'))
   g.s.money-=R('travelCost')
+  if(g.s.ride)W.park('player',pl) // your own ride stays where you got off it
   if(!g.s.shift)g.s.clock.min+=min
   pl.pos={z:'city',x:p.city.x+.5,y:p.city.y+.5};delete pl.path;delete pl.goal;delete pl.walk;delete pl.guard
   g.emit('entered',{id:'player',zone:'city',from:'travel'});g.emit('rode',{place:placeId,min})

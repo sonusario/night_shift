@@ -193,7 +193,7 @@ test('travel: bike beats walking, bus and car reach further, timed jobs fit the 
  g.s.money=1000;g.s.owned.push('car');assert.deepEqual(T.modes(),['walk','bike','car','bus'])
  assert(T.eta(p.pos,far.id,'car')<bike)
  // riding is faster on the street
- const h=game(),q=h.ent('player'),pl=h.reg.get('place','lantern'),run=mode=>{q.pos={z:'city',x:pl.city.x+.5,y:pl.city.y+.5};h.do({t:'ride',mode});const x0=q.pos.x;h.do({t:'walk',dx:1,dy:0});for(let i=0;i<4;i++)h.step(.05);h.do({t:'walk'});return Math.abs(q.pos.x-x0)}
+ const h=game(),q=h.ent('player'),pl=h.reg.get('place','lantern'),run=mode=>{q.pos={z:'city',x:pl.city.x+.5,y:pl.city.y+.5};h.do({t:'ride'});if(mode)h.s.parked[mode]={z:'city',x:pl.city.x,y:pl.city.y};assert.equal(h.do({t:'ride',mode}),true);const x0=q.pos.x;h.do({t:'walk',dx:1,dy:0});for(let i=0;i<4;i++)h.step(.05);h.do({t:'walk'});return Math.abs(q.pos.x-x0)}
  assert(run('bike')>run(null)*1.3,'bike not faster');assert.equal(h.do({t:'ride',mode:'car'}),false)
  // jobs: broke and on a bike they stay close; with a car and money they can be far
  const dist=(money,car)=>{let sum=0;for(let k=0;k<6;k++){const j=game({seed:30+k});j.s.money=money;if(car)j.s.owned.push('car');j.s.clock.min=9*60;const c=j.field.offer();assert(c,'no job');assert(c.eta<=j.reg.rule('callBudget')*.8+1||c.eta===Math.min(...[c.eta]),'eta '+c.eta);assert(c.due-j.s.clock.min>=c.eta,'unreachable job');sum+=j.travel.tiles(j.ent('player').pos,c.place)}return sum}
@@ -251,6 +251,85 @@ test('citizens: daily lives, not saved, back in place after a reload',()=>{
  // talking to one tells you about their day
  const [id,e]=Object.entries(h.s.e).find(([k])=>k.startsWith('cit:'));Object.assign(h.ent('player').pos,{z:e.pos.z,x:e.pos.x+.6,y:e.pos.y})
  h.do({t:'use',id});assert.equal(h.stack.at(-1)?.kind,'dialog');assert(h.stack.at(-1).name)
+})
+
+test('city life: houses with garages and driveways, car parks, racks, community places, a house for sale',()=>{
+ for(const seed of [1,7,23]){
+  const g=game({seed}),z=g.world.zone('city'),m=z.def.map,places=g.reg.all('place')
+  const houses=places.filter(p=>p.kind==='house')
+  assert(houses.length>=8,'houses '+houses.length)
+  for(const k of ['school','gym','arena','community'])assert(places.some(p=>p.kind===k),seed+' no '+k)
+  assert(m.some(r=>r.includes(':')),'no car park');assert((z.def.decor||[]).some(d=>d.kind==='bikerack'),'no bike racks')
+  // every garage reaches a road by driveway
+  const drive=new Set('=_:v'),W=z.w
+  for(const b of z.def.blocks.filter(b=>b.kind==='house')){
+   const gx=b.x+b.garage.x+1,gy=b.face==='up'?b.y-1:b.y+b.h
+   assert(drive.has(m[gy][gx]),'garage without driveway '+b.id)
+   const seen=new Set([gy*W+gx]),q=[[gx,gy]];let road=false
+   while(q.length&&!road){const [x,y]=q.pop();for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=ny*W+nx;if(seen.has(k)||!drive.has(m[ny]?.[nx]))continue;if(m[ny][nx]==='='||m[ny][nx]==='_')road=true;seen.add(k);q.push([nx,ny])}}
+   assert(road,'driveway not joined to a road '+b.id)
+  }
+  // houses are private except the one for sale
+  const locks=z.def.locks.filter(l=>l.need.startsWith('unit:'))
+  assert(locks.length>=houses.length-1,'houses unlocked');assert(houses.some(p=>p.id==='myhouse'))
+  assert(g.reg.all('cit').some(c=>c.car),'nobody drives')
+ }
+})
+
+test('fastest paths: cars keep to roads, bikes prefer them, tapping a far place by car parks at the kerb',()=>{
+ const g=game(),W=g.world,z=W.zone('city'),m=z.def.map,p=g.ent('player'),only=g.reg.rule('vehicles').car.only
+ const lantern=g.reg.get('place','lantern'),far=g.reg.get('place','testing')
+ const a=W.nearestTile('city',lantern.city.x,lantern.city.y,c=>only.includes(c)),b=W.nearestTile('city',far.city.x,far.city.y,c=>only.includes(c))
+ const car=W.path('city',a.x+.5,a.y+.5,b.x+.5,b.y+.5,false,false,'car');assert(car,'no road route')
+ const cells=[];for(let i=1;i<car.length;i++){const [ax,ay]=car[i-1],[bx,by]=car[i],n=Math.ceil(Math.hypot(bx-ax,by-ay)*4);for(let k=0;k<=n;k++)cells.push(m[Math.floor(ay+(by-ay)*k/n)][Math.floor(ax+(bx-ax)*k/n)])}
+ assert(cells.every(c=>only.includes(c)),'car left the road: '+[...new Set(cells)].join(''))
+ const bike=W.path('city',lantern.city.x+.5,lantern.city.y+.5,far.city.x+.5,far.city.y+.5,false,false,'bike')
+ const grass=t=>{let n=0,all=0;for(let i=1;i<t.length;i++){const [ax,ay]=t[i-1],[bx,by]=t[i],k=Math.ceil(Math.hypot(bx-ax,by-ay)*2);for(let j=0;j<k;j++){all++;if(',.'.includes(m[Math.floor(ay+(by-ay)*j/k)][Math.floor(ax+(bx-ax)*j/k)]))n++}}return n/all}
+ assert(grass(bike)<.15,'bike route over grass '+grass(bike))
+ // drive across town: the car parks on a drivable tile and you walk the last steps
+ g.s.owned.push('car');g.s.parked.car=W.nearestTile('city',lantern.city.x,lantern.city.y,c=>only.includes(c))
+ p.pos={z:'city',x:g.s.parked.car.x+.5,y:g.s.parked.car.y+.5};assert.equal(g.do({t:'ride',mode:'car'}),true)
+ assert(g.do({t:'walkTo',z:'testing',x:far.city.x,y:far.city.y}))
+ for(let i=0;i<4000&&p.pos.z!=='testing';i++)g.step(.05)
+ assert.equal(p.pos.z,'testing','did not arrive');assert.equal(g.s.ride,null)
+ const pk=g.s.parked.car;assert(only.includes(m[pk.y][pk.x]),'parked off road')
+ const kerb=W.nearestTile('city',far.city.x,far.city.y,c=>only.includes(c));assert(Math.hypot(pk.x-kerb.x,pk.y-kerb.y)<3,'parked away from the nearest kerb '+JSON.stringify([pk,kerb,far.city]))
+})
+
+test('parked vehicles: you walk to your bike to ride it; going indoors parks it in a rack',()=>{
+ const g=game(),p=g.ent('player'),W=g.world,home=g.reg.get('place','flat-home')
+ p.pos={z:'city',x:home.city.x+.5,y:home.city.y+.5}
+ const lantern=g.reg.get('place','lantern');g.s.parked.bike={z:'city',x:lantern.city.x,y:lantern.city.y}
+ const r=g.do({t:'ride',mode:'bike'});assert(r?.far,'rode a bike that is across town')
+ p.pos={z:'city',x:lantern.city.x+1.2,y:lantern.city.y+.5};assert.equal(g.do({t:'ride',mode:'bike'}),true);assert.equal(g.s.ride,'bike')
+ assert(g.do({t:'walkTo',z:'lantern',x:10,y:9}));for(let i=0;i<400&&p.pos.z!=='lantern';i++)g.step(.05)
+ assert.equal(p.pos.z,'lantern');assert.equal(g.s.ride,null);assert.equal(g.s.parked.bike.z,'city')
+})
+
+test('traffic: buses run their routes, drivers drive, a bumped citizen goes back to their spot',()=>{
+ const g=game(),bus=Object.entries(g.s.e).find(([k])=>k.startsWith('veh:'))[1],at={...bus.pos}
+ for(let i=0;i<120;i++)g.step(.1)
+ assert(Math.hypot(bus.pos.x-at.x,bus.pos.y-at.y)>2,'bus did not move')
+ g.s.clock.min=7*60+30;let drove=false
+ for(let i=0;i<1500&&!drove;i++){g.step(.2);drove=Object.values(g.s.e).some(e=>e.cit&&e.driving)}
+ assert(drove,'nobody drove to work')
+ assert(!/"(veh|car):/.test(g.save()))
+ // a citizen standing at their spot, pushed aside, returns once you walk off
+ const h=game(),[id,c]=Object.entries(h.s.e).find(([k,e])=>k.startsWith('cit:')&&!e.path?.length&&e.spot&&e.pos.z!=='city')
+ const spot={...c.spot};c.pos.x+=.6;h.ent('player').pos={z:'city',x:5.5,y:5.5}
+ for(let i=0;i<40;i++)h.step(.1)
+ assert(Math.hypot(c.pos.x-spot.x,c.pos.y-spot.y)<.25,'citizen did not return '+id)
+})
+
+test('home: the flat until you buy the house, then the house; TV shows ask their card once',()=>{
+ const g=game();assert.deepEqual(g.home(),{place:'flat-home',zone:'home'})
+ g.s.owned.push('house');assert.deepEqual(g.home(),{place:'myhouse',zone:'myhouse'})
+ assert(g.world.route('city','myhouse'),'your house has no door')
+ const tv=Object.entries(g.s.e).find(([,e])=>e.use?.kind==='tv');assert(tv,'no TV in town')
+ Object.assign(g.ent('player').pos,{z:tv[1].pos.z,x:tv[1].pos.x+.6,y:tv[1].pos.y})
+ g.do({t:'use',id:tv[0]});const a=g.stack.at(-1);assert.equal(a.kind,'dialog');assert(a.name&&a.lines.length)
+ while(g.stack.at(-1)?.kind==='dialog')g.do({t:'next'})
+ assert.equal(g.stack.at(-1)?.kind,'ask','first watch asks the card')
 })
 
 test('legacy save: lantern.v2 study progress carries over by card order',()=>{
