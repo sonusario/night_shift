@@ -134,6 +134,15 @@ export function portrait(c,id,x,y,k,dir=2,walk=0,role=''){
  sprite(c,'p|'+id+'|'+dir+'|'+walk+'|'+role,-9,-24,18,26,cc=>person(cc,id,dir,walk,role))
  c.restore()
 }
+// Per-direction sprite slots. Every oriented kind has eight slots, one per facing
+// (0 east, then clockwise: 2 south, 4 west, 6 north). An empty slot uses the
+// generated drawing for that direction; fill one to give that direction its own
+// art, e.g. ORIENT.bike[3]=(c,o)=>{...}. Slots draw in local art units (16 per tile)
+// with the same origin as the generated art, and are baked into the 2× cache.
+export const ORIENT={person:Array(8).fill(null),bike:Array(8).fill(null),car:Array(8).fill(null),bus:Array(8).fill(null)}
+const FLEE=new Map()
+const hashXY=(x,y,z)=>{let h=(x*374761393+y*668265263+z*2147483647)|0;h=(h^(h>>>13))*1274126177|0;return (h^(h>>>16))>>>0}
+export const face8=(dx,dy)=>((Math.round(Math.atan2(dy,dx)/(Math.PI/4))%8)+8)%8
 // Facing is one of eight directions: 0 east, then clockwise (2 south, 4 west, 6 north).
 // Five views are drawn (front, front three-quarter, profile, back three-quarter,
 // back) and the west-leaning ones are mirrors of the east-leaning ones.
@@ -141,6 +150,7 @@ const VIEW=['side','fdiag','front','fdiag','side','bdiag','back','bdiag']
 function person(c,id,dir,walk,role){
  const [skin,hair,coat]=typeof id==='string'&&id.startsWith('p:')?id.slice(2).split(','):cast[id]||cast.player
  const f=((dir%8)+8)%8,view=VIEW[f],back=view==='back'||view==='bdiag'
+ if(ORIENT.person[f])return ORIENT.person[f](c,{id,walk,role,skin,hair,coat})
  c.save()
  const r=(x,y,w,h,a)=>{c.fillStyle=a;c.fillRect(x,y,w,h)}
  r(-6,-2,12,2,'#0b13287a')
@@ -320,13 +330,14 @@ export function scene(c,v,W,H,t,moving,dir,target){
    // soft dithered edges where grass meets a hard surface; snow in winter
    if(a===','||a==='.'){
     const hard=c2=>'+=v:_'.includes(c2||'#')
-    if(hard(z.map[y-1]?.[x]))dfill(c,0,0,16,3,'#8696a7',6)
-    if(hard(z.map[y+1]?.[x]))dfill(c,0,13,16,3,'#8696a7',6)
-    if(hard(z.map[y]?.[x-1]))dfill(c,0,0,3,16,'#8696a7',6)
-    if(hard(z.map[y]?.[x+1]))dfill(c,13,0,3,16,'#8696a7',6)
-    if(season==='winter'){dfill(c,0,0,16,16,'#eef4ff',9);if(n%3===0)rect(n,n%5+4,2,1,'#ffffff')}
+    if(season==='winter'){rect(0,0,16,16,'#dbe5ef');if(n%3===0)rect(n,n%5+4,2,1,'#ffffff');if(n%4===1)rect(n+2,9,1,2,'#7f9a86')}
+    // dithering is for edges only: a soft two-pixel seam where grass meets a hard surface
+    if(hard(z.map[y-1]?.[x]))dfill(c,0,0,16,2,'#8696a7',6)
+    if(hard(z.map[y+1]?.[x]))dfill(c,0,14,16,2,'#8696a7',6)
+    if(hard(z.map[y]?.[x-1]))dfill(c,0,0,2,16,'#8696a7',6)
+    if(hard(z.map[y]?.[x+1]))dfill(c,14,0,2,16,'#8696a7',6)
    }else if(a==='w'){
-    for(const [dx,dy,rx,ry,rw,rh] of [[0,-1,0,0,16,3],[0,1,0,13,16,3]])if('w_'.indexOf(z.map[y+dy]?.[x+dx]??'w')<0)dfill(c,rx,ry,rw,rh,'#9fd3e0',5)
+    for(const [dx,dy,rx,ry,rw,rh] of [[0,-1,0,0,16,2],[0,1,0,14,16,2]])if('w_'.indexOf(z.map[y+dy]?.[x+dx]??'w')<0)dfill(c,rx,ry,rw,rh,'#9fd3e0',5)
    }
    return
   }
@@ -365,7 +376,7 @@ export function scene(c,v,W,H,t,moving,dir,target){
   const dfill=(cc,x,y,w,h,col,l)=>D0(cc,X(x),Y(y),span(X,x,w),span(Y,y,h),col,l)
   const glow=(x,y,r,col)=>G0(X(x),Y(y),r*Math.min(sx,sy),col)
   const [title,color,light]=b.paint||paint[b.id]||['','#4a5670',snow]
-  dfill(c,-4,4,120,98,'#071328',6);box(0,-4,112,100,color)
+  rect(-4,4,120,98,'#07132866');box(0,-4,112,100,color)
   box(2,-4,108,27,'#303d5a');rect(5,0,102,2,light)
   for(const j of [6,70,85]){box(j,6,13,10,'#647797');rect(j+2,9,9,2,ink)}
   for(const a of [5,27,67,89]){
@@ -462,7 +473,7 @@ export function scene(c,v,W,H,t,moving,dir,target){
  // A house in tile units: roof, front wall with the door, an attached garage.
  function house(b){
   const w=b.w*16,h=b.h*16,up=b.face==='up',roof=b.roof||'#a9524d',wall='#d8c7a6',dx=b.door.x*16,gx=b.garage.x*16
-  dfill(c,-3,6,w+6,h,'#071328',6)
+  R0(-3,6,w+6,h,'#07132866')
   const base=gx===0?48:0,bw=w-48,front=up?0:h-31,tiles=up?32:-6
   // Separate roof spans make the garage and the residential entrance legible
   // on both sides of the street. The door stays at its actual portal.
@@ -471,7 +482,7 @@ export function scene(c,v,W,H,t,moving,dir,target){
    rect(1,tiles+3+i*5,w-2,1,'#00000038')
    for(let u=3+i%2*6;u<w-1;u+=12)rect(u,tiles+4+i*5,1,4,'#00000022')
   }
-  dfill(c,1,tiles+1,w-2,22,ink,4);rect(1,tiles+22,w-2,3,'#ffffff48')
+  rect(1,tiles+1,w-2,21,'#10172938');rect(1,tiles+22,w-2,3,'#ffffff48')
   box(gx,tiles,48,54,'#485069')
   for(let i=3;i<48;i+=5)rect(gx+i,tiles+2,1,49,'#ffffff30')
   box(base+4,tiles-5,10,15,'#994e3a');box(base+3,tiles-6,12,5,'#c6a789')
@@ -493,8 +504,9 @@ export function scene(c,v,W,H,t,moving,dir,target){
  // Eight headings. Straight ones use the drawn side and top views; diagonals turn
  // the top view so a car always points where it is going.
  function vehicle(kind,d,color){
-  const f=((Math.round(Math.atan2(d[1]||0,d[0]||0)/(Math.PI/4))%8)+8)%8,key='v|'+kind+'|'+f+'|'+color+'|'+dark
-  if(f%2)baked(key,-3,-19,22,54,()=>carBody(kind,[0,1],color),(f*45-90)*Math.PI/180,8,8)
+  const f=face8(d[0]||0,d[1]||0),key='v|'+kind+'|'+f+'|'+color+'|'+dark
+  if(ORIENT[kind]?.[f])baked(key,-22,-22,62,58,()=>ORIENT[kind][f](c,{color,dark}))
+  else if(f%2)baked(key,-3,-19,22,54,()=>carBody(kind,[0,1],color),(f*45-90)*Math.PI/180,8,8)
   else baked(key,-22,-22,62,58,()=>carBody(kind,[[1,0],[0,1],[-1,0],[0,-1]][f/2],color))
  }
  function carBody(kind,d,color){
@@ -533,16 +545,27 @@ export function scene(c,v,W,H,t,moving,dir,target){
   if(dark)glow(vert?8:bus?33:21,vert?(bus?32:21):7,10,'#fff0b250')
   c.restore()
  }
- function bike(parked=false){
-  const spin=!parked&&Math.floor(t*8)%2
-  baked('k|'+parked+'|'+spin,-4,2,22,16,()=>bikeArt(parked))
+ function bike(parked=false,dir=0){
+  const spin=!parked&&Math.floor(t*8)%2,f=((dir%8)+8)%8
+  baked('k|'+parked+'|'+spin+'|'+f,-4,-2,24,22,()=>ORIENT.bike[f]?ORIENT.bike[f](c,{parked,spin}):bikeArt(spin,f))
  }
- function bikeArt(parked){
-  for(const x of [-2,11]){
-   box(x,8,8,8,'#8099aa');rect(x+2,10,4,4,ink);rect(x+3,11,2,2,snow)
-  }
-  rect(2,11,8,2,red);rect(5,7,9,2,red);rect(12,5,2,7,gold);rect(11,4,5,1,ink)
-  rect(7,11,3,2,!parked&&Math.floor(t*8)%2?gold:ink)
+ // A bike seen from any of eight directions: the wheelbase turns with the facing and
+ // is foreshortened vertically, wheels are round in profile and thin head-on, the far
+ // wheel is drawn first and the near one last.
+ function bikeArt(spin,f){
+  const a=f*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a),ux=Math.round(dx*5),uy=Math.round(dy*3)
+  const fw=[8+ux,11+uy],bw=[8-ux,11-uy],ww=Math.max(3,Math.round(Math.abs(dx)*7))
+  const wheel=([x,y])=>{const l=Math.round(x-ww/2);box(l,y-3,ww,7,'#8099aa');if(ww>4)rect(l+2,y-1,ww-4,3,ink),rect(l+Math.floor(ww/2),y,1,1,snow)}
+  const [far,near]=fw[1]<bw[1]||(fw[1]===bw[1]&&f===4)?[fw,bw]:[bw,fw]
+  wheel(far)
+  for(let i=0;i<=6;i++){const x=Math.round(bw[0]+(fw[0]-bw[0])*i/6),y=Math.round(bw[1]-3+(fw[1]-bw[1])*i/6);rect(x-1,y,2,2,red)}
+  const sx=Math.round(bw[0]+(fw[0]-bw[0])*.3),sy=Math.round(bw[1]+(fw[1]-bw[1])*.3)-6
+  rect(sx,sy+1,1,3,ink);rect(sx-2,sy,4,2,ink)
+  const hx=fw[0],hy=fw[1]-7
+  rect(hx-1,hy+1,2,4,gold)
+  for(let i=-3;i<=3;i++)rect(hx+Math.round(-dy*i),hy+Math.round(dx*i*.4),1,1,ink)
+  wheel(near)
+  rect(7,9,3,2,spin?gold:ink)
  }
  const MOVING=new Set(['pc','treadmill','tv','rack'])
  function prop(a,live){
@@ -551,7 +574,7 @@ export function scene(c,v,W,H,t,moving,dir,target){
   baked('o|'+a+'|'+live+'|'+season+'|'+dark+'|'+lit,-8,-24,32,40,()=>propArt(a,live))
  }
  function propArt(a,live){
-  dfill(c,0,10,16,5,'#0e192c',7)
+  rect(1,11,14,4,'#0e192c55')
   if(a==='pc'){
    box(0,-6,16,14,'#344260');rect(2,-4,12,9,live?'#114e56':'#15293f')
    for(let i=0;i<3;i++)rect(3,-3+i*2,live?(i*5+Math.floor(t*4))%7+3:8-i*2,1,live?mint:'#527090')
@@ -596,9 +619,11 @@ export function scene(c,v,W,H,t,moving,dir,target){
    box(4,3,8,10,a==='tree'?'#79463b':'#d06e4e')
    const d=a==='tree'?10:5
    for(const [x,y,l] of [[0,1,'#123640'],[-3,-2,'#176358'],[3,-4,'#278369'],[0,-8,'#4abb78']]){
-    rect(8+x-d,7+y-d*2,2*d,d+4,l);rect(6+x-d,9+y-d*2,3,2,'#abfe9966')
+    const L=8+x-d,T=7+y-d*2
+    rect(L,T,2*d,d+4,l);rect(6+x-d,9+y-d*2,3,2,'#abfe9966')
+    // snow settles on the top of each clump, thicker in the middle
+    if(season==='winter'){rect(L+2,T,2*d-4,2,'#f4f8ff');rect(L+4,T+2,2*d-8,1,'#dbe5ef');rect(L+1,T+1,1,1,'#f4f8ff');rect(L+2*d-2,T+1,1,1,'#f4f8ff')}
    }
-   if(a==='tree'&&season==='winter'){rect(-1,-12,18,3,'#eef4ff');dfill(c,-2,-9,20,6,'#eef4ff',6)}
    if(a==='tree'&&season==='spring')for(let i=0;i<6;i++)rect(1+(i*7)%14,-11+i*3,2,2,'#f5a3c7')
   }else if(a==='car'){box(-5,0,26,13,'#ee785f');box(0,-4,16,9,'#427ca1');rect(7,-3,2,7,ink);rect(2,-2,4,1,sky);rect(-3,6,22,1,'#ffb080')
    for(const x of [-3,13]){box(x,9,6,6,'#9aa6ba');rect(x+2,11,2,2,ink)}
@@ -693,7 +718,6 @@ export function scene(c,v,W,H,t,moving,dir,target){
  for(const e of v.ents)if(e.use?.kind==='travel')layers.push([e.pos.y,()=>local(e.pos.x-.5,e.pos.y-.5,()=>prop('stop'))])
  const riding=out&&v.ride
  const heading=[Math.round(Math.cos(dir*Math.PI/4)),Math.round(Math.sin(dir*Math.PI/4))]
- const face8=(dx,dy)=>((Math.round(Math.atan2(dy,dx)/(Math.PI/4))%8)+8)%8
  for(const e of v.ents){
   if(e.veh){layers.push([e.pos.y+.3,()=>local(e.pos.x-.5,e.pos.y-.5,()=>vehicle('bus',e.dir||[1,0]))]);continue}
   if(e.parked){layers.push([e.pos.y+.3,()=>local(e.pos.x-.5,e.pos.y-.5,()=>vehicle('car',[1,0],e.carColor))]);continue}
@@ -707,15 +731,55 @@ export function scene(c,v,W,H,t,moving,dir,target){
    const cycle=me?riding==='bike':e.bike&&walking&&out
    const facing=me?dir:e.path?.length?face8(e.path[0][0]-e.pos.x,e.path[0][1]-e.pos.y):(e.face??2)
    portrait(c,e.npc||e.look,x,snap(y+tile*(cycle?.12:.33)),k,facing,walking?(Math.floor(t*9)%2?1:-1):0,e.role)
-   if(cycle)local(e.pos.x-.5,e.pos.y-.5,bike)
+   if(cycle)local(e.pos.x-.5,e.pos.y-.5,()=>bike(false,facing))
   }])
  }
  layers.sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]())
  for(const r of closed)local(r.x,r.y,()=>{
   const w=r.w*16,h=r.h*16
-  rect(0,0,w,h,'#141b2e');dfill(c,0,0,w,h,'#222c45',5)
+  rect(0,0,w,h,'#181f34')
   rect(0,0,w,1,'#34405e');rect(0,h-1,w,1,'#0b1020')
  },r.w+1,r.h+1)
+ if(out&&!dark)birds()
+ // Birds, by day: a few peck on grass and take off when you come near, and now
+ // and then a flock crosses the sky. Decoration only, nothing is saved.
+ function birds(){
+  const hour=Math.floor(v.clock/60);if(FLEE.size>300)FLEE.clear()
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const ch=z.map[y][x];if(ch!==','&&ch!=='.')continue
+   const h=hashXY(x,y,hour);if(h%41)continue
+   const key=z.id+'|'+x+'|'+y+'|'+hour,fx=(h>>8)%9+3,fy=(h>>12)%8+5,pigeon=h&64,flip=h&128
+   let fl=FLEE.get(key)
+   const near=Math.hypot(p.x-(x+fx/16),p.y-(y+fy/16))<2.2
+   if(!fl&&near)FLEE.set(key,fl={at:t,dx:Math.sign(x+.5-p.x)||1})
+   if(fl&&t-fl.at>25&&!near){FLEE.delete(key);fl=null}
+   const body=pigeon?'#8c93a3':'#6b5240',wing=pigeon?'#a9b0be':'#8a6a50'
+   if(!fl){
+    const peck=Math.floor(t*2.5+(h&7))%5===0
+    local(x,y,()=>{c.save();c.translate(fx,fy);if(flip){c.translate(6,0);c.scale(-1,1)}
+     rect(0,0,4,3,body);rect(1,0,2,1,wing);rect(1,3,1,1,ink);rect(3,3,1,1,ink)
+     if(peck){rect(3,1,2,2,body);rect(5,2,1,1,gold)}else{rect(3,-1,2,2,body);rect(4,-1,1,1,ink);rect(5,0,1,1,gold)}
+     c.restore()},1,1)
+   }else if(t-fl.at<3){
+    const u=t-fl.at,up=Math.floor(t*12)%2
+    local(x+fl.dx*u*3.5,y-u*2.6,()=>{c.save();c.translate(fx,fy)
+     rect(0,1,3,2,body);rect(fl.dx>0?3:-1,0,1,1,body)
+     if(up){rect(-2,-1,3,1,wing);rect(2,-1,3,1,wing)}else{rect(-2,2,3,1,wing);rect(2,2,3,1,wing)}
+     c.restore()},1,1)
+   }
+  }
+  // a flock crosses the view now and then
+  const win=Math.floor(t/30),fh=hashXY(win,7,3)
+  if(fh%3===0)return
+  const u=(t%30)/9;if(u>1)return
+  const fromLeft=fh&1,n=4+(fh>>3)%3,baseY=60+((fh>>5)%Math.max(1,Math.floor((H-200)/2)))
+  for(let i=0;i<n;i++){
+   const bx=snap(fromLeft?-40+u*(W+80)-i*14:W+40-u*(W+80)+i*14),by=snap(baseY+Math.abs(i-n/2)*10+Math.sin(t*3+i)*3)
+   const up=Math.floor(t*8+i)%2,s=Math.max(2,Math.round(k))
+   rect(bx,by,s,s,'#2a3346')
+   if(up){rect(bx-2*s,by-s,2*s,s,'#2a3346');rect(bx+s,by-s,2*s,s,'#2a3346')}else{rect(bx-2*s,by+s,2*s,s,'#2a3346');rect(bx+s,by+s,2*s,s,'#2a3346')}
+  }
+ }
  if(dark){
   // night: a wash, then pools of lamplight on top
   // a flat wash: a full-screen dither reads as a screen door over everything

@@ -7,7 +7,9 @@ const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:f
 const ui=controller({getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},matchMedia('(pointer:coarse)').matches)
 let width,height,last
 function size(){
- const ratio=Math.min(2,devicePixelRatio||1)
+ // the full device ratio (up to 3): a scaled-down canvas would be resampled by the
+ // browser and fine pixels would shimmer as the camera moves
+ const ratio=Math.min(3,devicePixelRatio||1)
  width=canvas.clientWidth;height=canvas.clientHeight
  canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio)
  ctx.setTransform(ratio,0,0,ratio,0,0)
@@ -22,8 +24,16 @@ function clear(){
 document.addEventListener('visibilitychange',()=>{clear();visibility(document.hidden)})
 addEventListener('pagehide',clear)
 addEventListener('blur',clear)
+// F11 (or Menu → Full screen) puts the game canvas's page in full screen
+ui.isFullscreen=()=>!!document.fullscreenElement
+ui.fullscreen=()=>{
+ if(document.fullscreenElement)document.exitFullscreen?.()
+ else document.documentElement.requestFullscreen?.({navigationUI:'hide'}).catch(()=>{})
+}
 addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return
+ if(e.key==='F11'){e.preventDefault();ui.fullscreen();return}
+ if(/^F\d+$/.test(e.key))return
  e.preventDefault()
  if(e.repeat&&!['Backspace','PageUp','PageDown'].includes(e.key)&&!e.key.startsWith('Arrow'))return
  unlock();ui.key(e.key)
