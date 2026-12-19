@@ -62,7 +62,7 @@ export function display(ui,c,W,H,time){
  const heading=task?.blocked?'Retake after shift':task?.do==='shift'?(v.shift?v.shift.open+' open  /  '+v.focus+' focus':'Clock in at Lantern'):task?.title
  // Keep the pad under a held thumb when a call arrives or expires.
  ui.padArea=null
- if(!ui.page&&!a&&ui.touch&&g.s.settings.pad==='dpad'){
+ if(!ui.page&&!a&&ui.touch&&g.s.settings.pad!=='drag'){
   const s=Math.min(46,Math.floor((H-62-60-56)/3),Math.floor((W-24)/4))
   ui.padArea=ui.stick?.area||{x:8+s*1.5,y:H-62-60-s*1.5,s}
  }
@@ -94,7 +94,7 @@ export function display(ui,c,W,H,time){
    hit('phone',6,y-52,w,45,()=>ui.phone(call.id))
   }
   if(v.zone.outdoor&&v.rides.length){
-   const label=v.ride?(g.world.carried(v.ride)?'FOLD':'PARK'):ui.mount?'CANCEL':v.rides.length>1?'RIDES':'BIKE'
+   const label=(ui.touch?'':'B · ')+(v.ride?(g.world.carried(v.ride)?'FOLD':'PARK'):ui.mount?'CANCEL':v.rides.length>1?'RIDES':'BIKE')
    button('ride',label,W-80,y-52,75,44,()=>ui.ride(),v.ride?gold:slate)
   }
   const nearby=ui.near()
@@ -331,7 +331,8 @@ export function display(ui,c,W,H,time){
   row('sound','Sound mixer  ·  '+(g.s.settings.mute?'muted':'on'),()=>menu('sound'))
   row('save','Save  /  import  /  reset',()=>menu('save'))
   row('about','About  /  updates',()=>ui.about())
-  row('pad','Touch controls  ·  '+(g.s.settings.pad==='dpad'?'8-way pad':'drag to walk'),()=>{g.s.settings.pad=g.s.settings.pad==='dpad'?'drag':'dpad';ui.save()})
+  row('pad','Touch controls  ·  '+(g.s.settings.pad!=='drag'?'8-way pad':'drag to walk'),()=>{g.s.settings.pad=g.s.settings.pad!=='drag'?'drag':'dpad';ui.save()})
+  if(ui.fullscreen)row('fullscreen',(ui.isFullscreen?.()?'Leave full screen':'Full screen')+(ui.touch?'':'  ·  F11'),()=>ui.fullscreen())
   if(g.s.settings.debug)row('debug','Debug  ·  jump anywhere',()=>menu('debug'))
   break
  case 'debug':{

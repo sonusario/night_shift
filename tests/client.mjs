@@ -327,7 +327,10 @@ ui.track(goal);for(let i=0;i<40&&!ui.g.s.ride;i++)frame()
 const far=ui.g.ent('player').goal
 assert.equal(ui.g.s.ride,'bike','golden path did not take the folding bike')
 assert(far,'route dropped after mounting')
-ui.g.s.settings.pad='dpad';ui.touch=true;frame()
+delete ui.g.s.settings.pad;ui.touch=true;frame()
+assert(ui.padArea,'8-way pad is not the touch default')
+ui.touch=false;{const said=[];ui.frame({...ctx,fillText:t=>said.push(t)},1280,720,time,0);assert(said.some(t=>/^B · (BIKE|FOLD|PARK|RIDES)/.test(t)),'ride button lacks its key')}
+ui.touch=true;frame()
 assert(ui.padArea,'8-way pad not drawn')
 console.log('ok golden path bike and 8-way pad')
 
