@@ -34,10 +34,21 @@ canvas.addEventListener('pointerdown',e=>{
  if(e.pointerType==='touch'&&!ui.touch){ui.touch=true;ui.keys=true}
  canvas.setPointerCapture(e.pointerId)
  pointer={pane:ui.pane,selected:ui.sel,x:e.clientX,y:e.clientY,last:e.clientY,id:e.pointerId,screen:ui.page||ui.g.stack.at(-1)}
+ if(!pointer.screen&&pad(e.clientX,e.clientY,true))pointer.pad=pointer.drag=true
 })
+// the 8-way pad: the direction from its centre, snapped to eight ways
+function pad(x,y,start){
+ const a=ui.padArea;if(!a)return false
+ const dx=x-a.x,dy=y-a.y
+ if(start&&(Math.abs(dx)>a.s*1.5||Math.abs(dy)>a.s*1.5))return false
+ if(Math.hypot(dx,dy)<a.s*.3){ui.stick={x:a.x,y:a.y,dx:0,dy:0,pad:true};return true}
+ const k=Math.round(Math.atan2(dy,dx)/(Math.PI/4)),u=Math.round(Math.cos(k*Math.PI/4)),v=Math.round(Math.sin(k*Math.PI/4)),n=Math.hypot(u,v)
+ ui.stick={x:a.x,y:a.y,dx:u/n,dy:v/n,pad:true};return true
+}
 canvas.addEventListener('pointermove',e=>{
  if(!pointer||pointer.id!==e.pointerId)return
  const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y,n=Math.hypot(dx,dy)
+ if(pointer.pad){pad(e.clientX,e.clientY);return}
  if(n>8)pointer.drag=true
  if(!pointer.drag)return
  if(pointer.screen)ui.scrollBy(pointer.last-e.clientY)

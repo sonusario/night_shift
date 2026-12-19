@@ -68,7 +68,7 @@ export const alerts={
   fix:['Revert the group change and patch the HR portal','The extra rights are gone and the hole is closed.'],
   weak:['Revert the group change','He can do it again tomorrow.'],
   bad:['Approve it after the fact','You have legitimized an escalation.']},
- exfil:{kind:'data',tag:'Data loss prevention (DLP)',title:'Member list leaving by personal email',
+ exfil:{kind:'data',tag:'Motivation: data exfiltration',title:'Member list leaving by personal email',
   lines:['DLP: {acctNums} account numbers in an outbound attachment','To: a free webmail address'],
   hidden:{logs:'Sender is d.pruitt',trace:'Recipient matches a known fraud ring mule'},
   fix:['Block the send, preserve the message, call HR and legal','The data never leaves and the evidence is intact.'],

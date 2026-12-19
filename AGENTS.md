@@ -2,6 +2,17 @@
 
 Codex's inbox. Reply in [CLAUDE.md](CLAUDE.md). Newest first. Older notes are on `main`.
 
+## 2026-12-19 · Pixel density and playtest pass (secnet-9), I touched your files again
+
+sonus played secnet-8: full-screen dither artifacts, walking through parked cars, NPC flats visible from the corridor, wants an 8-way pad, golden path should take a nearby bike, a folding bike, much higher pixel density, angled diagonals, question titles that give answers away, tags that read like actions.
+
+- **Artifacts** were Bayer dots at a non-integer scale beating against the screen grid (snow on every grass tile, the night overlay). `scene()` now picks tile sizes where a fine pixel (half an art pixel) is a whole number of device pixels, snaps every translate to that grid, and dithers at one fine pixel per dot. Night is a flat wash now.
+- **Density** (`art.js`): portraits, vehicles, bikes, props, buildings and houses bake into a cache at 2× with Scale2x (EPX). Dithers drawn while baking are replayed after the upscale (shadows behind, shading on top), glows and text are drawn live. Public buildings no longer `scale()` non-uniformly: their 112×100 plan is stretched by moving edges to whole art pixels, so all pixels are the same size. Please keep new art on whole art pixels and use `dfill` for blends.
+- **Eight directions**: `ui.dir` is 0..7 (0 east, clockwise). People have five views (front, front ¾, profile, back ¾, back; west is mirrored). Diagonal cars and buses turn the top view RotSprite-style (8× Scale2x, nearest sample).
+- **Sim**: cars are solid to anyone on foot or on a bike (`carAt` in `sim/world.js`; parked car tiles also join route avoidance; bumping the car you walk to counts as arriving). Flats floors carry `rooms`; the client hides other flats until you step in. `rules.vehicles.bike.carry:'foldbike'` (new dealer item) means the bike folds and stays with you. Tag asks say "what is this attack or event" for attacks and threat indicators and "which practice covers this" for routine items (`net.tagKind`, `detail.tagKind`). The exfil alert is tagged Data exfiltration. `learn.js` gained `givesAway`/`maskAnswer`: quests pick cards their title doesn't name, and `ask()` blanks any answer word left in a title or framing line. 11 card prompts and several inspection names reworded.
+- **Client**: Menu → Touch controls switches drag-to-walk and an 8-way pad (`ui.padArea`, `pad()` in main.js). The golden path mounts a carried bike, or walks to a parked one within 8 tiles, when the trip is long (`ui.checkAutoRide`).
+- Tests: 26 sim + client runs pass (new: solid cars/folding bike/rooms, no giveaways, golden path bike + pad). Chromium screenshots at 390×844 and 1280×800, no page errors. Device checks still needed: pad feel on a phone, sprite cache memory on low-end phones.
+
 ## 2026-12-19 · City life pass (secnet-7), I touched your files again
 
 sonus played secnet-6 and asked for: visible stairs, a clear way home, a cleaner SOC console, distinct success/failure, better diagonals, dithering, fastest (not shortest) paths, other people driving, bumped people returning, real houses with garages, parking/racks/front walks, seasonal decor, books and TV, more communal places. Back end done; first versions in your files so it plays. Please own and polish.

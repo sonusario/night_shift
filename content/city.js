@@ -298,7 +298,7 @@ function generate(seed){
    // [#][unit×cols][#][stair][#][unit×cols][#], each unit 4 wide with a wall between
    const segs=[];for(let c=0;c<cols;c++)segs.push('u');segs.push('s');for(let c=0;c<cols;c++)segs.push('u')
    const Wd=3+10*cols,rows=Array.from({length:11},()=>Array(Wd).fill('#'))
-   const locks=[],place=[],top=f===Math.max(n,mine?2:0)-1
+   const locks=[],place=[],rooms=[],top=f===Math.max(n,mine?2:0)-1
    let x=1,ui=0;const doorsTop=[],doorsBot=[]
    for(const sg of segs){
     if(sg==='s'){
@@ -315,6 +315,7 @@ function generate(seed){
      rows[py][x]='B';rows[py][x+3]=pick(r,['s','k','T','p'])
      rows[dy][dx]='L';(half==='top'?doorsTop:doorsBot).push({unit,dx})
      unit.spot={x:x+1,y:half==='top'?2:8};unit.door={x:dx,y:dy}
+     rooms.push({x,y:yy[0],w:4,h:yy.length,unit:unit.id})
      units.push(unit)
     }
     x+=5
@@ -323,7 +324,7 @@ function generate(seed){
    // corridor plants at the ends
    rows[5][1]='p'
    for(const {unit} of [...doorsTop,...doorsBot])locks.push({need:'unit:'+unit.id,label:'Flat '+unit.num+' (residents only)',card:'Physical security'})
-   plan({id,name:name+(n>1||mine?' · floor '+(f+1):''),kind:'flats',plan:rows.map(r=>r.join('')),locks,place,stairs:f?(f===1?b.id:b.id+'-'+f):null,up:top?null:b.id+'-'+(f+2),building:b.id})
+   plan({id,name:name+(n>1||mine?' · floor '+(f+1):''),kind:'flats',plan:rows.map(r=>r.join('')),locks,place,rooms,stairs:f?(f===1?b.id:b.id+'-'+f):null,up:top?null:b.id+'-'+(f+2),building:b.id})
   }
   places.push({id:b.id,kind:'flats',name,addr:b.addr,door:b.door})
  }
@@ -495,7 +496,7 @@ function generate(seed){
   }
   const ents=[...Object.entries(f.at||{}).filter(([,v])=>v.ent).map(([k,v])=>({...v.ent,x:marks[k].x,y:marks[k].y})),...(f.place||[]).filter(p=>p.ent).map(p=>({...p.ent,x:p.x,y:p.y}))]
   if(f.id===drift.zone)ents.push({...drift.inside.ent,x:drift.inside.x,y:drift.inside.y})
-  out.push({id:f.id,name:f.name,kind:f.kind,client:f.client,outdoor:!!f.outdoor,map,props,locks,portals,ents,solid:'#',building:f.building||f.id,addr:f.addr})
+  out.push({id:f.id,name:f.name,kind:f.kind,client:f.client,outdoor:!!f.outdoor,map,props,locks,portals,ents,solid:'#',building:f.building||f.id,addr:f.addr,rooms:f.rooms})
  }
  // the detective is a fixed person at the police desk
  const pol=zones.find(z=>z.kind==='police'),dp=pol.place.find(p=>p.npc==='detective')

@@ -30,7 +30,7 @@ export function terminal(g,net){
   logs:{use:'logs <id>',does:'Pull logs (1 focus)',run:([id])=>net.tool(id,'logs')},
   trace:{use:'trace <id>',does:'Trace the source (1 focus)',run:([id])=>net.tool(id,'trace')},
   hash:{use:'hash <id>',does:'Check a file hash (1 focus)',run:([id])=>net.tool(id,'hash')},
-  tag:{use:'tag <id> [concept]',does:'Name the attack or event',run:([id,...w])=>w.length?net.tag(id,w.join(' ')):{ask:{kind:'tag',alert:id,options:net.tagChoices(id)}}},
+  tag:{use:'tag <id> [concept]',does:'Name the attack, or the practice a routine item falls under',run:([id,...w])=>w.length?net.tag(id,w.join(' ')):{ask:{kind:'tag',alert:id,options:net.tagChoices(id)}}},
   pick:{use:'pick <id> <n>',does:'Tag with choice n',run:([id,n])=>{const o=net.tagChoices(id)[+n-1];if(!o)throw new UserError('Pick 1 to 4.');return net.tag(id,o,true)}},
   respond:{use:'respond <id> <n>',does:'Act on a tagged alert',run:([id,n])=>net.respond(id,+n)},
   flag:{use:'flag <id> <n...>',does:'Toggle duty lines',run:([id,...ns])=>net.flag(id,ns.map(Number))},
@@ -64,7 +64,7 @@ export function terminal(g,net){
    if(a.type==='duty'){detail.duty=a.items.map((it,i)=>({text:it.text,flagged:a.flags.includes(i),line:`flag ${a.id} ${i+1}`}));detail.submit='submit '+a.id}
    else{
     detail.tools=Object.keys(a.hidden).filter(t=>!a.revealed.includes(t)&&(!s.tools||s.tools.includes(t))).map(t=>({label:{logs:'Pull logs',trace:'Trace source',hash:'Check hash'}[t]||t,cost:a.free===t||(t==='hash'&&g.s.controls.includes('edr'))?0:1,line:`${t} ${a.id}`}))
-    if(a.tag===null)detail.tags=net.tagChoices(a.id).map((label,i)=>({label,line:`pick ${a.id} ${i+1}`}))
+    if(a.tag===null){detail.tags=net.tagChoices(a.id).map((label,i)=>({label,line:`pick ${a.id} ${i+1}`}));detail.tagKind=net.tagKind(a.id)}
     else detail.responses=a.responses.map((r,i)=>({label:r[1],line:`respond ${a.id} ${i+1}`}))
    }
   }

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {createGame,importLegacy} from './sim/game.js'
 import {registry} from './sim/registry.js'
-import {schedule,recall,typedMatch,distractors,pickCards} from './sim/learn.js'
+import {schedule,recall,typedMatch,distractors,pickCards,givesAway,maskAnswer} from './sim/learn.js'
 import {rng} from './sim/core.js'
 import {packs} from './content/index.js'
 import {bot} from './tests/bot.mjs'
@@ -304,6 +304,32 @@ test('parked vehicles: you walk to your bike to ride it; going indoors parks it 
  p.pos={z:'city',x:lantern.city.x+1.2,y:lantern.city.y+.5};assert.equal(g.do({t:'ride',mode:'bike'}),true);assert.equal(g.s.ride,'bike')
  assert(g.do({t:'walkTo',z:'lantern',x:10,y:9}));for(let i=0;i<400&&p.pos.z!=='lantern';i++)g.step(.05)
  assert.equal(p.pos.z,'lantern');assert.equal(g.s.ride,null);assert.equal(g.s.parked.bike.z,'city')
+})
+
+test('cars are solid on foot; a folding bike stays with you; flats keep other rooms separate',()=>{
+ const g=game(),p=g.ent('player'),W=g.world,map=W.zone('city').def.map
+ let at=null;for(let y=0;y<map.length&&!at;y++){const i=map[y].indexOf('=========');if(i>=0)at={x:i+5,y}}
+ g.s.owned.push('car');g.s.parked.car={z:'city',x:at.x,y:at.y}
+ p.pos={z:'city',x:at.x-2+.5,y:at.y+.5};g.s.ride=null
+ for(let i=0;i<40;i++){g.do({t:'walk',dx:1,dy:0});g.step(.05)}
+ assert(p.pos.x<at.x,'walked through a parked car')
+ g.s.owned.push('foldbike');g.emit('bought',{id:'item:foldbike'})
+ assert(!g.s.parked.bike);assert.equal(g.do({t:'ride',mode:'bike'}),true)
+ assert(g.do({t:'walkTo',z:'lantern',x:10,y:9}));for(let i=0;i<4000&&p.pos.z!=='lantern';i++)g.step(.05)
+ assert.equal(p.pos.z,'lantern');assert(!g.s.parked.bike,'folding bike was left behind')
+ assert(!g.view().parked.some(v=>v.mode==='bike'))
+ const flats=Object.values(W.zones).map(z=>z.def).filter(z=>z.kind==='flats'&&z.rooms?.length)
+ assert(flats.length>3)
+ for(const z of flats)for(const r of z.rooms)for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)assert(z.map[y][x]!=='D',z.id)
+})
+
+test('no question gives its answer away: prompts, inspections, calls, TV and titles',()=>{
+ const g=game(),reg=g.reg,byC=reg.cardsBy.concept,card=k=>reg.get('card',byC[k]||k)
+ for(const c of reg.all('card'))assert(!givesAway(c.prompt,c.answer),c.id)
+ for(const z of reg.all('zone'))for(const e of z.ents||[])if(e.kind==='inspect'&&e.card){const c=card(e.card);assert(!givesAway(e.name+' '+(e.note||''),c.answer),e.id)}
+ for(const t of reg.all('call'))for(const k of t.cards||[])assert(!givesAway(t.title+' '+(t.text||''),card(k).answer),t.id)
+ for(const p of reg.all('program'))if(p.card)assert(!givesAway(p.show+' '+p.title+' '+p.lines.join(' '),card(p.card).answer),p.id)
+ assert.equal(maskAnswer('Set up: Desk UPS','UPS'),'Set up: Desk ______')
 })
 
 test('traffic: buses run their routes, drivers drive, a bumped citizen goes back to their spot',()=>{

@@ -311,6 +311,20 @@ tap('ride');assert.equal(ui.g.s.ride,null)
 assert(ui.g.s.parked.bike)
 console.log('ok pickup cancellation, map vehicles, home route, field pickup and parking')
 
+// The golden path takes a folding bike on a long trip; the 8-way pad shows when chosen.
+ui.replace(loadGame(),false)
+ui.send('debug',{op:'teleport',zone:'city'})
+ui.send('debug',{op:'own',item:'foldbike'})
+frame()
+const goal=ui.view.tracker[0]
+ui.track(goal);for(let i=0;i<40&&!ui.g.s.ride;i++)frame()
+const far=ui.g.ent('player').goal
+assert.equal(ui.g.s.ride,'bike','golden path did not take the folding bike')
+assert(far,'route dropped after mounting')
+ui.g.s.settings.pad='dpad';ui.touch=true;frame()
+assert(ui.padArea,'8-way pad not drawn')
+console.log('ok golden path bike and 8-way pad')
+
 const program=ui.g.reg.all('program').find(p=>p.card)
 ui.g.s.notes['tv:'+program.id]=true
 ui.open('notes')
