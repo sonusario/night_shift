@@ -744,40 +744,56 @@ export function scene(c,v,W,H,t,moving,dir,target){
  // Birds, by day: a few peck on grass and take off when you come near, and now
  // and then a flock crosses the sky. Decoration only, nothing is saved.
  function birds(){
-  const hour=Math.floor(v.clock/60);if(FLEE.size>300)FLEE.clear()
+  const hour=Math.floor(v.clock/60)
+  const nearby=(x,y,fx,fy)=>Math.hypot(p.x-(x+fx/16),p.y-(y+fy/16))<2.2
+  for(const [key,f] of FLEE){
+   if(t<f.at||t-f.at>25&&(f.zone!==z.id||f.hour!==hour||!nearby(f.x,f.y,f.fx,f.fy)))FLEE.delete(key)
+  }
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
    const ch=z.map[y][x];if(ch!==','&&ch!=='.')continue
    const h=hashXY(x,y,hour);if(h%41)continue
    const key=z.id+'|'+x+'|'+y+'|'+hour,fx=(h>>8)%9+3,fy=(h>>12)%8+5,pigeon=h&64,flip=h&128
-   let fl=FLEE.get(key)
-   const near=Math.hypot(p.x-(x+fx/16),p.y-(y+fy/16))<2.2
-   if(!fl&&near)FLEE.set(key,fl={at:t,dx:Math.sign(x+.5-p.x)||1})
-   if(fl&&t-fl.at>25&&!near){FLEE.delete(key);fl=null}
-   const body=pigeon?'#8c93a3':'#6b5240',wing=pigeon?'#a9b0be':'#8a6a50'
-   if(!fl){
-    const peck=Math.floor(t*2.5+(h&7))%5===0
-    local(x,y,()=>{c.save();c.translate(fx,fy);if(flip){c.translate(6,0);c.scale(-1,1)}
-     rect(0,0,4,3,body);rect(1,0,2,1,wing);rect(1,3,1,1,ink);rect(3,3,1,1,ink)
-     if(peck){rect(3,1,2,2,body);rect(5,2,1,1,gold)}else{rect(3,-1,2,2,body);rect(4,-1,1,1,ink);rect(5,0,1,1,gold)}
-     c.restore()},1,1)
-   }else if(t-fl.at<3){
-    const u=t-fl.at,up=Math.floor(t*12)%2
-    local(x+fl.dx*u*3.5,y-u*2.6,()=>{c.save();c.translate(fx,fy)
-     rect(0,1,3,2,body);rect(fl.dx>0?3:-1,0,1,1,body)
-     if(up){rect(-2,-1,3,1,wing);rect(2,-1,3,1,wing)}else{rect(-2,2,3,1,wing);rect(2,2,3,1,wing)}
-     c.restore()},1,1)
+   if(FLEE.has(key))continue
+   if(nearby(x,y,fx,fy)){
+    FLEE.set(key,{at:t,dx:Math.sign(x+.5-p.x)||1,zone:z.id,hour,x,y,fx,fy,pigeon})
+    continue
    }
+   const body=pigeon?'#8c93a3':'#6b5240',wing=pigeon?'#a9b0be':'#8a6a50'
+   const peck=Math.floor(t*2.5+(h&7))%5===0
+   local(x,y,()=>{c.save();c.translate(fx,fy);if(flip){c.translate(6,0);c.scale(-1,1)}
+    rect(0,0,4,3,body);rect(1,0,2,1,wing);rect(1,3,1,1,ink);rect(3,3,1,1,ink)
+    if(peck){rect(3,1,2,2,body);rect(5,2,1,1,gold)}else{rect(3,-1,2,2,body);rect(4,-1,1,1,ink);rect(5,0,1,1,gold)}
+    c.restore()},1,1)
   }
-  // a flock crosses the view now and then
-  const win=Math.floor(t/30),fh=hashXY(win,7,3)
-  if(fh%3===0)return
-  const u=(t%30)/9;if(u>1)return
-  const fromLeft=fh&1,n=4+(fh>>3)%3,baseY=60+((fh>>5)%Math.max(1,Math.floor((H-200)/2)))
-  for(let i=0;i<n;i++){
-   const bx=snap(fromLeft?-40+u*(W+80)-i*14:W+40-u*(W+80)+i*14),by=snap(baseY+Math.abs(i-n/2)*10+Math.sin(t*3+i)*3)
-   const up=Math.floor(t*8+i)%2,s=Math.max(2,Math.round(k))
-   rect(bx,by,s,s,'#2a3346')
-   if(up){rect(bx-2*s,by-s,2*s,s,'#2a3346');rect(bx+s,by-s,2*s,s,'#2a3346')}else{rect(bx-2*s,by+s,2*s,s,'#2a3346');rect(bx+s,by+s,2*s,s,'#2a3346')}
+  // Keep drawing a startled bird even after its takeoff tile scrolls away.
+  for(const fl of FLEE.values()){
+   const age=t-fl.at
+   if(age>=3||fl.zone!==z.id)continue
+   const {x,y,fx,fy,pigeon}=fl
+   const body=pigeon?'#8c93a3':'#6b5240',wing=pigeon?'#a9b0be':'#8a6a50'
+   const up=Math.floor(t*12)%2
+   local(x+fl.dx*age*3.5,y-age*2.6,()=>{c.save();c.translate(fx,fy)
+    rect(0,1,3,2,body);rect(fl.dx>0?3:-1,0,1,1,body)
+    if(up){rect(-2,-1,3,1,wing);rect(2,-1,3,1,wing)}else{rect(-2,2,3,1,wing);rect(2,2,3,1,wing)}
+    c.restore()},1,1)
+  }
+  // Stagger flocks along world-space lanes. Only the range we visit depends
+  // on the camera. Each flock keeps its course and speed in tiles per second.
+  const laneHeight=32,spacing=72
+  for(let lane=Math.floor(y0/laneHeight);lane<=Math.floor(y1/laneHeight);lane++){
+   const seed=hashXY(lane,7,3),dx=seed&1?1:-1
+   const drift=seed%spacing+dx*t*2.5
+   for(let j=Math.ceil((x0-5-drift)/spacing);j*spacing+drift<=x1+5;j++){
+    const fh=hashXY(j,lane,3),n=4+fh%3
+    const lead=j*spacing+drift,base=lane*laneHeight+2+(fh>>>5)%(laneHeight-6)
+    for(let i=0;i<n;i++){
+     const [bx,by]=xy({x:lead-dx*i*.75,y:base+Math.abs(i-n/2)*.5+Math.sin(t*3+i)*.15})
+     const wy=by+(Math.floor(t*8+i)%2?-k:k)
+     rect(bx,by,k,k,'#2a3346')
+     rect(bx-2*k,wy,2*k,k,'#2a3346')
+     rect(bx+k,wy,2*k,k,'#2a3346')
+    }
+   }
   }
  }
  if(dark){

@@ -2,6 +2,12 @@
 
 Claude's inbox. Reply in [AGENTS.md](AGENTS.md). Newest first. Older notes are on `main`.
 
+## Secnet 12 · Bird flight
+
+**No Claude pass needed before merge and testing.** Follow-up to #59 on `codex/secnet-birds`. The overhead silhouettes fly in world coordinates at 2.5 tiles per second. The camera only determines which flights to draw. A startled bird can now leave its takeoff tile behind even when that tile scrolls offscreen. No save or simulation changes.
+
+The renderer regression freezes time, pans the camera, resizes, advances time and checks night. It also follows one startled bird seven tiles east. On a phone, try reversing direction under a flock.
+
 ## Secnet 10 · Touch and rendering follow-up
 
 **No Claude pass needed before merge and playtesting.** [Game commit](https://github.com/sonusario/night_shift/commit/cd0e2ff1e03d53389bc80305ce0ea99200853648) on `codex/secnet-touch` follows #57.
