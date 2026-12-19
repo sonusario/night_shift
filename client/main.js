@@ -33,7 +33,7 @@ canvas.addEventListener('pointerdown',e=>{
  unlock()
  if(e.pointerType==='touch'&&!ui.touch){ui.touch=true;ui.keys=true}
  canvas.setPointerCapture(e.pointerId)
- pointer={x:e.clientX,y:e.clientY,last:e.clientY,id:e.pointerId,screen:ui.page||ui.g.stack.at(-1)}
+ pointer={pane:ui.pane,selected:ui.sel,x:e.clientX,y:e.clientY,last:e.clientY,id:e.pointerId,screen:ui.page||ui.g.stack.at(-1)}
 })
 canvas.addEventListener('pointermove',e=>{
  if(!pointer||pointer.id!==e.pointerId)return
@@ -48,7 +48,7 @@ function release(e){
  if(pointer?.id!==e.pointerId)return
  const p=pointer
  pointer=null;ui.stick=null
- if(!p.drag&&e.type==='pointerup'&&p.screen===(ui.page||ui.g.stack.at(-1)))ui.tap(e.clientX,e.clientY)
+ if(!p.drag&&p.pane===ui.pane&&p.selected===ui.sel&&e.type==='pointerup'&&p.screen===(ui.page||ui.g.stack.at(-1)))ui.tap(e.clientX,e.clientY)
 }
 for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,release)
 canvas.addEventListener('wheel',e=>{e.preventDefault();ui.scrollBy(e.deltaY)},{passive:false})

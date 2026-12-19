@@ -45,7 +45,11 @@ export function travel(g,W){
  }
  function nearestStop(from){
   let best=null,bd=Infinity;const a=street(from);if(!a)return null
-  for(const e of g.reg.get('zone','city').ents)if(e.kind==='travel'){const d=Math.abs(e.x-a.x)+Math.abs(e.y-a.y)+a.inside;if(d<bd){bd=d;best=e}}
+  // The closest stop across a river can be a long walk via the bridge.
+  for(const e of g.reg.get('zone','city').ents)if(e.kind==='travel'){
+   const steps=field(e.x,e.y)[a.y*city().w+a.x]
+   if(steps>=0&&steps+a.inside<bd){bd=steps+a.inside;best=e}
+  }
   return best&&{stop:best,d:bd}
  }
  // minutes from a position to a place by one mode
@@ -72,5 +76,5 @@ export function travel(g,W){
   g.emit('entered',{id:'player',zone:'city',from:'travel'});g.emit('rode',{place:placeId,min})
   return min
  }
- return {modes,eta,best,ride,street,tiles,placeOf}
+ return {modes,eta,best,ride,street,tiles,placeOf,nearestStop}
 }
