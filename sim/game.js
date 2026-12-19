@@ -12,7 +12,7 @@ import {world} from './world.js'
 import {net} from './net.js'
 import {terminal,label} from './term.js'
 import {quests} from './quests.js'
-import {grade,question,pickCards,review,mastery,correct} from './learn.js'
+import {grade,question,pickCards,review,mastery,correct,maskAnswer} from './learn.js'
 import {people} from './people.js'
 import {travel} from './travel.js'
 import {field} from './field.js'
@@ -60,7 +60,10 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  // --- activities -----------------------------------------------------------
  const ui={
   dialog({who,lines,choices,onDone,quest,name,look,role}){push({kind:'dialog',pause:true,who,name:name||reg.get('npc',who)?.name||who,look,role:role||reg.get('npc',who)?.role,lines,i:0,choices,quest,onDone})},
-  ask({title,who,questions,pass=.67,exam=false,quest,onDone,pause=true,partial=false}){push({kind:'ask',pause,title,who,questions,i:0,results:[],feedback:null,pass,exam,quest,done:false,partial,leavable:true,onDone})},
+  ask({title,who,questions,pass=.67,exam=false,quest,onDone,pause=true,partial=false}){
+   // a title or framing line never names the answer it asks for
+   for(const q of questions)if(q.kind==='card'){title=maskAnswer(title,q.answer);q.framing=maskAnswer(q.framing,q.answer)}
+   push({kind:'ask',pause,title,who,questions,i:0,results:[],feedback:null,pass,exam,quest,done:false,partial,leavable:true,onDone})},
   notice(text){push({kind:'notice',pause:true,text})}
  }
  const Q=quests(g,ui)
@@ -132,6 +135,8 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  }
  // a new vehicle waits outside the shop that sold it
  g.on('bought',ev=>{
+  // a folding upgrade replaces the parked one: it is with you from now on
+  for(const [m,v] of Object.entries(reg.rule('vehicles')))if(v.carry&&'item:'+v.carry===ev.id)delete s.parked[m]
   const mode=Object.entries(reg.rule('vehicles')).find(([,v])=>'item:'+v.item===ev.id)?.[0];if(!mode)return
   const at=TR.street(g.ent('player').pos),only=reg.rule('vehicles')[mode].only
   s.parked[mode]=at&&(only?W.nearestTile('city',at.x,at.y,c=>only.includes(c)):{z:'city',x:at.x,y:at.y})||null
@@ -224,7 +229,7 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
   if(Array.isArray(r))t.lines.push(...r)
   else if(r?.clear)t.lines.length=0
   else if(r?.exit)pop()
-  else if(r?.ask?.kind==='tag')ui.ask({title:'Tag alert '+r.ask.alert,pause:false,questions:[{kind:'tag',alert:r.ask.alert,mode:'choice',prompt:'What is it?',options:r.ask.options,answer:label(reg.get('card',s.shift.alerts[r.ask.alert].card).concept)}],pass:1})
+  else if(r?.ask?.kind==='tag')ui.ask({title:'Tag alert '+r.ask.alert,pause:false,questions:[{kind:'tag',alert:r.ask.alert,mode:'choice',prompt:N.tagKind(r.ask.alert)==='event'?'What is this attack or event?':'Which practice does this fall under?',options:r.ask.options,answer:label(reg.get('card',s.shift.alerts[r.ask.alert].card).concept)}],pass:1})
   else if(r?.ask?.kind==='control')t.lines.push(buy('control:'+r.ask.control)==='asking'?'Configuring…':'Cannot deploy.')
   return r
  })
@@ -257,7 +262,7 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
    clock:s.clock.min,night:s.night,act:s.act,money:s.money,rep:s.rep,trust:s.trust,focus:s.shift?.focus??null,
    shift:s.shift?{t:s.shift.t,open:N.list().length}:null,
    activity:top()||null,tracker:[...Q.tracker(),...F.tracker()],ride:s.ride||null,rides:Object.entries(reg.rule('vehicles')).filter(([,v])=>s.owned.includes(v.item)).map(([k])=>k),
-   parked:Object.entries(reg.rule('vehicles')).filter(([m,v])=>s.owned.includes(v.item)&&s.ride!==m).map(([mode])=>({mode,...W.vehicleAt(mode)})).filter(p=>p.z===z),
+   parked:Object.entries(reg.rule('vehicles')).filter(([m,v])=>s.owned.includes(v.item)&&s.ride!==m&&!W.carried(m)).map(([mode])=>({mode,...W.vehicleAt(mode)})).filter(p=>p.z===z),
    home:g.home(),owned:s.owned,tv:program(),nearest:W.nearest(z,p.pos.x,p.pos.y),ending:s.flags.ending||null,access:need=>W.access(need)}
  }
  // citizens and waiting people are rebuilt from the seed and clock, so they are not saved

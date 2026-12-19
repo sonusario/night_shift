@@ -50,7 +50,18 @@ export function world(g){
  // Story people are solid: the player walks round them, and a walk that ends at one stops beside them.
  const npcAt=(zid,x,y,rad)=>{for(const [,o] of g.q('npc','pos'))if(o.pos.z===zid&&Math.hypot(o.pos.x-x,o.pos.y-y)<rad)return o}
  const citAt=(zid,x,y,rad)=>{for(const [,o] of g.q('cit','pos'))if(o.pos.z===zid&&Math.hypot(o.pos.x-x,o.pos.y-y)<rad)return o}
- const npcTiles=zid=>{const t=new Set();for(const [,o] of g.q('npc','pos'))if(o.pos.z===zid)t.add(Math.floor(o.pos.y)*zone(zid).w+Math.floor(o.pos.x));return t}
+ // Cars are solid to someone on foot or on a bike: parked ones (yours and
+ // citizens'), buses and citizens driving. A car is about a tile long.
+ const carAt=(zid,x,y,rad)=>{
+  const near=(p,kind)=>p&&p.z===zid&&Math.abs(p.x-x)<rad+.45&&Math.abs(p.y-y)<rad+.2
+  const own=g.s.parked?.car;if(own&&near({z:own.z,x:own.x+.5,y:own.y+.5}))return {pos:{x:own.x+.5,y:own.y+.5},vehicle:'own'}
+  for(const id in g.s.e){const o=g.s.e[id];if((o.parked||o.veh||o.cit&&o.driving)&&near(o.pos))return {pos:o.pos,vehicle:id}}
+  return null
+ }
+ const npcTiles=zid=>{const t=new Set(),w=zone(zid).w,add=p=>t.add(Math.floor(p.y)*w+Math.floor(p.x))
+  for(const [,o] of g.q('npc','pos'))if(o.pos.z===zid)add(o.pos)
+  if(zone(zid).def.outdoor){for(const id in g.s.e){const o=g.s.e[id];if(o.parked&&o.pos.z===zid)add(o.pos)};const own=g.s.parked?.car;if(own?.z===zid)add(own)}
+  return t}
  const portalAt=(z,x,y)=>z.pmap.get(Math.floor(y)*z.w+Math.floor(x))
 
  // Fastest path on tiles, 8-way without corner cutting. Returns tile centres.
@@ -197,6 +208,8 @@ export function world(g){
    return
   }
   const mode=g.s.ride;if(!mode)return
+  // a folding bike is folded and carried, never left behind
+  if(carried(mode)){delete g.s.parked[mode];g.s.ride=null;g.emit('ride',{mode:null,folded:mode});return}
   let at={z:e.pos.z,x:Math.floor(e.pos.x),y:Math.floor(e.pos.y)}
   if(mode==='bike'){const rack=(zone(e.pos.z).def.decor||[]).filter(d=>d.kind==='bikerack').sort((a,b)=>Math.hypot(a.x-at.x,a.y-at.y)-Math.hypot(b.x-at.x,b.y-at.y))[0];if(rack&&Math.hypot(rack.x-at.x,rack.y-at.y)<=4)at={z:at.z,x:rack.x,y:rack.y}}
   g.s.parked[mode]=at;g.s.ride=null
@@ -204,8 +217,10 @@ export function world(g){
  }
  // where a vehicle is: parked somewhere, or at home (a new purchase waits at home)
  const homePlace=()=>g.s.owned.includes('house')&&reg.get('place','myhouse')?'myhouse':'flat-home'
+ // a vehicle you carry (rule vehicles[mode].carry names the item) is always with you
+ function carried(mode){const c=vehicles()[mode]?.carry;return !!c&&g.s.owned.includes(c)}
  function vehicleAt(mode){
-  if(g.s.ride===mode){const p=g.ent('player').pos;return {z:p.z,x:Math.floor(p.x),y:Math.floor(p.y)}}
+  if(g.s.ride===mode||carried(mode)){const p=g.ent('player').pos;return {z:p.z,x:Math.floor(p.x),y:Math.floor(p.y)}}
   if(g.s.parked?.[mode])return g.s.parked[mode]
   const pl=reg.get('place',homePlace());if(!pl)return null
   const only=vehicles()[mode]?.only,z=zone('city')
@@ -273,15 +288,17 @@ export function world(g){
    const nudge=o=>{const vx=o.pos.x-e.pos.x,vy=o.pos.y-e.pos.y,n=Math.hypot(vx,vy)||1;for(const [ux,uy] of [[vx/n,vy/n],[-vy/n,vx/n],[vy/n,-vx/n]]){const nx=o.pos.x+ux*.35,ny=o.pos.y+uy*.35;if(!hitsAny(z,nx,ny,o.body.r)){o.pos.x=nx;o.pos.y=ny;return}}}
    // if a citizen can't step aside (a one-wide stair), squeeze past after a moment
    if(e.ghost>0)e.ghost-=dt
-   const person=(x,y)=>{const o=closer(npcAt(e.pos.z,x,y,gap),x,y);if(o)return o;if(e.ghost>0)return null;const c=closer(citAt(e.pos.z,x,y,gap),x,y);if(c){nudge(c);if((e.stuck=(e.stuck||0)+dt)>.8){e.stuck=0;e.ghost=.7}return c}return null}
+   const onFoot=id==='player'&&g.s.ride!=='car'&&z.def.outdoor
+   const person=(x,y)=>{const o=closer(npcAt(e.pos.z,x,y,gap),x,y);if(o)return o;if(onFoot){const v=closer(carAt(e.pos.z,x,y,r),x,y);if(v)return v}if(e.ghost>0)return null;const c=closer(citAt(e.pos.z,x,y,gap),x,y);if(c){nudge(c);if((e.stuck=(e.stuck||0)+dt)>.8){e.stuck=0;e.ghost=.7}return c}return null}
    let bumped=null
    // following a route: take the straight diagonal step when it is clear (corners would stop an axis-by-axis move)
-   if(dx&&dy&&!e.walk){const nx=e.pos.x+dx*step,ny=e.pos.y+dy*step;if(!hits(z,nx,ny,r)&&!npcAt(e.pos.z,nx,ny,gap)&&!citAt(e.pos.z,nx,ny,gap)){e.pos.x=nx;e.pos.y=ny;dx=dy=0}}
+   if(dx&&dy&&!e.walk){const nx=e.pos.x+dx*step,ny=e.pos.y+dy*step;if(!hits(z,nx,ny,r)&&!npcAt(e.pos.z,nx,ny,gap)&&!citAt(e.pos.z,nx,ny,gap)&&!(onFoot&&carAt(e.pos.z,nx,ny,r))){e.pos.x=nx;e.pos.y=ny;dx=dy=0}}
    if(dx){const nx=e.pos.x+dx*step;if(bumped=person(nx,e.pos.y));else if(hits(z,nx,e.pos.y,r)){if(!dy)slip('x','y',dx)}else e.pos.x=nx}
    if(dy){const ny=e.pos.y+dy*step;if(bumped=bumped||person(e.pos.x,ny));else if(hits(z,e.pos.x,ny,r)){if(!dx)slip('y','x',dy)}else e.pos.y=ny}
    // stuck behind a story person who stepped into the route: plan round them (at most every 2 s)
    if(bumped&&!bumped.cit&&e.path?.length&&!e.walk&&e.goal){if((e.stall=(e.stall||0)+dt)>1){e.stall=-1;plan(id)}}else if(e.stall>0)e.stall=0
-   // bumping the person you were walking to counts as arriving
+   // bumping the person (or the car) you were walking to counts as arriving
+   if(bumped?.vehicle&&e.goal?.z===e.pos.z&&Math.hypot(bumped.pos.x-e.goal.x,bumped.pos.y-e.goal.y)<1.5)arrive()
    if(bumped&&!bumped.cit&&e.goal?.z===e.pos.z&&e.path?.length===1&&Math.hypot(bumped.pos.x-e.path[0][0],bumped.pos.y-e.path[0][1])<.6)arrive()
    // walking into a locked door says why (once a second); stepping through one beeps
    if(e.walk){const l=z.lockAt(e.pos.x+dx*(r+.2),e.pos.y+dy*(r+.2));if(l&&!access(l.need)&&Math.abs(g.s.clock.min-(e.denied??-99))>2){e.denied=g.s.clock.min;g.emit('denied',{id,lock:l})}}
@@ -322,10 +339,11 @@ export function world(g){
   if(at.z!==P.pos.z||Math.hypot(at.x+.5-P.pos.x,at.y+.5-P.pos.y)>reg.rule('reach')+.4)return {far:at}
   if(g.s.ride)park('player',P)
   // get in where the vehicle is (a car is on the road, you may be on the pavement)
-  Object.assign(P.pos,{x:at.x+.5,y:at.y+.5});delete P.path;delete P.goal
+  if(!carried(mode))Object.assign(P.pos,{x:at.x+.5,y:at.y+.5})
+  delete P.path;delete P.goal
   delete g.s.parked[mode];g.s.ride=mode;g.emit('ride',{mode});return true
  })
- return {zones,zone,path,route,plan,access,portalAt,park,vehicleAt,homePlace,nearestTile,
+ return {zones,zone,path,route,plan,access,portalAt,park,vehicleAt,carried,homePlace,nearestTile,
   nearest:(z,x,y)=>{let b=null,bd=1e9;for(const [id,e] of g.q('use','pos'))if(e.pos.z===z){const d=Math.hypot(e.pos.x-x,e.pos.y-y);if(d<bd){bd=d;b=id}}return b}}
 }
 const DX8=[1,-1,0,0,1,1,-1,-1],DY8=[0,0,1,-1,1,-1,1,-1],DIR4=[[1,0],[-1,0],[0,1],[0,-1]]

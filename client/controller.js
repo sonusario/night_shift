@@ -8,7 +8,7 @@ export function controller(storage,touch=false){
  try{saved=storage.getItem(KEY);game=loadGame(saved)}
  catch{broken=saved;game=loadGame()}
  const ui={g:game,broken,page:broken?'recovery':saved?null:'intro',intro:0,buttons:[],keys:touch,touch,
-  selected:new Set(),input:'',scroll:0,max:0,dir:0,time:0,held:new Set(),axes:[0,0],lastSave:0,history:[],hist:0}
+  selected:new Set(),input:'',scroll:0,max:0,dir:2,time:0,held:new Set(),axes:[0,0],lastSave:0,history:[],hist:0}
  const top=()=>ui.g.stack.at(-1)
  const typing=()=>!ui.page&&(top()?.kind==='terminal'||(top()?.kind==='ask'&&!top().feedback&&!top().done&&top().questions[top().i].mode==='typed'))
  ui.notify=(message,tone='#ffd27c')=>{ui.message=message;ui.tone=tone;ui.until=ui.time+2.6}
@@ -73,6 +73,7 @@ export function controller(storage,touch=false){
   // A fresh destination or manual movement replaces any pending pickup.
   if(t==='walkTo'||t==='use'||t==='travel'||t==='debug'||(t==='walk'&&(data.dx||data.dy))){
    ui.mount=ui.pickupJob=null
+   if(t==='travel'||t==='walk')ui.autoRide=null
   }
   const before=top(),r=ui.g.do({t,...data})
   // One acknowledgement returns to the live incident and prints its actions.
@@ -95,7 +96,7 @@ export function controller(storage,touch=false){
  }
  ui.use=()=>{ui.walk=ui.target=ui.resume=null;if(!ui.send('use'))ui.notify('Move closer or select a destination on the map.')}
  ui.go=(id,quest)=>{
-  ui.open(null);ui.walk=ui.resume=null;ui.target={id,quest}
+  ui.autoRide=null;ui.open(null);ui.walk=ui.resume=null;ui.target={id,quest}
   const e=ui.g.ent(id),p=ui.g.ent('player').pos
   if(!e)return
   if(ui.send('use',{id,quest})){ui.target=null;return}
@@ -111,7 +112,7 @@ export function controller(storage,touch=false){
  ui.goZone=id=>{
   const door=Object.values(ui.g.world.zones).flatMap(z=>z.portals).find(p=>p.to===id)
   if(!door)return
-  ui.open(null);ui.walk=ui.target=ui.resume=null
+  ui.autoRide=null;ui.open(null);ui.walk=ui.target=ui.resume=null
   ui.send('walkTo',{z:id,x:door.tx+.5,y:door.ty+.5})
  }
  // home follows the housing you have: the flat, or your house once bought
@@ -145,6 +146,7 @@ export function controller(storage,touch=false){
  }
  ui.continueJob=id=>{
   if(!id)return
+  if(id.go)return ui.go(...id.go)
   const job=ui.g.s.field.calls.find(c=>c.id===id)
   if(!job||job.state!=='open'||ui.g.s.shift||ui.g.s.clock.min>job.due)
    return ui.notify('Call expired before pickup')
@@ -167,6 +169,21 @@ export function controller(storage,touch=false){
   const dest=q.field?ui.g.field.where(q.quest):ui.g.quests.where(q.quest)
   if(dest?.ent)ui.go(dest.ent,q.quest)
   else if(dest?.zone)ui.goZone(dest.zone)
+  // the golden path takes your bike when the trip is long and the bike is handy
+  ui.autoRide=dest?.ent?{go:[dest.ent,q.quest]}:null
+ }
+ ui.checkAutoRide=()=>{
+  const a=ui.autoRide,g=ui.g,p=g.ent('player');if(!a||top())return
+  const z=g.world.zone(p.pos.z)
+  if(!p.goal&&!ui.walk){ui.autoRide=null;return}
+  if(!z.def.outdoor||!p.goal)return
+  ui.autoRide=null
+  if(g.s.ride||!g.view().rides.includes('bike'))return
+  const end=p.path?.at(-1),far=p.goal.z!==p.pos.z||end&&Math.hypot(end[0]-p.pos.x,end[1]-p.pos.y)>12
+  if(!far)return
+  const bike=g.world.vehicleAt('bike'),carried=g.world.carried('bike')
+  if(carried){if(ui.send('ride',{mode:'bike'})===true)ui.go(...a.go);return}
+  if(bike?.z===p.pos.z&&Math.hypot(bike.x+.5-p.pos.x,bike.y+.5-p.pos.y)<=8)ui.pickup('bike',a)
  }
  ui.sound=(id,change)=>{
   const s=ui.g.s.settings
@@ -363,7 +380,7 @@ export function controller(storage,touch=false){
    case 'answered':ui.flash={ok:e.ok,at:ui.time};break
    case 'buyFailed':ui.outcome(false,'Not quite  ·  nothing charged');break
    case 'offroad':ui.notify('Cars stay on roads, car parks and driveways. Tap the ride button to park.');break
-   case 'ride':if(e.parked)ui.notify((e.parked==='bike'?'Bike':'Car')+' parked here');break
+   case 'ride':if(e.parked)ui.notify((e.parked==='bike'?'Bike':'Car')+' parked here');else if(e.folded)ui.notify('Bike folded and carried');break
    case 'rode':ui.notify('Bus  ·  '+e.min+' min');break
    }
   }
@@ -382,9 +399,12 @@ export function controller(storage,touch=false){
    }
    ui.g.step(dt)
    ui.moving=before.x!==p.pos.x||before.y!==p.pos.y
-   // facing: diagonals keep the side view instead of flickering between side and front
-   if(ui.moving){const mx=p.pos.x-before.x,my=p.pos.y-before.y,ax=Math.abs(mx),ay=Math.abs(my)
-    ui.dir=ax>ay*.45?Math.sign(mx):my<0?2:0}
+   // facing: one of eight directions (0 east, clockwise). A new direction must
+   // beat the current one by a margin, so sliding along a wall doesn't flicker.
+   if(ui.moving){const mx=p.pos.x-before.x,my=p.pos.y-before.y,a=Math.atan2(my,mx)
+    const gap=Math.abs(((a-ui.dir*Math.PI/4)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)
+    if(gap>Math.PI/8+.18)ui.dir=((Math.round(a/(Math.PI/4))%8)+8)%8}
+   ui.checkAutoRide()
    if(ui.mount&&!p.goal&&!p.path?.length&&!top()){
     const mode=ui.mount,job=ui.pickupJob
     ui.mount=ui.pickupJob=null

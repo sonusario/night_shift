@@ -103,6 +103,10 @@ sonus played secnet-2: no back button at study desks, no audio, console too much
 
 sonus played secnet-6: hidden stairs, home hard to find, SOC console layout, unclear success/failure, diagonal visuals, pixel look, shortest-not-fastest paths, nobody drives, bumped people stay displaced, houses like flats, no parking/racks/front walks, no seasonal decor, no books or TV, few communal places. Covered in one pass: houses with garages (mostly locked, one for sale becomes the player's house and the new home target), schools, gyms, a community centre and an arena; parking lots, bike racks, driveways and front walks; A* over per-mode tile costs (cars only on `=_:v`); parked vehicles you walk back to; driving citizens and looping buses (`sim/traffic.js`); TV programs in `content/tv.js`; seasonal decor from the real date; dithered shading; a Home pin and row on the map; a tick/cross outcome flash with matching sounds.
 
+## Density pass (secnet-9)
+
+sonus played secnet-8. Art is drawn on a fine grid (half an art pixel, whole device pixels), sprites bake at 2× with Scale2x, everyone and every vehicle faces eight ways, cars are solid on foot, other flats stay dark until entered, touch gets an optional 8-way pad, the golden path takes your bike, a folding bike stays with you, and no question's title or framing names its answer.
+
 ## Open
 
 - Balance (gaps, TTLs, pay, prices) is first-guess policy in `content/index.js`. Tune from play.

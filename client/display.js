@@ -97,7 +97,24 @@ export function display(ui,c,W,H,time){
    const ny=call||v.zone.outdoor&&v.rides.length?y-78:y-26
    box(W-154,ny,149,25,bg);text(name,W-80,ny+12,mint,13,'center',141,true)
   }
-  if(ui.stick){
+  // optional 8-way pad for touch (Menu → Touch controls)
+  ui.padArea=null
+  if(ui.touch&&g.s.settings.pad==='dpad'){
+   const s=46,cx=8+s*1.5,cy=y-(call?60:8)-s*1.5
+   ui.padArea={x:cx,y:cy,s}
+   const on=ui.stick?.pad?[Math.sign(Math.round(ui.stick.dx*1.4)),Math.sign(Math.round(ui.stick.dy*1.4))]:null
+   for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+    if(!i&&!j)continue
+    const u=cx+i*s-s/2+2,l=cy+j*s-s/2+2,lit=on&&on[0]===i&&on[1]===j
+    box(u,l,s-4,s-4,lit?mint:'#0d1a30e6');box(u,l,s-4,1,lit?white:rim)
+    // an arrow pointing out from the centre
+    const a=Math.atan2(j,i),mx=u+(s-4)/2,my=l+(s-4)/2
+    c.beginPath();c.moveTo(mx+Math.cos(a)*11,my+Math.sin(a)*11)
+    c.lineTo(mx+Math.cos(a+2.4)*9,my+Math.sin(a+2.4)*9);c.lineTo(mx+Math.cos(a-2.4)*9,my+Math.sin(a-2.4)*9)
+    c.fillStyle=lit?bg:mint;c.fill()
+   }
+  }
+  if(ui.stick&&!ui.stick.pad){
    const {x,y,dx,dy}=ui.stick
    for(const [u,l,r,color] of [[x,y,40,'#08112988'],[x+dx*30,y+dy*30,16,mint]]){
     c.beginPath();c.arc(u,l,r,0,Math.PI*2);c.fillStyle=color;c.fill()
@@ -178,7 +195,7 @@ export function display(ui,c,W,H,time){
    box(L,y+16,58,42,rim);box(L+4,y+20,50,33,bg)
    for(let i=0;i<5;i++)box(L+7+9*i,y+23,8,21,[mint,gold,rose,white,'#76cbff'][i])
    box(L+7,y+46,44,3,white);box(L+26,y+58,6,5,rim);box(L+15,y+63,28,4,rim)
-  }else portrait(c,who?.look||id,L+31,y+72,3.5,0,0,who?.role)
+  }else portrait(c,who?.look||id,L+31,y+72,3.5,2,0,who?.role)
   const n=g.reg.get('npc',id)
   text(who?.name||n?.name||'Lantern City',L+67,y+30,gold,18,'left',B-70,true)
   text(who?.role||n?.role||'New analyst',L+67,y+54,muted,14,'left',B-70)
@@ -270,7 +287,7 @@ export function display(ui,c,W,H,time){
     row('submit','Submit duty',()=>run(d.submit),true)
    }else{
     if(d.tools.length){section('INVESTIGATE  ·  tools cost focus','#76cbff');for(const t of d.tools)row('tool'+t.line,t.label+(t.cost?'  ·  1 focus':'  ·  free'),()=>run(t.line),false,'#76cbff')}
-    if(d.tags){actionY=y+ui.scroll-start;section('IDENTIFY  ·  name the alert',gold);d.tags.forEach((t,i)=>row('tag'+i,t.label,()=>run(t.line),false,gold))}
+    if(d.tags){actionY=y+ui.scroll-start;section(d.tagKind==='practice'?'FILE UNDER  ·  which practice covers this?':'IDENTIFY  ·  what is this attack or event?',gold);d.tags.forEach((t,i)=>row('tag'+i,t.label,()=>run(t.line),false,gold))}
    }
    if(d.responses){actionY=y+ui.scroll-start;section('RESPOND  ·  choose one',mint);d.responses.forEach((r,i)=>row('resp'+i,(i+1)+'.  '+r.label,()=>run(r.line),false,mint))}
   }else{
@@ -307,6 +324,7 @@ export function display(ui,c,W,H,time){
   row('sound','Sound mixer  ·  '+(g.s.settings.mute?'muted':'on'),()=>menu('sound'))
   row('save','Save  /  import  /  reset',()=>menu('save'))
   row('about','About  /  updates',()=>ui.about())
+  row('pad','Touch controls  ·  '+(g.s.settings.pad==='dpad'?'8-way pad':'drag to walk'),()=>{g.s.settings.pad=g.s.settings.pad==='dpad'?'drag':'dpad';ui.save()})
   if(g.s.settings.debug)row('debug','Debug  ·  jump anywhere',()=>menu('debug'))
   break
  case 'debug':{

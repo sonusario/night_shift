@@ -11,19 +11,89 @@ const cast={
  rosa:['#c97952','#4d2634','#55c8be'],femi:['#824536','#19182a','#618acb'],hank:['#df9967','#995235','#f39736'],
  mei:['#e4a077','#2b233c','#c771c8'],gloria:['#915340','#b2acb0','#8b80e0'],proctor:['#efb27a','#884c32','#7298aa']
 }
-// Ordered (Bayer 4×4) dithering: a pattern of art pixels that blends two colours
-// without alpha mush. Patterns follow the current transform, so inside a tile they
-// are one art pixel per dot. Falls back to translucent fills where patterns don't exist.
+// Ordered (Bayer 4×4) dithering: a pattern that blends two colours without alpha
+// mush. One dot is half an art pixel (one "fine" pixel), and the scene only uses
+// tile sizes where a fine pixel is a whole number of device pixels, so dots never
+// beat against the screen grid (that beat was the full-screen moiré).
 const BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5],patterns=new Map()
 function dither(c,color,level){
  if(typeof document==='undefined'||!c.createPattern)return null
  const key=color+'|'+level;if(patterns.has(key))return patterns.get(key)
  const cv=document.createElement('canvas');cv.width=cv.height=4;const x=cv.getContext('2d');x.fillStyle=color
  for(let i=0;i<16;i++)if(BAYER[i]<level)x.fillRect(i%4,i>>2,1,1)
- const p=c.createPattern(cv,'repeat');patterns.set(key,p);return p
+ const p=c.createPattern(cv,'repeat');p.setTransform?.(new DOMMatrix().scale(.5));patterns.set(key,p);return p
 }
+// While a sprite is being baked, dithers, glows and text are recorded instead of
+// drawn: dithers go on after the 2× upscale (so they stay fine), glows and text
+// are drawn live over the cached image.
+let rec=null
+const D0=(...a)=>dfill(...a)
 export function dfill(c,x,y,w,h,color,level){
+ if(rec&&c===rec.ctx){rec.ops.push({m:c.getTransform(),x,y,w,h,color,level,under:bare(c,x,y,w,h)});return}
  const p=dither(c,color,level);c.fillStyle=p||color+Math.min(255,Math.round(level/16*255)).toString(16).padStart(2,'0');c.fillRect(x,y,w,h)
+}
+// Nothing drawn under this area yet? Then the dither is a shadow and goes behind.
+function bare(c,x,y,w,h){
+ const m=c.getTransform(),a=m.transformPoint({x,y}),b=m.transformPoint({x:x+w,y:y+h})
+ const l=Math.max(0,Math.floor(Math.min(a.x,b.x))),t=Math.max(0,Math.floor(Math.min(a.y,b.y)))
+ const r=Math.min(c.canvas.width,Math.ceil(Math.max(a.x,b.x))),d=Math.min(c.canvas.height,Math.ceil(Math.max(a.y,b.y)))
+ if(r<=l||d<=t)return true
+ const px=c.getImageData(l,t,r-l,d-t).data
+ for(let i=3;i<px.length;i+=4)if(px[i])return false
+ return true
+}
+// Scale2x (EPX): doubles the pixel count and rounds stair-step diagonals, so
+// every sprite gains the same 2× density as the fine dithers.
+function scale2x(src,dst,w,h){
+ const W=w*2
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const P=src[y*w+x],A=y?src[(y-1)*w+x]:P,D=y<h-1?src[(y+1)*w+x]:P,C=x?src[y*w+x-1]:P,B=x<w-1?src[y*w+x+1]:P
+  const o=y*2*W+x*2
+  dst[o]=C===A&&C!==D&&A!==B?A:P
+  dst[o+1]=A===B&&A!==C&&B!==D?B:P
+  dst[o+W]=D===C&&D!==B&&C!==A?C:P
+  dst[o+W+1]=B===D&&B!==A&&D!==C?D:P
+ }
+}
+const sprites=new Map()
+// Draws `draw` (art units, origin at 0,0) from a cache baked at 2× density.
+// Returns the live glows/text to draw on top. Without a DOM it draws directly.
+// rot (radians) turns the art about (px,py) RotSprite-style: upscale 8× with
+// Scale2x, then sample nearest, so turned pixels stay crisp.
+function sprite(c,key,bx,by,bw,bh,draw,rot=0,px=0,py=0){
+ if(typeof document==='undefined'||!c.drawImage||!c.getTransform){draw(c);return []}
+ let s=sprites.get(key)
+ if(!s){
+  const lo=document.createElement('canvas');lo.width=bw;lo.height=bh
+  const x=lo.getContext('2d',{willReadFrequently:true});x.translate(-bx,-by)
+  const prev=rec;rec={ctx:x,ops:[],live:[]};let r
+  try{draw(x)}finally{r=rec;rec=prev}
+  const hi=document.createElement('canvas'),h=hi.getContext('2d')
+  let src=new Uint32Array(x.getImageData(0,0,bw,bh).data.buffer),w=bw,ht=bh
+  for(let i=0;i<(rot?3:1);i++){const d=new Uint32Array(w*ht*4);scale2x(src,d,w,ht);src=d;w*=2;ht*=2}
+  let place=[bx,by,bw,bh]
+  if(rot){
+   // sample the 8× art into a 2× square around the pivot
+   const side=Math.ceil(Math.hypot(bw,bh)),S=side*2,out=new Uint32Array(S*S),cs=Math.cos(rot),sn=Math.sin(rot)
+   const cx=(px-bx)*8,cy=(py-by)*8
+   for(let oy=0;oy<S;oy++)for(let ox=0;ox<S;ox++){
+    const u=(ox+.5-S/2)*4,l=(oy+.5-S/2)*4,sx=Math.floor(cx+u*cs+l*sn),sy=Math.floor(cy-u*sn+l*cs)
+    if(sx>=0&&sy>=0&&sx<w&&sy<ht)out[oy*S+ox]=src[sy*w+sx]
+   }
+   src=out;w=ht=S;place=[px-side/2,py-side/2,side,side]
+  }
+  hi.width=w;hi.height=ht;const dst=h.createImageData(w,ht);new Uint32Array(dst.data.buffer).set(src);h.putImageData(dst,0,0)
+  if(!rot)for(const o of r.ops){
+   h.setTransform(new DOMMatrix().scale(2).multiply(o.m));h.globalCompositeOperation=o.under?'destination-over':'source-atop'
+   dfill(h,o.x,o.y,o.w,o.h,o.color,o.level)
+  }
+  const back=rot?new DOMMatrix().translate(px,py).rotate(rot*180/Math.PI).translate(-px,-py).translate(bx,by):new DOMMatrix().translate(bx,by)
+  s={img:hi,place,live:r.live.map(l=>({...l,m:back.multiply(l.m)}))}
+  sprites.set(key,s);if(sprites.size>900)sprites.delete(sprites.keys().next().value)
+ }
+ const smooth=c.imageSmoothingEnabled;c.imageSmoothingEnabled=false
+ c.drawImage(s.img,...s.place);c.imageSmoothingEnabled=smooth
+ return s.live
 }
 // Seasonal decoration follows the real calendar: holiday lights and snow in
 // December to early January, pumpkins late October, blossom in spring.
@@ -32,27 +102,56 @@ export function seasonOf(d=new Date()){
  return m===12||(m===1&&day<=6)?'winter':m===10&&day>=15?'halloween':m>=3&&m<=5?'spring':null
 }
 const CARS=['#ee785f','#4f8fc0','#e8d070','#6fb58a','#c9cdd6','#8b5fb0']
-export function portrait(c,id,x,y,k,dir=0,walk=0,role=''){
- const [skin,hair,coat]=typeof id==='string'&&id.startsWith('p:')?id.slice(2).split(','):cast[id]||cast.player
+export function portrait(c,id,x,y,k,dir=2,walk=0,role=''){
  c.save();c.translate(x,y);c.scale(k,k)
+ sprite(c,'p|'+id+'|'+dir+'|'+walk+'|'+role,-9,-24,18,26,cc=>person(cc,id,dir,walk,role))
+ c.restore()
+}
+// Facing is one of eight directions: 0 east, then clockwise (2 south, 4 west, 6 north).
+// Five views are drawn (front, front three-quarter, profile, back three-quarter,
+// back) and the west-leaning ones are mirrors of the east-leaning ones.
+const VIEW=['side','fdiag','front','fdiag','side','bdiag','back','bdiag']
+function person(c,id,dir,walk,role){
+ const [skin,hair,coat]=typeof id==='string'&&id.startsWith('p:')?id.slice(2).split(','):cast[id]||cast.player
+ const f=((dir%8)+8)%8,view=VIEW[f],back=view==='back'||view==='bdiag'
+ c.save()
  const r=(x,y,w,h,a)=>{c.fillStyle=a;c.fillRect(x,y,w,h)}
  r(-6,-2,12,2,'#0b13287a')
- for(const side of [-1,1]){
+ if(f>2&&f<6)c.scale(-1,1)
+ if(view==='side'){
+  // profile: legs in stride, one arm swinging
+  for(const side of [-1,1]){
+   const j=side<0?-3:0,b=walk===side?-2:0,o=walk?side*walk:0
+   r(j+o,-6,3,6+b,ink);r(j+o,-2+b,3,1,'#516389')
+  }
+ }else for(const side of [-1,1]){
   const j=side<0?-4:1,b=walk===side?-2:0
   r(j,-6,3,6+b,ink);r(j,-2+b,3,1,'#516389')
  }
  c.translate(0,walk?-1:0)
- r(-5,-12,10,8,ink);r(-4,-11,8,6,coat);r(-3,-6,6,1,'#15283e70')
- r(-1,-10,2,3,snow);r(1,-9,2,2,gold)
- for(const i of [-6,4]){r(i,-10,2,4,coat);r(i,-7,2,2,skin)}
- r(-5,-19,10,8,ink);r(-4,-20,8,10,ink);r(-4,-18,8,7,skin)
- r(-4,-19,8,3,hair);r(-5,-18,2,5,hair);r(3,-18,2,4,hair)
- r(-3,-19,5,1,'#ffffff30')
- if(dir===2)r(-4,-17,8,6,hair)
- else{
-  for(const i of [-2,1])r(i+dir,-15,1,2,ink)
-  r(-1+dir,-12,2,1,'#823c39')
+ if(view==='side'){
+  r(-4,-12,9,8,ink);r(-3,-11,7,6,coat);r(-2,-6,5,1,'#15283e70')
+  r(walk-1,-10,1,4,'#0b132866');r(walk,-10,2,4,coat);r(walk,-7,2,2,skin)
+ }else{
+  r(-5,-12,10,8,ink);r(-4,-11,8,6,coat);r(-3,-6,6,1,'#15283e70')
+  if(!back){const o=view==='fdiag'?1:0;r(-1+o,-10,2,3,snow);r(1+o,-9,2,2,gold)}
+  for(const i of view==='fdiag'||view==='bdiag'?[-5,4]:[-6,4]){r(i,-10,2,4,coat);r(i,-7,2,2,skin)}
  }
+ r(-5,-19,10,8,ink);r(-4,-20,8,10,ink);r(-4,-18,8,7,skin)
+ r(-4,-19,8,3,hair)
+ if(view==='back')r(-4,-17,8,6,hair),r(-5,-18,2,5,hair),r(3,-18,2,4,hair)
+ else if(view==='bdiag'){r(-5,-18,9,7,hair);r(3,-16,1,3,skin);r(4,-15,1,2,ink)}
+ else if(view==='side'){
+  r(-5,-18,5,6,hair);r(-1,-17,1,2,skin);r(-1,-18,2,1,hair)
+  r(2,-15,1,2,ink);r(5,-15,1,2,ink);r(4,-15,1,2,skin);r(2,-12,2,1,'#823c39')
+ }else{
+  const o=view==='fdiag'?1:0
+  r(-5,-18,2+o,5,hair);r(3+o,-18,2-o,4,hair)
+  for(const i of [-2,1])r(i+o,-15,1,2,ink)
+  r(-1+o,-12,2,1,'#823c39')
+ }
+ r(-3,-19,5,1,'#ffffff30')
+ const dirOld=back?2:view==='front'?0:1
  if(['priya','mei','rosa'].includes(id)){r(-5,-15,2,6,hair);r(3,-15,2,5,hair);r(3,-20,3,4,hair)}
  if(id==='walt'||id==='hank'){r(-5,-19,10,3,gold);r(-3,-21,6,3,gold);r(-6,-17,12,1,'#e58837')}
  if(id==='dana'){r(-6,-20,11,3,'#304775');r(-4,-18,10,1,ink);r(-1,-20,2,2,gold);r(-4,-9,2,2,gold)}
@@ -67,22 +166,25 @@ export function portrait(c,id,x,y,k,dir=0,walk=0,role=''){
   r(-4,-11,8,6,'#294575');r(-3,-10,2,2,gold);r(-4,-6,8,1,ink)
  }else if(/barista|cashier|attendant/.test(role)){
   r(-3,-10,6,6,'#26564d');r(-2,-7,4,2,mint);r(-5,-19,10,1,red);r(-1,-18,7,1,red)
- }else if(/librarian|analyst|accountant|student/i.test(role)&&dir!==2){
-  r(-4,-16,8,1,ink)
-  for(const i of [-4,0]){r(i,-15,4,2,ink);r(i+1,-15,2,1,sky)}
+ }else if(/librarian|analyst|accountant|student/i.test(role)&&dirOld!==2){
+  if(view==='side'){r(-1,-16,6,1,ink);r(1,-15,4,2,ink);r(2,-15,2,1,sky)}
+  else{r(-4,-16,8,1,ink);for(const i of [-4,0]){r(i,-15,4,2,ink);r(i+1,-15,2,1,sky)}}
  }else if(/salesperson|manager|clerk|teller/i.test(role)){
   r(-3,-11,6,2,snow);r(-1,-10,2,5,red)
  }
- if(id==='player'){r(-5,-17,1,4,mint);r(4,-17,1,4,mint);r(-4,-20,8,1,mint);if(dir===2)r(-3,-11,6,5,'#374967')}
+ if(id==='player'){r(-5,-17,1,4,mint);r(4,-17,1,4,mint);r(-4,-20,8,1,mint);if(dirOld===2)r(-3,-11,6,5,'#374967')}
  if(id==='gloria'||id==='proctor')r(-4,-15,8,1,'#d4f4ff')
  c.restore()
 }
 export function scene(c,v,W,H,t,moving,dir,target){
  const z=v.zone,p=v.player.pos,out=z.outdoor,cols=z.map[0].length,rows=z.map.length,season=v.season||null
  // outdoors zooms out: the city is big and you want to see the next street
- const tile=out?Math.max(22,Math.min(36,Math.round(Math.min(W/16,H/12)))):Math.max(26,Math.min(68,Math.round(Math.min(W/10,H/8,W>800?H/12:60))))
+ const want=out?Math.max(22,Math.min(36,Math.round(Math.min(W/16,H/12)))):Math.max(26,Math.min(68,Math.round(Math.min(W/10,H/8,W>800?H/12:60))))
+ // A tile is 32 fine pixels and a fine pixel is a whole number of device pixels.
+ const ratio=c.getTransform?.().a||1,fine=Math.max(1,Math.round(want*ratio/32))/ratio,tile=fine*32
+ const snap=u=>Math.round(u/fine)*fine
  const k=tile/16,view=H-114
- function camera(size,n,at){return Math.round(size>=n*tile?(size-n*tile)/2:Math.max(size-n*tile,Math.min(0,size/2-at*tile)))}
+ function camera(size,n,at){return snap(size>=n*tile?(size-n*tile)/2:Math.max(size-n*tile,Math.min(0,size/2-at*tile)))}
  const ox=camera(W,cols,p.x),oy=56+camera(view,rows,p.y)
  const dark=v.clock%1440>=1140||v.clock%1440<390
  const interiors={house:['#7a5a48',gold],school:['#6a5a3a',snow],gym:['#4a3a4f',gold],community:['#3f5f55',snow],arena:['#2f3f63',gold],flats:['#835867',gold],cafe:['#854639',gold],library:['#604477',snow],dealer:['#476581',red],grocery:['#38614f',mint],netcafe:['#2b3960',mint],police:['#213e6b',sky],office:['#324b66',sky],warehouse:['#615849',gold]}
@@ -92,9 +194,24 @@ export function scene(c,v,W,H,t,moving,dir,target){
  function local(x,y,fn,width=10,height=9){
   const u=ox+x*tile,l=oy+y*tile
   if(u>W+tile||l>H+tile||u< -width*tile||l< -height*tile)return
-  c.save();c.translate(Math.round(u),Math.round(l));c.scale(k,k);fn();c.restore()
+  c.save();c.translate(snap(u),snap(l));c.scale(k,k);fn();c.restore()
+ }
+ // Bake a piece of art into the 2× sprite cache, then draw its glows and text live.
+ function baked(key,bx,by,bw,bh,fn,rot,px,py){
+  const live=sprite(c,key,bx,by,bw,bh,cc=>{const main=c;c=cc;try{fn()}finally{c=main}},rot,py===undefined?0:px,py??0)
+  for(const l of live){
+   c.save();c.transform(l.m.a,l.m.b,l.m.c,l.m.d,l.m.e,l.m.f)
+   if(l.text){c.font=l.font;c.textAlign='center';c.fillStyle=l.color;c.fillText(l.text,l.x,l.y,l.max)}
+   else glow(l.x,l.y,l.r,l.color)
+   c.restore()
+  }
+ }
+ const label=(text,x,y,max,color)=>{
+  if(rec&&c===rec.ctx){rec.live.push({m:c.getTransform(),text,x,y,max,color,font:'bold 10px monospace'});return}
+  c.font='bold 10px monospace';c.textAlign='center';c.fillStyle=color;c.fillText(text,x,y,max)
  }
  const glow=(x,y,r,color)=>{
+  if(rec&&c===rec.ctx){rec.live.push({m:c.getTransform(),x,y,r,color});return}
   const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent')
   rect(x-r,y-r,r*2,r*2,g)
  }
@@ -209,10 +326,19 @@ export function scene(c,v,W,H,t,moving,dir,target){
    if(y===1)rect(0,0,16,5,'#10162f44')
   }
  }
+ // Public buildings are laid out on a 112×100 plan and stretched to the block by
+ // moving edges to whole art pixels, never by scaling pixels, so every building
+ // keeps the same pixel size as the rest of the world.
+ const R0=(...a)=>rect(...a),B0=(...a)=>box(...a),G0=(...a)=>glow(...a)
  function building(b){
+  const sx=(b.w||7)/7,sy=(b.h||6)/6.25,X=u=>Math.round(u*sx),Y=u=>Math.round(u*sy)
+  const span=(f,a,n)=>n>=1?Math.max(1,f(a+n)-f(a)):f(a+n)-f(a)
+  const rect=(x,y,w,h,col)=>R0(X(x),Y(y),span(X,x,w),span(Y,y,h),col)
+  const box=(x,y,w,h,col)=>B0(X(x),Y(y),span(X,x,w),span(Y,y,h),col)
+  const dfill=(cc,x,y,w,h,col,l)=>D0(cc,X(x),Y(y),span(X,x,w),span(Y,y,h),col,l)
+  const glow=(x,y,r,col)=>G0(X(x),Y(y),r*Math.min(sx,sy),col)
   const [title,color,light]=b.paint||paint[b.id]||['','#4a5670',snow]
   dfill(c,-4,4,120,98,'#071328',6);box(0,-4,112,100,color)
-  dfill(c,2,-2,108,8,'#ffffff',3)
   box(2,-4,108,27,'#303d5a');rect(5,0,102,2,light)
   for(const j of [6,70,85]){box(j,6,13,10,'#647797');rect(j+2,9,9,2,ink)}
   for(const a of [5,27,67,89]){
@@ -247,7 +373,7 @@ export function scene(c,v,W,H,t,moving,dir,target){
   }else if(b.kind==='dealer'){
    for(const x of [3,68]){
     box(x,67,41,26,'#5993ac');rect(x+3,69,35,3,sky)
-    c.save();c.translate(x+12,77);prop('car');c.restore()
+    c.save();c.translate(X(x+12),Y(77));propArt('car');c.restore()
    }
   }else if(b.kind==='school'){
    // Brick clock tower, lit panes, pencil-yellow entry columns.
@@ -299,11 +425,9 @@ export function scene(c,v,W,H,t,moving,dir,target){
   }
   // Even-width buildings have a door half a tile right of centre.
   const shift=b.w%2?0:56/b.w
-  c.save();c.translate(shift,0)
-  box(45,66,22,30,'#16324a');rect(48,69,16,26,light);rect(49,72,14,23,'#203449');rect(59,82,2,2,gold)
-  c.restore()
+  box(45+shift,66,22,30,'#16324a');rect(48+shift,69,16,26,light);rect(49+shift,72,14,23,'#203449');rect(59+shift,82,2,2,gold)
   box(-1,48,114,17,ink);rect(1,63,110,2,light)
-  c.textAlign='center';c.font='bold 10px monospace';c.fillStyle=light;c.fillText(b.label||title,56,59,104)
+  label(b.label||title,X(56),Y(59),X(104),light)
   glow(56+shift,92,18,light+'55')
   if(season==='winter'){rect(0,-6,112,4,'#eef4ff');for(let i=2;i<110;i+=6)rect(i,-3+(i%12?0:1),2,2,[red,gold,mint,sky][(i/6+Math.floor(t*2))%4|0]);box(48+shift,62,16,7,'#2f8d5a');rect(55+shift,62,2,3,red)}
   if(season==='halloween')for(const x of [36,72])box(x+shift,86,10,9,'#f08a2c'),rect(x+4+shift,84,2,3,'#3f7a3a')
@@ -339,7 +463,14 @@ export function scene(c,v,W,H,t,moving,dir,target){
   if(season==='winter'){rect(0,tiles-2,w,3,'#eef4ff');for(let i=2;i<w-2;i+=6)rect(i,tiles+1+(i%12?0:1),2,2,[red,gold,mint,sky][(i/6+Math.floor(t*2))%4|0]);if(!up)box(dx+4,h-30,8,6,'#2f8d5a')}
   if(season==='halloween'&&!up)box(dx+18<w-10?dx+18:dx-12,h-9,9,8,'#f08a2c')
  }
+ // Eight headings. Straight ones use the drawn side and top views; diagonals turn
+ // the top view so a car always points where it is going.
  function vehicle(kind,d,color){
+  const f=((Math.round(Math.atan2(d[1]||0,d[0]||0)/(Math.PI/4))%8)+8)%8,key='v|'+kind+'|'+f+'|'+color+'|'+dark
+  if(f%2)baked(key,-3,-19,22,54,()=>carBody(kind,[0,1],color),(f*45-90)*Math.PI/180,8,8)
+  else baked(key,-22,-22,62,58,()=>carBody(kind,[[1,0],[0,1],[-1,0],[0,-1]][f/2],color))
+ }
+ function carBody(kind,d,color){
   const col=CARS[(color??0)%CARS.length],vert=Math.abs(d[1])>Math.abs(d[0])
   const bus=kind==='bus',body=bus?'#e3a23b':col,glass=dark?'#446079':'#649abe'
   c.save()
@@ -376,13 +507,23 @@ export function scene(c,v,W,H,t,moving,dir,target){
   c.restore()
  }
  function bike(parked=false){
+  const spin=!parked&&Math.floor(t*8)%2
+  baked('k|'+parked+'|'+spin,-4,2,22,16,()=>bikeArt(parked))
+ }
+ function bikeArt(parked){
   for(const x of [-2,11]){
    box(x,8,8,8,'#8099aa');rect(x+2,10,4,4,ink);rect(x+3,11,2,2,snow)
   }
   rect(2,11,8,2,red);rect(5,7,9,2,red);rect(12,5,2,7,gold);rect(11,4,5,1,ink)
   rect(7,11,3,2,!parked&&Math.floor(t*8)%2?gold:ink)
  }
+ const MOVING=new Set(['pc','treadmill','tv','rack'])
  function prop(a,live){
+  if(MOVING.has(a))return propArt(a,live)
+  const lit=(a==='tree'||a==='plant')&&season==='winter'?Math.floor(t*2)%4:0
+  baked('o|'+a+'|'+live+'|'+season+'|'+dark+'|'+lit,-8,-24,32,40,()=>propArt(a,live))
+ }
+ function propArt(a,live){
   dfill(c,0,10,16,5,'#0e192c',7)
   if(a==='pc'){
    box(0,-6,16,14,'#344260');rect(2,-4,12,9,live?'#114e56':'#15293f')
@@ -493,12 +634,20 @@ export function scene(c,v,W,H,t,moving,dir,target){
  }
  const x0=Math.max(0,Math.floor(-ox/tile)-1),x1=Math.min(cols-1,Math.ceil((W-ox)/tile)+1),y0=Math.max(0,Math.floor(-oy/tile)-1),y1=Math.min(rows-1,Math.ceil((H-oy)/tile)+1)
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)local(x,y,()=>tileArt(x,y,z.map[y][x]))
+ // Other people's flats stay dark until you step inside.
+ const px=Math.floor(p.x),py=Math.floor(p.y)
+ const closed=(z.rooms||[]).filter(r=>!(px>=r.x&&px<r.x+r.w&&py>=r.y&&py<r.y+r.h))
+ const hidden=(x,y)=>closed.some(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h)
  const seen=(x,y,m=10)=>x>=x0-m&&x<=x1+m&&y>=y0-m&&y<=y1+m
- const xy=pos=>[Math.round(ox+pos.x*tile),Math.round(oy+pos.y*tile)]
+ const xy=pos=>[snap(ox+pos.x*tile),snap(oy+pos.y*tile)]
  for(const [x,y] of v.player.path||[]){const [u,l]=xy({x,y});rect(u-2,l-2,5,5,gold)}
  const layers=[]
- for(const b of z.blocks||[])if(seen(b.x+b.w/2,b.y+b.h/2,12))layers.push([b.y+(b.h||6),()=>local(b.x,b.y,()=>{if(b.kind==='house')return house(b);c.scale((b.w||7)/7,(b.h||6)/6.25);building(b)},b.w+1,b.h+1)])
- for(const a of z.props||[])if(seen(a.x,a.y,2))layers.push([a.y+.85,()=>local(a.x,a.y,()=>a.kind==='car'?vehicle('car',[1,0],a.color):prop(a.kind,a.kind==='tree'&&season==='winter'&&(a.x*3+a.y)%4===0))])
+ for(const b of z.blocks||[])if(seen(b.x+b.w/2,b.y+b.h/2,12))layers.push([b.y+(b.h||6),()=>local(b.x,b.y,()=>{
+  const key=b.id+'|'+b.w+'x'+b.h+'|'+dark+'|'+season+'|'+(season==='winter'?Math.floor(t*2)%4:0)+'|'+(b.id===v.home?.place)
+  if(b.kind==='house')baked('h|'+key,-6,-14,b.w*16+12,b.h*16+24,()=>house(b))
+  else baked('b|'+key,-8,-26,(b.w||7)*16+16,(b.h||6)*16+34,()=>building(b))
+ },b.w+1,b.h+1)])
+ for(const a of z.props||[])if(seen(a.x,a.y,2)&&!hidden(a.x,a.y))layers.push([a.y+.85,()=>local(a.x,a.y,()=>a.kind==='car'?vehicle('car',[1,0],a.color):prop(a.kind,a.kind==='tree'&&season==='winter'&&(a.x*3+a.y)%4===0))])
  // ground decor (not solid): bike racks and the sign on the house for sale
  for(const d of z.decor||[])if(seen(d.x,d.y,2))layers.push([d.y+.2,()=>local(d.x,d.y,()=>{
   if(d.kind==='bikerack'){for(const x of [2,7,12])rect(x,4,2,9,'#9aa4b5'),rect(x-1,4,4,1,'#c9d2df');rect(1,11,14,1,'#6c7690')}
@@ -507,35 +656,42 @@ export function scene(c,v,W,H,t,moving,dir,target){
  // your parked vehicles, with a gold marker so you can find them
  for(const pv of v.parked||[])if(seen(pv.x,pv.y,2))layers.push([pv.y+.6,()=>local(pv.x,pv.y,()=>{if(pv.mode==='car')vehicle('car',[1,0],2);else bike(true);rect(6,-14,4,4,gold);rect(7,-10,2,3,gold)})])
  const DEVICES=new Set(['camera','reader','sensor','lamp','clipboard','coffee','fence','bollard','ups','generator','locker','pc'])
- for(const e of v.ents)if(e.use&&!e.npc&&DEVICES.has(e.look))layers.push([e.pos.y-.15,()=>local(e.pos.x-.5,e.pos.y-.5,()=>prop(e.look,e.active))])
+ for(const e of v.ents)if(e.use&&!e.npc&&DEVICES.has(e.look)&&!hidden(Math.floor(e.pos.x),Math.floor(e.pos.y)))layers.push([e.pos.y-.15,()=>local(e.pos.x-.5,e.pos.y-.5,()=>prop(e.look,e.active))])
  for(const e of v.ents)if(e.use?.kind==='travel')layers.push([e.pos.y,()=>local(e.pos.x-.5,e.pos.y-.5,()=>prop('stop'))])
  const riding=out&&v.ride
- const heading=dir===2?[0,-1]:dir===0?[0,1]:[dir,0]
+ const heading=[Math.round(Math.cos(dir*Math.PI/4)),Math.round(Math.sin(dir*Math.PI/4))]
+ const face8=(dx,dy)=>((Math.round(Math.atan2(dy,dx)/(Math.PI/4))%8)+8)%8
  for(const e of v.ents){
   if(e.veh){layers.push([e.pos.y+.3,()=>local(e.pos.x-.5,e.pos.y-.5,()=>vehicle('bus',e.dir||[1,0]))]);continue}
   if(e.parked){layers.push([e.pos.y+.3,()=>local(e.pos.x-.5,e.pos.y-.5,()=>vehicle('car',[1,0],e.carColor))]);continue}
   if(e.cit&&e.driving){const d=e.path?.length?[e.path[0][0]-e.pos.x,e.path[0][1]-e.pos.y]:[1,0];layers.push([e.pos.y+.3,()=>local(e.pos.x-.5,e.pos.y-.5,()=>vehicle('car',d,e.carColor))]);continue}
  }
- for(const e of v.ents)if((!e.use&&!e.veh&&!e.parked||e.npc||e.cit||e.temp)&&!e.driving){
+ for(const e of v.ents)if((!e.use&&!e.veh&&!e.parked||e.npc||e.cit||e.temp)&&!e.driving&&!hidden(Math.floor(e.pos.x),Math.floor(e.pos.y))){
   const [x,y]=xy(e.pos),me=e.id==='player',walking=me?moving:!!(e.path&&e.path.length)
   layers.push([e.pos.y,()=>{
    if(me&&riding==='car'){local(e.pos.x-.5,e.pos.y-.5,()=>vehicle('car',heading,2));return}
    const cycle=me?riding==='bike':e.bike&&walking&&out
-   const facing=me?dir:e.path?.length?Math.sign(e.path[0][0]-e.pos.x):0
+   const facing=me?dir:e.path?.length?face8(e.path[0][0]-e.pos.x,e.path[0][1]-e.pos.y):(e.face??2)
    portrait(c,e.npc||e.look,x,y+tile*(cycle?.12:.33),k,facing,walking?(Math.floor(t*9)%2?1:-1):0,e.role)
    if(cycle)local(e.pos.x-.5,e.pos.y-.5,bike)
   }])
  }
  layers.sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]())
+ for(const r of closed)local(r.x,r.y,()=>{
+  const w=r.w*16,h=r.h*16
+  rect(0,0,w,h,'#141b2e');dfill(c,0,0,w,h,'#222c45',5)
+  rect(0,0,w,1,'#34405e');rect(0,h-1,w,1,'#0b1020')
+ },r.w+1,r.h+1)
  if(dark){
-  // night: a light wash plus a dithered layer, then pools of lamplight on top
-  rect(0,0,W,H,out?'#0712364a':'#0712361e');c.save();c.scale(k,k);dfill(c,0,0,W/k+4,H/k+4,'#050b24',out?5:2);c.restore()
+  // night: a wash, then pools of lamplight on top
+  // a flat wash: a full-screen dither reads as a screen door over everything
+  rect(0,0,W,H,out?'#06102e80':'#06102e30')
   if(out)for(const a of z.props)if(a.kind==='lamp'&&seen(a.x,a.y,3)){const [u,l]=xy({x:a.x+.5,y:a.y});glow(u,l,tile*2.4,'#ffe3924d')}
  }
  if(v.rain){
   rect(0,0,W,H,'#16375330')
   for(let i=0;i<W*H/3400;i++){
-   const x=(i*157+W-t*68%W)%W,y=(i*73+t*315)%H
+   const x=snap((i*157+W-t*68%W)%W),y=snap((i*73+t*315)%H)
    rect(x,y,1,4,'#cdecff88');rect(x-1,y+4,1,3,'#cdecff55')
   }
  }
@@ -575,7 +731,7 @@ export function scene(c,v,W,H,t,moving,dir,target){
   labels.push({x:mx-tw/2,y:my-22,w:tw,h:20})
  }
  for(const e of v.ents)if(e.use){
-  if(e.cit&&e.id!==v.nearest)continue
+  if(e.cit&&e.id!==v.nearest||hidden(Math.floor(e.pos.x),Math.floor(e.pos.y)))continue
   const [x,y]=xy(e.pos),main=e.id===target
   const name=e.npc||e.cit||e.temp?e.name.split(' ')[0]:e.use.kind==='tv'&&v.tv?'TV · '+v.tv.show:e.name
   const Y=y-tile*(e.npc?1.18:e.use.kind==='inspect'||e.use.kind==='visitor'?1.36:1.98)

@@ -50,7 +50,7 @@ export function quests(g,ui){
  function begin(q,s){
   const done=ok=>{if(ok)advance(q);else{st(q.id).tries++;g.emit('stepFailed',{quest:q.id,step:st(q.id).step})}}
   if(s.do==='ask'){
-   const ids=pickCards(g,{links:s.links||[q.id],objs:s.objs||q.objs||[],n:s.n||3,fresh:s.fresh||0,key:q.id+':'+st(q.id).tries})
+   const ids=pickCards(g,{links:s.links||[q.id],objs:s.objs||q.objs||[],n:s.n||3,fresh:s.fresh||0,key:q.id+':'+st(q.id).tries,avoid:q.title+' '+(s.framing||'')})
    ui.ask({title:q.title,who:s.who||giver(q),questions:ids.map(id=>question(g,id,'auto',s.framing||'')),pass:s.pass??.67,quest:q.id,onDone:r=>done(r.ratio>=(s.pass??.67))})
   }else if(s.do==='case')ui.ask({title:q.title,who:s.who||giver(q),questions:[caseQuestion(g,s.case)],pass:1,quest:q.id,onDone:r=>done(r.ratio>=1)})
   else if(s.do==='exam'){

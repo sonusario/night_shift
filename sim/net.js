@@ -163,6 +163,12 @@ export function net(g){
    a.tag=a.tag||ok
    return ok?[`Tagged: ${label(c.concept)}.`]:[`Not quite. This is ${label(c.concept)}: ${c.answer}.`]
   },
+  // Attacks and threat indicators are named; routine items are filed under the
+  // practice that covers them (so "Patching" never reads as an action you take).
+  tagKind(id){
+   const a=live(id),c=g.reg.get('card',a.card)
+   return a.type==='attack'||c.obj.startsWith('2.')||/^(False positive|Indicator)/.test(c.concept)?'event':'practice'
+  },
   tagChoices(id){
    const a=live(id)
    if(a.type==='duty')throw new UserError('Use flag and submit for duties.')

@@ -6,7 +6,7 @@
 // Text tokens: {place} {addr} {due} {who}.
 
 export const calls=[
- {id:'pentest',title:'Observe a physical pentest',place:['client'],who:{name:'Jules Ortega',role:'Penetration tester',look:'p:#c98a5c,#211f2e,#5b9c5b'},
+ {id:'pentest',title:'Observe a break-in test',place:['client'],who:{name:'Jules Ortega',role:'Penetration tester',look:'p:#c98a5c,#211f2e,#5b9c5b'},
   text:'Jules is testing the door controls at {place} under a signed scope. Meet her at reception by {due} and log what got through.',
   cards:['Penetration testing: physical','Physical: RFID cloning','Access control vestibule','Security guard'],reward:{money:60,rep:2},requires:{quests:['S02']}},
  {id:'usb',title:'Collect a found USB stick',place:['cafe','library','grocery','netcafe'],who:{name:'Duty manager',role:'Staff',look:'p:#e0a274,#7d442e,#55c8be'},

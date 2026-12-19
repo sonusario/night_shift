@@ -33,7 +33,7 @@ export const rules=reg=>reg.add('rule',Object.entries({
  examRetryNights:1,travelCost:5,busWait:8,busSpeed:7,studyN:10,
  // vehicles: speed × walking by the tile underfoot outdoors; avg is for trip estimates
  // `only`: the tiles a vehicle may use (cars keep to roads, car parks and driveways)
- vehicles:{bike:{item:'bike',avg:2.2,base:1.6,speed:{'=':2.6,'_':2.4,'+':2.3,'v':2.3,':':2.2,'.':1.5,',':1.2}},car:{item:'car',avg:3.6,base:1,only:'=_:v',speed:{'=':5,'_':4.6,':':1.6,'v':1.6}}},
+ vehicles:{bike:{item:'bike',carry:'foldbike',avg:2.2,base:1.6,speed:{'=':2.6,'_':2.4,'+':2.3,'v':2.3,':':2.2,'.':1.5,',':1.2}},car:{item:'car',avg:3.6,base:1,only:'=_:v',speed:{'=':5,'_':4.6,':':1.6,'v':1.6}}},
  buses:3,busDwell:3,tvSlot,
  starterItems:['bike'],
  // timed onsite jobs: offered at these clock times, time allowed, how long the contact waits after
@@ -58,6 +58,7 @@ export const threats=reg=>{
  reg.add('item',homeItems.map(i=>({...i,focus:i.id==='lab'?1:0})))
  reg.add('item',[
   {id:'bike',shop:'dealer',name:'Bicycle',price:80,note:'Your starter ride. Twice as fast as walking on the road.'},
+  {id:'foldbike',shop:'dealer',name:'Folding bike',price:240,needs:['bike'],note:'Folds up and comes with you, so your bike is always where you are.'},
   {id:'car',shop:'dealer',name:'Used hatchback',price:900,note:'Fast on roads, no bus fares. Slow across grass.'},
   {id:'coffee',shop:'cafe',name:'Large coffee',price:4,consumable:true,buff:{focus:1},note:'One more focus on tonight’s shift.'}])
  reg.add('call',calls)

@@ -68,7 +68,7 @@ export const FLOORS=[
   '###S##################'],
   locks:[badge.server,badge.soc,badge.soc],
   at:{0:{ent:{id:'console',kind:'console',name:'SOC console'}},1:{ent:{id:'office-desk',kind:'study',name:'Study desk'}},2:{ent:{id:'controls',kind:'shop',name:'Procurement'}},
-   3:look('server-sensor','Floor sensor','Sensors: pressure','Pressure mats inside the server room door raise an alarm if anyone stands there after hours.',{look:'sensor'}),
+   3:look('server-sensor','Floor sensor','Sensors: pressure','Mats inside the server room door raise an alarm if anyone stands on them after hours.',{look:'sensor'}),
    4:look('soc-vestibule','Access control vestibule','Access control vestibule','Two doors, one at a time. One badge holder per cycle, so nobody tailgates into the SOC.',{look:'reader'}),
    5:look('stair-camera','Stairwell camera','Video surveillance','Covers the vestibule approach. Installed after the lobby audit.',{requires:{quests:['S02']}}),
    9:{npc:'priya-soc-spot'}}},
@@ -87,7 +87,7 @@ export const FLOORS=[
   '###########D############'],
   locks:[{need:'badge:server',label:'IT closet (Lantern technicians)',card:'Access badge'},visitor('harbor')],
   at:{0:reception('harbor','harbor-log'),1:{npc:'rosa'},3:look('harbor-camera','Waiting room camera','Video surveillance','Covers the waiting room and the door to the wards.'),
-   4:look('harbor-ups','UPS','Power: uninterruptible power supply (UPS)','Keeps the EHR server up long enough to shut down cleanly when the power drops.',{look:'ups'}),5:{npc:'nurse'}}},
+   4:look('harbor-ups','Battery cabinet','Power: uninterruptible power supply (UPS)','Keeps the EHR server up long enough to shut down cleanly when the power drops.',{look:'ups'}),5:{npc:'nurse'}}},
 
  {id:'copperline',name:'Copperline Credit Union',kind:'site',client:'copperline',plan:[
   '####################',
@@ -101,8 +101,8 @@ export const FLOORS=[
   '#.....6............#',
   '#########D##########'],
   locks:[{need:'vault:dual',label:'Vault (dual control)',card:'Security guard'},{need:'badge:server',label:'Server closet',card:'Access badge'},visitor('copperline')],
-  at:{0:reception('copperline','copper-log'),1:{npc:'femi'},2:look('vault-sensor','Vault sensor','Sensors: microwave','A microwave motion sensor fills the vault. It sees movement behind shelving that infrared would miss.',{look:'sensor'}),
-   3:look('copper-gen','Generator','Power: generators','Starts within seconds of an outage and runs the branch for days on fuel.',{look:'generator'}),5:look('teller-camera','Teller camera','Video surveillance','Every teller window is on camera. Footage settles disputes about cash.'),6:{npc:'teller'}}},
+  at:{0:reception('copperline','copper-log'),1:{npc:'femi'},2:look('vault-sensor','Vault sensor','Sensors: microwave','A motion sensor fills the vault. It bounces radio waves off the room and sees movement behind shelving that a heat sensor would miss.',{look:'sensor'}),
+   3:look('copper-gen','Diesel backup','Power: generators','Starts within seconds of an outage and runs the branch for days on fuel.',{look:'generator'}),5:look('teller-camera','Teller camera','Video surveillance','Every teller window is on camera. Footage settles disputes about cash.'),6:{npc:'teller'}}},
 
  {id:'brightwater',name:'Brightwater Municipal Water',kind:'site',client:'brightwater',exit:'brightwater-yard',exitLock:visitor('brightwater'),plan:[
   '########################',
@@ -117,7 +117,7 @@ export const FLOORS=[
   '#ss....................#',
   '###########D############'],
   locks:[{need:'badge:server',label:'SCADA server room',card:'Access badge'},visitor('brightwater'),visitor('brightwater')],
-  at:{0:reception('brightwater','bright-log'),1:{npc:'hank'},4:look('scada-ups','SCADA UPS','Power: uninterruptible power supply (UPS)','Rides the PLCs through a brownout so the pumps never notice.',{look:'ups'}),
+  at:{0:reception('brightwater','bright-log'),1:{npc:'hank'},4:look('scada-ups','SCADA battery rack','Power: uninterruptible power supply (UPS)','Rides the PLCs through a brownout so the pumps never notice.',{look:'ups'}),
    5:look('bright-guard','Front desk','Security guard','A guard checks every contractor against the work schedule.',{look:'clipboard'})}},
 
  // The pump station yard (S10 "Fences and Floodlights"): fence and bollards from the start; lighting
@@ -135,9 +135,9 @@ export const FLOORS=[
   'FFFFFFFFFFEFFFFFFFFFF'],
   at:{1:look('yard-fence','Perimeter fence','Fencing','Three metres of mesh with an anti-climb top. It deters, delays and channels everyone to the gate.',{look:'fence'}),
    2:look('yard-lights','Floodlights','Lighting','Motion-triggered floodlights over the pumps.',{look:'lamp',requires:{quests:['S10']}}),
-   3:look('yard-ir','Infrared sensor','Sensors: infrared','Passive infrared heads see body heat crossing the yard at night.',{look:'sensor',requires:{quests:['S10']}}),
-   4:look('yard-sonic','Ultrasonic sensor','Sensors: ultrasonic','Ultrasonic sensors cover the pump house corners where the infrared has blind spots.',{look:'sensor',requires:{quests:['S10']}}),
-   5:look('yard-bollards','Bollards','Bollards','Steel posts stop a vehicle reaching the pumps while people walk between them.',{look:'bollard'})}},
+   3:look('yard-ir','Yard motion sensor','Sensors: infrared','Passive heads see body heat crossing the yard at night.',{look:'sensor',requires:{quests:['S10']}}),
+   4:look('yard-sonic','Corner motion sensor','Sensors: ultrasonic','Sensors chirping above human hearing cover the pump house corners where the heat sensors have blind spots.',{look:'sensor',requires:{quests:['S10']}}),
+   5:look('yard-bollards','Steel posts','Bollards','Steel posts stop a vehicle reaching the pumps while people walk between them.',{look:'bollard'})}},
 
  {id:'paperkite',name:'Paperkite',kind:'site',client:'paperkite',plan:[
   '####################',
@@ -166,7 +166,7 @@ export const FLOORS=[
   '#ss..................#',
   '##########D###########'],
   locks:[{need:'badge:server',label:'Election server room',card:'Access badge'},visitor('ridgeway'),visitor('ridgeway'),visitor('ridgeway')],
-  at:{0:reception('ridgeway','ridge-log'),1:{npc:'gloria'},3:look('election-sensor','Door sensor','Sensors: pressure','A pressure mat and a camera on the election server room. Every entry needs two people.',{look:'sensor'}),
+  at:{0:reception('ridgeway','ridge-log'),1:{npc:'gloria'},3:look('election-sensor','Door sensor','Sensors: pressure','A floor mat and a camera on the election server room. Every entry needs two people.',{look:'sensor'}),
    5:look('ridge-camera','Records hall camera','Video surveillance','Watches the public counter and the stacks.')}},
 
  {id:'testing',name:'Testing center',kind:'exam',plan:[

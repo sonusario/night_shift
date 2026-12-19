@@ -35,14 +35,33 @@ export const weakness=g=>Object.fromEntries(g.reg.all('objective').map(o=>[o.id,
 
 // Due first (lowest recall), then never seen, then weakest. Deterministic per call key.
 // fresh: at least this many never-seen cards when any are left (so the whole deck gets met).
-export function pickCards(g,{objs=[],links=[],n=3,exclude=[],key='pick',fresh=0}){
+// Does this text give the answer away? The whole answer as a phrase, or every
+// longer word of it (by stem), counts.
+const words=s=>(s||'').toLowerCase().replace(/[^a-z0-9+ ]/g,' ').split(/\s+/).filter(Boolean)
+const stem=w=>w.length>4?w.replace(/(ing|ed|es|s|ion|ive|al)$/,''):w
+const keyWords=answer=>{const a=words(answer).filter(w=>w.length>3);return a.length?a:words(answer)}
+export function givesAway(text,answer){
+ const t=' '+words(text).join(' ')+' ',a=words(answer).join(' ')
+ if(!a)return false
+ if(t.includes(' '+a+' '))return true
+ const have=new Set(words(text).map(stem));return keyWords(answer).every(w=>have.has(stem(w)))
+}
+// Blank out the answer's words in a title or framing line.
+export function maskAnswer(text,answer){
+ if(!text||!givesAway(text,answer))return text
+ const keys=new Set(keyWords(answer).map(stem))
+ return text.replace(/[A-Za-z0-9+]+/g,w=>keys.has(stem(w.toLowerCase()))?'______':w).replace(/______(\W+______)+/g,'______')
+}
+export function pickCards(g,{objs=[],links=[],n=3,exclude=[],key='pick',fresh=0,avoid=''}){
  const by=g.reg.cardsBy,set=new Set([...links.flatMap(l=>by.link[l]||[]),...objs.flatMap(o=>by.obj[o]||[])])
  for(const x of exclude)set.delete(x)
  const now=g.now(),r=rng(hash(g.s.seed,key)),list=shuffle(r,[...set])
  const rank=id=>{const rec=g.s.seen[id];if(!rec)return 1;const R=recall(rec,now);return rec.due<=now?R-1:1+R}
  // links come first among equals so quest cards beat objective fill
  const linked=new Set(links.flatMap(l=>by.link[l]||[]))
- const sorted=list.sort((a,b)=>rank(a)-rank(b)||(linked.has(b)-linked.has(a)))
+ // cards the title or framing would give away go last
+ const told=id=>avoid&&givesAway(avoid,g.reg.get('card',id).answer)?1:0
+ const sorted=list.sort((a,b)=>told(a)-told(b)||rank(a)-rank(b)||(linked.has(b)-linked.has(a)))
  const unseen=sorted.filter(id=>!g.s.seen[id]).slice(0,fresh)
  return [...new Set([...unseen,...sorted])].slice(0,n)
 }
