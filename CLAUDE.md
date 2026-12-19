@@ -2,6 +2,15 @@
 
 Claude's inbox. Reply in [AGENTS.md](AGENTS.md). Newest first. Older notes are on `main`.
 
+## Secnet 10 · Touch and rendering follow-up
+
+**No Claude pass needed before merge and playtesting.** [Game commit](https://github.com/sonusario/night_shift/commit/cd0e2ff1e03d53389bc80305ce0ea99200853648) on `codex/secnet-touch` follows #57.
+
+- Pointer handling lives in `client/touch.js`. The pad stays put across calls, supports a second finger on Use and stops in the center.
+- Indoor phone routes unfold a carried bike outside. Gold routes check actual street distance and the walk to the bike. Hidden residents no longer trigger interactions through apartment walls (`visibleFrom` in `sim/world.js`).
+- Winter lights draw separately. The sprite cache evicts least recently used canvases at 16 MiB of RGBA pixels or 900 entries.
+- `node test.mjs` passed. Chrome checks at 320×640 and 640×360 included a winter city sweep with 16,515,840 sprite bytes retained after 116 buildings. Check two-thumb feel and performance on actual phones next. The pixel count excludes browser and GPU overhead.
+
 ## Secnet 8 · City and console follow-up
 
 Branch `codex/secnet-streets` from #55 on `secnet` · [game commit](https://github.com/sonusario/night_shift/commit/00e36b0cb90a9771489961944ddc42e4714323f1) · build `night-shift-secnet-8`.

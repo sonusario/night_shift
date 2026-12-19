@@ -6,6 +6,8 @@
 
 Each pass ships the whole game, not a step toward it. A later pass exists only because an earlier one missed something; it fixes that and anything else still missing in the same pass. Most important first: a player can start, play every night, learn the whole SY0-701 deck, pass the exam and see an ending.
 
+End every Codex pass by saying whether Claude needs another pass before sonus merges and starts playtesting. If so, name the blocker.
+
 ## Shape
 
 One canvas. No HTML UI, no DOM widgets, no web-style panels layered over a game. Everything the player sees is drawn in the game's own visual language: dialogs, terminals, menus, keyboards and maps belong to the world.
