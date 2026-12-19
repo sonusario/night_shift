@@ -18,24 +18,26 @@ Read Priya’s message and tap the gold objective. You’ll walk from your apart
 | Follow objective | Q | X | Gold strip |
 | Interact | E | A | Tap a person, label or station |
 | Map / journal | M / J | Y / Select | Map / Menu |
-| Bike / car / walk (outdoors) | B | Click left stick | WALK / BIKE / CAR |
+| Bike / car / walk (outdoors) | B | Click left stick | BIKE or RIDES, then PARK |
 | Field phone | P | Click right stick | Call strip or Journal → Field phone |
 | Pause / back | Esc | Start / B | Menu / Back |
 | Choose | Arrows and Enter or number keys | D-pad and A | Tap |
 | Scroll | Page Up / Down | Bumpers | Swipe or wheel |
 | Terminal | Tab completes, Up recalls, Enter sends | X toggles keys, D-pad and A type | Tap suggestions and keys |
 
-On shift, open **Queue** and tap an alert. Its tab shows the time remaining while you scroll through evidence, run tools, tag and respond. New arrivals stay in the queue. **Terminal** shows the command history. Both views use the same commands and the clock keeps running.
+On shift, open **Queue** and tap an alert. Its tab shows the time remaining while you scroll through evidence, run tools, tag and respond. New arrivals stay in the queue. On long cases, use **Overview** to return to the result and evidence. **Identify**, **Respond** or **Records** scrolls to the relevant controls without submitting a choice. **Terminal** shows the command history. Both views use the same commands and the clock keeps running.
 
 ## Daytime calls and travel
 
 Each save has its own city. You start with a bike. Ridge Motors sells cars. On the map, gold marks your location, blue marks bus stops, green marks parks and **!** opens a job. Use the numbered list for larger tap targets.
 
-Tap the call strip above the story objective to check the caller, address, reward and deadline. The clock pauses while the phone is open. Choose a route to head to the contact. Travel times are estimates, so leave time to get inside. The bus option leads to a stop and lists the job first. Select that destination to pay the fare and continue from the front door. Back leaves without paying.
+Tap **Home** on the street or map to return to your apartment on floor 2 of Lantern Flats. After you buy the house, Home leads there. **B** and **C** on the map locate your parked bike and car. Tap a parked vehicle or its map entry to walk to it and get on. You can cancel pickup by moving manually. **Park** leaves the vehicle behind. If you own both, **Rides** lets you pick one.
+
+Tap the call strip above the story objective to check the caller, address, reward and deadline. The clock pauses while the phone is open. Choosing a bike or car route includes walking to the parked vehicle before continuing to the contact. Travel times are estimates, so leave time to get inside. The bus option leads to a stop and lists the job first. Select that destination to pay the fare and continue from the front door. Back leaves without paying.
 
 On shift, use `trace` on a campaign alert to identify the source machine. Visit while it runs to seize it. Ask the detective at the police station for a warrant if the site is locked. To try a call on demand, enable **Menu → About → Debug tools** and choose **Menu → Debug → Ring a timed job now**.
 
-Inspect a physical control and finish its question to add it to **Menu → Journal → Field notes**. The bus takes you to public entrances. Sign in at each client’s reception for access during your shift.
+Inspect a physical control and finish its question to add it to **Menu → Journal → Field notes**. Completed TV lessons appear in Field notes with their episode titles and answers. The bus takes you to public entrances. Sign in at each client’s reception for access during your shift.
 
 Use **Menu → Sound mixer** to mute the game or adjust effects and voices, music and ambience separately.
 
