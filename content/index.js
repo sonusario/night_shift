@@ -23,6 +23,8 @@ export const rules=reg=>reg.add('rule',Object.entries({
  alertTTL:night=>Math.max(55,95-2*night),noiseTTL:75,noiseGap:40,stageGap:65,stageGapJitter:35,
  weakGap:.8,missGap:.25,controlSlow:1.4,controlPrice:25,
  impactTrust:15,impactRep:5,fixTrust:3,fixRep:2,noiseTrust:2,campaignResolve:3,
+ // first shifts: [campaigns, noise alerts, timer ×, duty, tools]
+ ramp:n=>{const r=[[0,2,2,false,['logs']],[1,3,1.5,false,['logs','trace']],[1,5,1.25,true,['logs','trace','hash']]][n-1]||[9,99,1,true,['logs','trace','hash']];return {camps:r[0],noise:r[1],ttl:r[2],duty:r[3],tools:r[4]}},
  directorBoost:3,twinShare:w=>.25+.3*(1-w),dutyFromNight:3,dutyTTL:150,
  pay:(st)=>100+15*st.fixed+(st.duty==='right'?20:0)-10*st.impacts,
  examRetryNights:1,travelCost:5,travelMinutes:20,studyN:10,
@@ -48,7 +50,7 @@ export const threats=reg=>{
 
 export const world=reg=>{
  reg.add('zone',zones())
- reg.add('npc',npcs)
+ reg.add('npc',npcs())
 }
 
 export const story=reg=>{

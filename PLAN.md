@@ -45,23 +45,25 @@ g.do({t:'walk',dx,dy}); g.step(dt); const v=g.view(); for(const ev of g.drain())
 localStorage.setItem('secnet.v1',g.save())   // when g.stack is empty
 ```
 
-**Commands** `walk{dx,dy}` `walkTo{z?,x,y}` `use{id?}` `next` `answer{value}` `term{line}` `close` `buy{id}` `travel{zone}` `sleep` `clockIn`. Helpers: `g.term.complete(prefix)`, `g.world.path/route`, `g.quests.where(questId)` for markers, `g.mastery(obj)`.
+**Commands** `walk{dx,dy}` `walkTo{z?,x,y}` `use{id?}` `next` `answer{value}` `term{line}` `close` `buy{id}` `travel{zone}` `sleep` `clockIn`. Terminal also takes `pick <id> <n>` (tag with the n-th choice; typed tags grade higher). Helpers: `g.term.model(sel)` (tap-first console: `{clock,focus,alerts[{id,title,client,type,left,urgent,tag,line}],detail{lines,revealed,tools[],tags[]|responses[],duty?,submit?},quick[]}`, every button is `{label,line}` to send through `term`), `g.term.complete(prefix)`, `g.world.path/route`, `g.quests.where(questId)` for markers, `g.mastery(obj)`.
 
-**View** `zone` (def + map rows) · `ents` in zone (`pos, name, look, npc?, use?`) · `player` · `clock` (minutes) · `night act money rep trust focus shift` · `activity` (top of stack) · `tracker` (open quests, main first, `{title, do, where, blocked}`) · `nearest` usable · `ending`.
+**View** `zone` (def + map rows) · `ents` in zone (`pos, name, look, npc?, use?`) · `player` · `clock` (minutes) · `night act money rep trust focus shift` · `activity` (top of stack) · `tracker` (open quests, main first, `{title, do, where, blocked}`) · `nearest` usable · `ending` · `access(need)` (true if the player may pass a lock).
 
 **Activities** (render the top one; it owns input)
 
 | kind | fields | input |
 | --- | --- | --- |
 | dialog | `name lines i` | `next` |
-| ask | `title questions i feedback done result exam` · question `{kind card/case/tag, mode choice/typed/select, prompt, evidence?, options?, answer}` | `answer`, then `next` |
+| ask | `title questions i feedback done result exam partial leavable` (`close` leaves: study keeps answers, a quest ask or exam is not attempted) · question `{kind card/case/tag, mode choice/typed/select, prompt, evidence?, options?, answer}` | `answer`, then `next` |
 | terminal | `lines` (scrollback) | `term`, `close` |
 | report | `title rows summary` | `next` |
 | shop | `items[{id,name,price,owned,note}]` | `buy`, `close` |
 | travel | `zones[{id,name}]` | `travel`, `close` |
 | notice | `text` | `next` |
 
-**Events** `entered arrived blocked use alert settled log impact beat shiftStart shiftEnd reviewed answered step stepFailed questDone act flag examDone bought buyFailed studied slept ending activity idleTalk`.
+**Events** `entered arrived blocked use alert settled log impact beat shiftStart shiftEnd reviewed answered step stepFailed questDone act flag examDone bought buyFailed studied slept ending activity idleTalk denied{lock} granted signedIn{client} fieldNote{id,ok} askLeft{quest} coach{key}`.
+
+**Physical world** Zone `locks:[{x,y,need,label,card}]` are door tiles, solid until `access(need)`: a flag (`badge:lantern`, `badge:soc`, `badge:server`, granted by S01/S02) or `visit:<client>` (signed the visitor log tonight). NPCs are solid. Use kinds `inspect` (first look asks the control's card, +1 rep, then a note) and `visitor` (day badge). Zone ents and NPC spots take `requires:{quests,flags}`; NPCs take `moves:[{requires,to}]`. Floor plans are ASCII in `content/world.js` (legend at the top). First shifts ramp by shifts worked (rule `ramp`: campaigns, noise, TTL, duty, unlocked tools) and the console coaches once per new thing (`s.coach`).
 
 ## Adding content (must stay trivial)
 
@@ -69,7 +71,8 @@ localStorage.setItem('secnet.v1',g.save())   // when g.stack is empty
 - **Story quest mid-game:** `reg.add('quest',[{id:'X1',line:'main',after:'S12',act:1,title,giver,steps:[…]}])`. The quest after it now waits for X1. No other edit.
 - **Story text only:** re-add an existing id with `title`, `text`, `say` or `summary`; fields merge, mechanics stay.
 - **Threat:** add an `alert` (tag must be a card concept) and a `campaign` with five stage ids, `client`, `act`. Noise: `noise` with optional `twin`.
-- **New mechanic:** a step kind in `sim/quests.js`, a terminal command via `reg.add('cmd',[{id,use,does,run}])`, a system via `g.system()`.
+- **Physical control:** add a prop letter or a marker with `look(id,name,card concept,note,{requires})` to a floor plan.
+- **New mechanic:** a step kind (`grant{flags}` exists) in `sim/quests.js`, a terminal command via `reg.add('cmd',[{id,use,does,run}])`, a system via `g.system()`.
 - **Zone:** `{id,name,map:[rows],portals:[{x,y,to,tx,ty}],ents:[{id,kind,x,y,name}]}`; `#` solid, `D` door. Tests prove every zone is reachable both ways.
 
 `node test.mjs` checks all of this, including a bot that plays the whole game through commands only.
@@ -87,6 +90,10 @@ Build the real client on this contract. Done means all of it:
 7. Save handling: autosave, export/import, reset. Import of a `lantern.v2` save calls `importLegacy`.
 
 Then Claude reviews against this list and the owner plays.
+
+## Playtest pass (secnet-3)
+
+sonus played secnet-2: no back button at study desks, no audio, console too much on mobile and from night 1, buildings made no sense, physical security missing, walking through NPCs. Claude's PR covers all of it, including first versions in Codex's files (see AGENTS.md). `client/audio.js` is procedural WebAudio (ambience per place, day/night music that follows the queue, event and input effects, NPC voice blips); no files, no licences.
 
 ## Open
 

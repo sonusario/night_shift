@@ -1,5 +1,6 @@
 import {display,attachServices} from './display.js'
-import {loadGame,KEY,play} from './system.js'
+import {loadGame,KEY} from './system.js'
+import * as audio from './audio.js'
 
 export function controller(storage,touch=false){
  let saved,game,broken
@@ -32,7 +33,7 @@ export function controller(storage,touch=false){
    if(ui.page==='restore'||ui.page==='reset')return ui.open(ui.broken?'recovery':!ui.started?'intro':'save')
    ui.open(['help','save','about'].includes(ui.page)?'menu':null)
   }else if(!top())ui.open('menu')
-  else if(['terminal','shop','travel'].includes(top().kind))ui.send('close')
+  else if(['terminal','shop','travel','ask'].includes(top().kind))ui.send('close')
  }
  ui.send=(t,data={})=>{
   const before=top(),r=ui.g.do({t,...data})
@@ -52,7 +53,7 @@ export function controller(storage,touch=false){
  }
  ui.use=()=>{ui.walk=null;if(!ui.send('use'))ui.notify('Move closer or select a destination on the map.')}
  ui.go=(id,quest)=>{
-  ui.open(null);ui.walk=null
+  ui.open(null);ui.walk=null;ui.target={id,quest}
   const e=ui.g.ent(id),p=ui.g.ent('player').pos
   if(!e)return
   if(ui.send('use',{id,quest}))return
@@ -106,6 +107,7 @@ export function controller(storage,touch=false){
   }else ui.answer(value)
  }
  ui.type=key=>{
+  if(!ui.g.s.settings.mute)audio.sfx.key?.()
   if(key==='Enter')ui.submit()
   else if(key==='Backspace'||key==='Del')ui.input=ui.input.slice(0,-1)
   else if(key==='Tab')ui.complete(ui.suggestions()[0])
@@ -172,14 +174,14 @@ export function controller(storage,touch=false){
  ui.tap=(x,y)=>{
   ui.focus=null
   const b=ui.buttons.find(b=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h&&(!b.area||y>=b.area.top&&y<b.area.end))
-  if(b)return b.fn()
+  if(b){if(!ui.g.s.settings.mute)audio.sfx.click();return b.fn()}
   if(ui.page||top()||!ui.map)return
   const m=ui.map,hit=m.hits.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)
   if(hit)return ui.go(hit.id)
   const px=Math.floor((x-m.ox)/m.tile),py=Math.floor((y-m.oy)/m.tile)
   const portal=ui.view.zone.portals.find(p=>p.x===px&&p.y===py)
   if(portal)return ui.goZoneOrExit(portal)
-  const block=ui.view.zone.blocks?.find(b=>px>=b.x&&px<b.x+7&&py>=b.y&&py<b.y+6)
+  const block=ui.view.zone.blocks?.find(b=>px>=b.x&&px<b.x+(b.w||7)&&py>=b.y&&py<b.y+(b.h||6))
   if(block)return ui.goZone(block.id)
   ui.walk=null;ui.send('walkTo',{x:px+.5,y:py+.5})
  }
@@ -199,7 +201,7 @@ export function controller(storage,touch=false){
  }
  function events(){
   for(const e of ui.g.drain()){
-   if(!ui.g.s.settings.mute&&!(e.type==='answered'&&top()?.exam))play(e.type==='answered'&&!e.ok?'miss':e.type)
+   audio.event(e,{muted:ui.g.s.settings.mute,exam:top()?.exam})
    switch(e.type){
    case 'alert':ui.notify('['+e.id+'] '+e.title);break
    case 'impact':ui.notify('Impact at '+e.client+'  ·  trust fell','#ff9184');break
@@ -213,6 +215,20 @@ export function controller(storage,touch=false){
    case 'shiftStart':ui.follow=true;ui.notify('Shift live  ·  use the SOC console');break
    case 'shiftEnd':ui.walk=null;ui.resetView();break
    case 'blocked':ui.walk=null;ui.notify('Path blocked');break
+   case 'denied':{
+    ui.walk=null;ui.notify(e.lock?.label||'Locked','#ff9184')
+    // a staff door at a client: walk to their visitor log, sign in, then carry on
+    const dest=ui.target&&ui.g.ent(ui.target.id)
+    const log=e.lock?.need?.startsWith('visit:')&&dest&&Object.keys(ui.g.s.e).find(k=>ui.g.s.e[k].use?.kind==='visitor'&&ui.g.s.e[k].pos.z===dest.pos.z)
+    if(log&&ui.target.id!==log){ui.resume=ui.target;ui.go(log)}
+    break}
+   case 'activity':
+    // the console starts tap-first on touch; typed answers bring the keyboard up
+    if(e.kind==='terminal'&&ui.touch)ui.keys=false
+    if(e.kind==='ask'&&ui.touch)ui.keys=true
+    break
+   case 'signedIn':ui.notify('Visitor badge issued','#65f0c8');break
+   case 'fieldNote':ui.notify(e.ok?'Field note added  ·  +1 rep':'Field note added','#65f0c8');break
    case 'bought':ui.notify('Purchase complete');break
    }
   }
@@ -232,6 +248,7 @@ export function controller(storage,touch=false){
    ui.g.step(dt)
    ui.moving=before.x!==p.pos.x||before.y!==p.pos.y
    if(ui.moving)ui.dir=Math.abs(before.x-p.pos.x)>Math.abs(before.y-p.pos.y)?Math.sign(p.pos.x-before.x):p.pos.y<before.y?2:0
+   if(ui.resume&&!ui.walk&&!top()){const r=ui.resume;ui.resume=null;ui.go(r.id,r.quest)}
    if(ui.walk&&!p.goal&&!top()){
     const dest=ui.walk;ui.walk=null;ui.send('use',dest)
    }
@@ -239,6 +256,7 @@ export function controller(storage,touch=false){
   }
   events()
   ui.view=ui.g.view()
+  audio.frame(ui.view,{dt,moving:ui.moving&&!ui.page,muted:!!ui.g.s.settings.mute,activity:top()})
   display(ui,ctx,W,H,time)
  }
  attachServices(ui)

@@ -1,7 +1,7 @@
 import {createGame,importLegacy} from '../sim/game.js'
 import {packs} from '../content/index.js'
 
-export const KEY='secnet.v1',BUILD='night-shift-secnet-2'
+export const KEY='secnet.v1',BUILD='night-shift-secnet-3'
 export const repo='https://github.com/sonusario/night_shift'
 export const hub='https://sonusario.github.io/'
 export function loadGame(text){
@@ -67,20 +67,4 @@ export async function update(){
  if(reg)await reg.update()
  return version===BUILD?'Current build installed':'Update found. Reload when ready.'
 }
-const scores={alert:[554,740],impact:[220,147,98],beat:[330,494,659],questDone:[392,494,587,784],answered:[523,659],miss:[294,220],entered:[330,392],bought:[494,587],ending:[392,494,587,740,784]}
-let audio
-export function unlock(){
- if(!window.AudioContext)return
- audio??=new AudioContext()
- if(audio.state==='suspended')audio.resume().catch(()=>{})
-}
-export function play(name){
- if(!audio||!scores[name])return
- scores[name].forEach((hz,i)=>{
-  const at=audio.currentTime+.09*i,o=audio.createOscillator(),a=audio.createGain()
-  o.type='sine';o.frequency.value=hz;a.gain.setValueAtTime(0,at)
-  a.gain.linearRampToValueAtTime(.075,at+.025)
-  a.gain.exponentialRampToValueAtTime(.0001,at+.38)
-  o.connect(a);a.connect(audio.destination);o.start(at);o.stop(at+.4)
- })
-}
+export {unlock} from './audio.js'

@@ -16,8 +16,9 @@ for(const q of g.reg.all('quest').filter(q=>q.line!=='side')){
 }
 for(const n of g.reg.all('npc'))assert(n.idle[0])
 for(const z of g.reg.all('zone')){
- const start=z.outdoor?{x:19,y:11}:z.portals[0]
- const route=(x,y)=>g.world.path(z.id,start.x+.5,start.y+.5,x+.5,y+.5)
+ const start=z.id==='city'?{x:19,y:11}:z.portals[0]
+ // locked doors count as open here: reachability, not access
+ const route=(x,y)=>g.world.path(z.id,start.x+.5,start.y+.5,x+.5,y+.5,true)
  for(const p of z.portals)assert(route(p.x,p.y),p.to)
  for(const prop of z.props)assert(g.world.zone(z.id).block(prop.x,prop.y))
  for(const e of Object.values(g.s.e))if(e.pos.z===z.id)assert(route(Math.floor(e.pos.x),Math.floor(e.pos.y)),e.name)

@@ -50,6 +50,58 @@ test('movement: held direction moves, walls stop, click-to-walk crosses zones',(
  assert.equal(p.pos.z,'lantern')
 })
 
+test('physical access: solid NPCs, locked doors, visitor log, field notes',()=>{
+ const g=game(),p=g.ent('player'),W=g.world
+ const put=(z,x,y)=>{Object.assign(p.pos,{z,x,y});delete p.path;delete p.goal}
+ const entBy=ref=>Object.keys(g.s.e).find(k=>g.s.e[k].use?.ref===ref)
+ // walking straight into a person stops short of them
+ const pr=g.ent('npc:priya'),z=W.zone(pr.pos.z),side=[[-1,0],[1,0],[0,-1],[0,1]].find(([dx,dy])=>!z.block(pr.pos.x+dx*1.5,pr.pos.y+dy*1.5))
+ put(pr.pos.z,pr.pos.x+side[0]*1.5,pr.pos.y+side[1]*1.5)
+ g.do({t:'walk',dx:-side[0],dy:-side[1]});for(let i=0;i<40;i++)g.step(.05);g.do({t:'walk'})
+ assert(Math.hypot(p.pos.x-pr.pos.x,p.pos.y-pr.pos.y)>.55,'walked through Priya')
+ // a client's staff door: locked, denied with its label, open after signing the visitor log
+ const hz=W.zone('harbor'),lock=hz.def.locks.find(l=>l.need==='visit:harbor')
+ assert(hz.block(lock.x+.5,lock.y+.5)&&!hz.block(lock.x+.5,lock.y+.5,true))
+ const log=g.ent(entBy('harbor-log'));put('harbor',log.pos.x+.6,log.pos.y)
+ const ev=[];g.on('signedIn',e=>ev.push(e))
+ assert(g.do({t:'use',id:entBy('harbor-log')}));assert.equal(g.s.visits.harbor,g.s.night);assert.equal(ev.length,1)
+ assert(!hz.block(lock.x+.5,lock.y+.5),'visitor badge did not open the door')
+ g.do({t:'close'});g.s.night++;assert(hz.block(lock.x+.5,lock.y+.5),'visitor badge outlived the day')
+ // inspecting a control asks its card once, then only describes it
+ const cam=g.ent(entBy('harbor-camera'));put('harbor',cam.pos.x+.6,cam.pos.y)
+ const notes=[];g.on('fieldNote',e=>notes.push(e))
+ g.do({t:'use',id:entBy('harbor-camera')});const a=g.stack.at(-1);assert.equal(a.kind,'ask')
+ g.do({t:'answer',value:a.questions[0].answer});g.do({t:'next'});g.do({t:'next'});g.flush?.()
+ assert(g.s.notes['harbor-camera']&&notes[0]?.ok&&g.s.rep===1)
+ while(g.stack.length)g.do({t:'close'})
+ g.do({t:'use',id:entBy('harbor-camera')});assert.notEqual(g.stack.at(-1)?.kind,'ask')
+})
+
+test('asks can be left: study keeps answers, a quest ask is not attempted',()=>{
+ const g=game(),left=[];g.on('askLeft',e=>left.push(e));let studied=null;g.on('studied',r=>studied=r)
+ const desk=Object.keys(g.s.e).find(k=>g.s.e[k].use?.kind==='study');Object.assign(g.ent('player').pos,{...g.ent(desk).pos,x:g.ent(desk).pos.x+.6})
+ g.do({t:'use',id:desk});const a=g.stack.at(-1);assert.equal(a.kind,'ask')
+ g.do({t:'answer',value:a.questions[0].answer});g.do({t:'close'})
+ assert.equal(g.stack.length,0);assert.equal(studied?.total??studied?.n??1,1);assert(g.s.seen[a.questions[0].card])
+ g.stack.length=0;g.ui.ask({title:'Q',quest:'S01',questions:[a.questions[1]],pass:1,onDone:()=>assert.fail('scored')})
+ g.do({t:'close'});assert.equal(g.stack.length,0);assert.equal(left.at(-1)?.quest,'S01')
+})
+
+test('first nights ramp up; the console has a tap model with pick',()=>{
+ const g=game(),rp=g.reg.rule('ramp')
+ assert.equal(rp(1).camps,0);assert.deepEqual(rp(1).tools,['logs']);assert(!rp(1).duty&&rp(4).duty)
+ g.do({t:'clockIn'});for(let i=0;i<200&&!g.net.list().length;i++)g.step(.5)
+ assert(g.net.list().every(a=>a.type!=='attack'),'campaign on night 1')
+ g.stack.push({kind:'terminal',lines:[],pause:false})
+ const m=g.term.model(),a=m.alerts[0];assert(a&&a.line.startsWith('open '))
+ const d=g.term.model(a.id).detail;assert(d.tools.every(t=>t.line.startsWith('logs'))&&d.tags.length>1&&!d.responses)
+ const out=l=>{g.do({t:'term',line:l});return g.stack.at(-1).lines.slice(-4).join('\n')}
+ assert.match(out('trace '+a.id),/unlocks on a later shift/)
+ const right=d.tags.findIndex(t=>t.label===g.reg.get('card',g.s.shift.alerts[a.id].card).concept)
+ if(right>=0){out(d.tags[right].line);assert(g.s.shift.alerts[a.id].tag)}
+ assert(g.s.coach.shift,'no first-shift coaching')
+})
+
 test('learn: schedule, typed answers, distractors, fresh picks',()=>{
  let r=schedule(null,3,T0);assert(r.S>2&&r.due>T0)
  const good=schedule(r,3,r.due),again=schedule(r,1,r.due);assert(good.S>r.S&&again.S<r.S)

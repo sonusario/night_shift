@@ -1,0 +1,164 @@
+// Procedural audio: no files, all WebAudio. Three layers, each a pure reaction to game state:
+//  1. ambience per place (city traffic/birds/crickets, office hum, server fans, clinic monitors,
+//     bank murmur, pumps, clocks, wind), crossfaded on zone change and by time of day
+//  2. music: a calm day pad, and at night a pulse whose intensity follows the open queue
+//  3. effects from game events and the player's own input (steps, doors, badges, UI, typing, voices)
+// Mechanics never call this; the client feeds it events and the view each frame.
+let A,master,bus={},beds={},music,last={},noiseBuf
+const now=()=>A.currentTime
+
+export function unlock(){
+ if(!window.AudioContext&&!window.webkitAudioContext)return
+ if(!A){
+  A=new (window.AudioContext||window.webkitAudioContext)()
+  master=A.createGain();master.gain.value=.8;master.connect(A.destination)
+  for(const k of ['amb','mus','sfx']){bus[k]=A.createGain();bus[k].connect(master)}
+  bus.amb.gain.value=.55;bus.mus.gain.value=.35;bus.sfx.gain.value=.9
+  noiseBuf=A.createBuffer(1,A.sampleRate*2,A.sampleRate)
+  const d=noiseBuf.getChannelData(0);let b=0
+  for(let i=0;i<d.length;i++){const w=Math.random()*2-1;b=(b+.02*w)/1.02;d[i]=b*3.5} // brown-ish
+ }
+ if(A.state==='suspended')A.resume().catch(()=>{})
+}
+export const setMuted=m=>{if(master)master.gain.setTargetAtTime(m?0:.8,now(),.05)}
+
+// ---- building blocks ---------------------------------------------------------------------
+function noise(){const n=A.createBufferSource();n.buffer=noiseBuf;n.loop=true;n.start(now(),Math.random()*1.5);return n}
+function filt(type,f,q=.7){const x=A.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=q;return x}
+function gain(v=0){const g=A.createGain();g.gain.value=v;return g}
+function tone(f,dur,{type='sine',vol=.15,at=0,to=bus.sfx,attack=.01,bend=0}={}){
+ const t=now()+at,o=A.createOscillator(),g=gain()
+ o.type=type;o.frequency.setValueAtTime(f,t);if(bend)o.frequency.exponentialRampToValueAtTime(Math.max(30,f*bend),t+dur)
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+attack);g.gain.exponentialRampToValueAtTime(.0001,t+dur)
+ o.connect(g);g.connect(to);o.start(t);o.stop(t+dur+.05)
+}
+function burst(dur,{f=2000,type='bandpass',q=1,vol=.2,at=0,to=bus.sfx}={}){
+ const t=now()+at,n=A.createBufferSource(),x=filt(type,f,q),g=gain()
+ n.buffer=noiseBuf;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur)
+ n.connect(x);x.connect(g);g.connect(to);n.start(t,Math.random());n.stop(t+dur+.05)
+}
+const chord=(fs,step=.08,o={})=>fs.forEach((f,i)=>tone(f,o.dur||.5,{...o,at:i*step}))
+
+// ---- 1. ambience -------------------------------------------------------------------------
+// A bed is a looping source chain with a level we fade. Sporadic details are scheduled in frame().
+function bed(id,make){
+ if(beds[id])return beds[id]
+ const out=gain();out.connect(bus.amb);make(out);return beds[id]={out}
+}
+const BEDS={
+ traffic:o=>{const n=noise(),f=filt('lowpass',380);n.connect(f);f.connect(o)},
+ wind:o=>{const n=noise(),f=filt('bandpass',600,.4),l=A.createOscillator(),lg=gain(250);l.frequency.value=.08;l.connect(lg);lg.connect(f.frequency);l.start();n.connect(f);f.connect(o)},
+ hvac:o=>{const n=noise(),f=filt('lowpass',220),h=A.createOscillator(),hg=gain(.04);h.frequency.value=58;h.connect(hg);hg.connect(o);h.start();n.connect(f);f.connect(o)},
+ fans:o=>{const n=noise(),f=filt('bandpass',900,1.2),w=A.createOscillator(),wg=gain(.012);w.frequency.value=2400;w.connect(wg);wg.connect(o);w.start();n.connect(f);f.connect(o)},
+ murmur:o=>{const n=noise(),f=filt('bandpass',420,2),l=A.createOscillator(),lg=gain(.4),g2=gain(.6);l.frequency.value=.7;l.connect(lg);lg.connect(g2.gain);l.start();n.connect(f);f.connect(g2);g2.connect(o)},
+ pumps:o=>{const s=A.createOscillator(),f=filt('lowpass',160),l=A.createOscillator(),lg=gain(.25),g2=gain(.5);s.type='sawtooth';s.frequency.value=46;l.frequency.value=1.1;l.connect(lg);lg.connect(g2.gain);s.connect(f);f.connect(g2);g2.connect(o);s.start();l.start()},
+ hush:o=>{const n=noise(),f=filt('lowpass',140);n.connect(f);f.connect(o)}
+}
+// what each place sounds like: bed levels, plus a detail generator
+const PLACES={
+ city:{beds:{traffic:.5,wind:.15},detail:(day)=>day?['bird','car']:['cricket','car']},
+ yard:{beds:{wind:.45,pumps:.25},detail:day=>day?['bird']:['cricket']},
+ home:{beds:{hush:.35,traffic:.08},detail:()=>['clock']},
+ office:{beds:{hvac:.5},detail:()=>['keys']},
+ soc:{beds:{hvac:.35,fans:.45},detail:()=>['keys','beepSoft']},
+ harbor:{beds:{hvac:.4},detail:()=>['monitor']},
+ copperline:{beds:{hvac:.3,murmur:.25},detail:()=>['keys']},
+ brightwater:{beds:{pumps:.5,hvac:.2},detail:()=>['clank']},
+ paperkite:{beds:{hvac:.35,murmur:.15},detail:()=>['keys']},
+ ridgeway:{beds:{hush:.4},detail:()=>['clock','page']},
+ testing:{beds:{hush:.5},detail:()=>['clock']}
+}
+const placeOf=z=>z.id==='city'?'city':z.id==='brightwater-yard'?'yard':z.id==='lantern-2'?'soc':z.id==='lantern'?'office':PLACES[z.id]?z.id:'office'
+const DETAILS={
+ bird:()=>{const f=2400+Math.random()*1800;for(let i=0;i<2+Math.random()*3;i++)tone(f*(1+Math.random()*.2),.09,{vol:.025,at:i*.11,bend:1.25,to:bus.amb})},
+ cricket:()=>{for(let i=0;i<6;i++)tone(4300,.03,{vol:.015,at:i*.06,to:bus.amb,type:'square'})},
+ car:()=>{const t=now(),n=A.createBufferSource(),f=filt('lowpass',300),g=gain();n.buffer=noiseBuf;n.connect(f);f.connect(g);g.connect(bus.amb)
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+1.2);g.gain.linearRampToValueAtTime(0,t+2.6);f.frequency.setValueAtTime(200,t);f.frequency.linearRampToValueAtTime(700,t+1.2);f.frequency.linearRampToValueAtTime(220,t+2.6);n.start(t);n.stop(t+2.7)},
+ keys:()=>{for(let i=0;i<3+Math.random()*8;i++)burst(.02,{f:3500,vol:.035,at:i*(.07+Math.random()*.08),to:bus.amb})},
+ beepSoft:()=>tone(1320,.08,{vol:.02,to:bus.amb}),
+ monitor:()=>tone(980,.12,{vol:.03,to:bus.amb}),
+ clank:()=>{tone(180,.4,{type:'triangle',vol:.05,to:bus.amb});burst(.15,{f:1200,vol:.05,to:bus.amb})},
+ clock:()=>burst(.015,{f:5000,vol:.03,to:bus.amb}),
+ page:()=>burst(.25,{f:2500,q:.5,vol:.03,to:bus.amb})
+}
+const PERIOD={bird:4,cricket:1.3,car:9,keys:5,beepSoft:7,monitor:2.2,clank:6,clock:1,page:12}
+
+// ---- 2. music ------------------------------------------------------------------------------
+// Day: slow suspended chords. Night shift: a minor pulse, faster and brighter as the queue fills.
+const DAY=[[220,277,330,415],[196,247,294,370],[175,220,262,330],[196,247,294,349]]
+const NIGHT=[[110,131,165],[98,117,147],[104,123,156],[92,110,139]]
+function musicTick(view,dt){
+ music??={t:0,bar:0}
+ music.t-=dt;if(music.t>0)return
+ const shift=view.shift,open=shift?.open||0
+ if(shift){
+  const beat=Math.max(.32,.6-open*.04),set=NIGHT[music.bar%4]
+  tone(set[0]/2,beat*.9,{type:'triangle',vol:.09,to:bus.mus})
+  if(music.bar%2===0)tone(set[1+(music.bar>>1)%2]*2,beat*1.6,{vol:.025+open*.004,to:bus.mus,attack:.05})
+  if(open>=3)burst(.04,{f:7000,vol:.02,to:bus.mus})
+  music.t=beat;music.bar++
+ }else{
+  DAY[music.bar%4].forEach((f,i)=>tone(f,6,{vol:.018,at:i*.4,attack:1.5,to:bus.mus}))
+  music.t=7;music.bar++
+ }
+}
+
+// ---- 3. effects --------------------------------------------------------------------------
+const VOICE={priya:1.05,walt:.75,dana:.9,rosa:1.15,femi:.85,hank:.7,mei:1.25,gloria:1,proctor:.95,nurse:1.2,teller:1.1,player:1}
+function voice(who,n=6){const p=VOICE[who]??1;for(let i=0;i<n;i++)tone((180+Math.random()*90)*p,.06,{type:'square',vol:.03,at:i*.07})}
+const fx={
+ click:()=>tone(880,.04,{type:'triangle',vol:.06}),
+ key:()=>burst(.018,{f:4200,vol:.06}),
+ step:(out)=>burst(.05,{f:out?500:900,q:1.5,vol:out?.08:.06}),
+ door:()=>{burst(.2,{f:300,type:'lowpass',vol:.18});tone(140,.12,{type:'triangle',vol:.07,at:.15})},
+ granted:()=>chord([1046,1568],.07,{dur:.12,vol:.08,type:'square'}),
+ denied:()=>tone(130,.35,{type:'sawtooth',vol:.08}),
+ alert:e=>chord(e.type==='attack'?[740,554,740]:e.type==='duty'?[523,659]:[880,988],.09,{dur:.22,vol:.09,type:e.type==='attack'?'square':'sine'}),
+ impact:()=>{tone(70,1.2,{type:'sawtooth',vol:.2,bend:.5});burst(.8,{f:200,type:'lowpass',vol:.25})},
+ beat:()=>chord([330,494,659,988],.1,{dur:.6,vol:.1}),
+ settled:e=>e.outcome==='fix'?chord([659,880],.06,{dur:.25,vol:.08}):e.outcome==='missed'?tone(220,.4,{type:'triangle',vol:.07,bend:.7}):e.outcome==='bad'?tone(180,.4,{type:'sawtooth',vol:.07}):tone(440,.2,{vol:.06}),
+ answered:e=>e.ok?chord([784,1046],.06,{dur:.25,vol:.08}):tone(196,.3,{type:'triangle',vol:.08,bend:.8}),
+ questDone:()=>chord([392,494,587,784],.09,{dur:.7,vol:.09}),
+ shiftStart:()=>{chord([220,262,330],.15,{dur:1.2,vol:.08,type:'triangle'});burst(1,{f:1500,q:4,vol:.04})},
+ shiftEnd:()=>chord([523,659,784,1046],.18,{dur:1.4,vol:.07}),
+ bought:()=>{chord([1318,1568],.05,{dur:.18,vol:.06,type:'square'});burst(.08,{f:6000,vol:.05,at:.1})},
+ fieldNote:()=>chord([587,880],.08,{dur:.3,vol:.06}),
+ signedIn:()=>{for(let i=0;i<5;i++)burst(.06,{f:2200+i*200,q:3,vol:.05,at:i*.07})},
+ coach:()=>tone(1175,.18,{vol:.05}),
+ examDone:e=>e.pass?fx.questDone():tone(196,.6,{type:'triangle',vol:.07}),
+ ending:()=>chord([392,494,587,740,784,988],.16,{dur:2,vol:.08}),
+ stepFailed:()=>tone(247,.3,{type:'triangle',vol:.06})
+}
+
+// every effect is a no-op until the first gesture unlocks audio
+export const sfx=Object.fromEntries(Object.entries(fx).map(([k,f])=>[k,e=>A&&f(e)]))
+
+export function event(e,ctx={}){
+ if(!A||ctx.muted)return
+ if(e.type==='entered'&&e.id==='player')return sfx.door()
+ if(e.type==='answered'&&ctx.exam)return sfx.click()
+ const f=sfx[e.type];if(f)f(e)
+}
+
+// Called every frame with the current view: ambience, music, footsteps and dialog voices.
+export function frame(view,{dt,moving,muted,activity}){
+ if(!A)return
+ setMuted(muted)
+ if(muted)return
+ const z=view.zone,place=PLACES[placeOf(z)],day=(view.clock%1440)>=390&&(view.clock%1440)<1140
+ // crossfade beds
+ for(const id of Object.keys(BEDS)){
+  const want=(place.beds[id]||0)*(z.outdoor&&!day&&id==='traffic'?.5:1)
+  if(want&&!beds[id])bed(id,BEDS[id])
+  if(beds[id])beds[id].out.gain.setTargetAtTime(want,now(),.6)
+ }
+ // sporadic details
+ for(const d of place.detail(day)){last[d]=(last[d]??Math.random()*PERIOD[d])-dt;if(last[d]<=0){DETAILS[d]();last[d]=PERIOD[d]*(.5+Math.random())}}
+ musicTick(view,dt)
+ // footsteps
+ if(moving&&!activity){last.step=(last.step??0)-dt;if(last.step<=0){sfx.step(z.outdoor);last.step=.27}}
+ // a short voice when a new dialog line appears
+ const line=activity?.kind==='dialog'?activity.who+activity.i:null
+ if(line&&line!==last.line)voice(activity.who)
+ last.line=line
+}
