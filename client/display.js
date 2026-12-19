@@ -60,6 +60,13 @@ export function display(ui,c,W,H,time){
  const target=ui.target?.id||(task?.do==='shift'?'use:console':task&&g.quests.where(task.quest)?.ent)
  const targetName=task?.do==='shift'?'SOC console':task&&g.ent(g.quests.where(task.quest)?.ent)?.name||task?.where
  const heading=task?.blocked?'Retake after shift':task?.do==='shift'?(v.shift?v.shift.open+' open  /  '+v.focus+' focus':'Clock in at Lantern'):task?.title
+ // Keep the pad under a held thumb when a call arrives or expires.
+ ui.padArea=null
+ if(!ui.page&&!a&&ui.touch&&g.s.settings.pad==='dpad'){
+  const s=Math.min(46,Math.floor((H-62-60-56)/3),Math.floor((W-24)/4))
+  ui.padArea=ui.stick?.area||{x:8+s*1.5,y:H-62-60-s*1.5,s}
+ }
+ v.padArea=ui.padArea
  box(0,0,W,H,bg)
  c.textBaseline='alphabetic'
  if(!a||a.kind==='dialog'||ui.page)ui.map=scene(c,v,W,H,time,ui.moving,ui.dir,target)
@@ -87,7 +94,7 @@ export function display(ui,c,W,H,time){
    hit('phone',6,y-52,w,45,()=>ui.phone(call.id))
   }
   if(v.zone.outdoor&&v.rides.length){
-   const label=v.ride?'PARK':ui.mount?'CANCEL':v.rides.length>1?'RIDES':'BIKE'
+   const label=v.ride?(g.world.carried(v.ride)?'FOLD':'PARK'):ui.mount?'CANCEL':v.rides.length>1?'RIDES':'BIKE'
    button('ride',label,W-80,y-52,75,44,()=>ui.ride(),v.ride?gold:slate)
   }
   const nearby=ui.near()
@@ -98,10 +105,10 @@ export function display(ui,c,W,H,time){
    box(W-154,ny,149,25,bg);text(name,W-80,ny+12,mint,13,'center',141,true)
   }
   // optional 8-way pad for touch (Menu → Touch controls)
-  ui.padArea=null
-  if(ui.touch&&g.s.settings.pad==='dpad'){
-   const s=46,cx=8+s*1.5,cy=y-(call?60:8)-s*1.5
-   ui.padArea={x:cx,y:cy,s}
+  if(ui.padArea){
+   const {x:cx,y:cy,s}=ui.padArea
+   box(cx-s/2+2,cy-s/2+2,s-4,s-4,'#0d1a30aa')
+   box(cx-3,cy-3,6,6,rim)
    const on=ui.stick?.pad?[Math.sign(Math.round(ui.stick.dx*1.4)),Math.sign(Math.round(ui.stick.dy*1.4))]:null
    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
     if(!i&&!j)continue
@@ -383,8 +390,8 @@ export function display(ui,c,W,H,time){
   break
  }
  case 'rides':
-  cap('Walk to a vehicle and get on')
-  for(const mode of v.rides)row('get-'+mode,mode==='car'?'Drive car':'Ride bike',()=>ui.pickup(mode))
+  cap('Choose a ride')
+  for(const mode of v.rides)row('get-'+mode,mode==='car'?'Drive car':g.world.carried(mode)?'Unfold bike':'Ride bike',()=>ui.pickup(mode))
   break
  case 'phone':{
   if(call){
@@ -459,7 +466,7 @@ export function display(ui,c,W,H,time){
   if(homePlace)pin(homePlace,'⌂',white,()=>ui.goHome())
   for(const c of calls)pin(g.reg.get('place',c.place),'!'+(calls.length>1?c.id.slice(1):''),rose,()=>ui.phone(c.id))
   key.forEach((p,i)=>pin(p,String(i+1),slate,()=>ui.goZone(p.id)))
-  for(const mode of v.rides)if(mode!==v.ride){
+  for(const mode of v.rides)if(mode!==v.ride&&!g.world.carried(mode)){
    const at=g.world.vehicleAt(mode)
    if(at?.z==='city')pin({city:at},mode==='bike'?'B':'C',mint,()=>ui.pickup(mode))
   }
@@ -467,8 +474,12 @@ export function display(ui,c,W,H,time){
   y+=mh+10
   for(const c of calls)row('map-'+c.id,'!  '+clock(c.due)+' · '+c.title+'\n'+g.reg.get('place',c.place).name,()=>ui.phone(c.id),true)
   if(homePlace)row('home','⌂  Home  ·  '+homePlace.name+'\n'+homePlace.addr+'  ·  '+(t=>t.mode+' ~'+t.min+' min')(trip(homePlace.id)),()=>ui.goHome(),true)
-  for(const mode of v.rides)if(mode!==v.ride)
+  for(const mode of v.rides)if(mode!==v.ride&&!g.world.carried(mode))
    row('get-'+mode,mode==='bike'?'B  ·  Get your bike':'C  ·  Get your car',()=>ui.pickup(mode))
+  if(g.world.carried('bike')&&v.ride!=='bike'){
+   if(v.zone.outdoor)row('get-bike','Unfold bike here',()=>ui.pickup('bike'))
+   else para('Bike folded · Unfold it outside or choose a bike trip on the phone.',muted,14)
+  }
   row('bus','Nearest bus stop',()=>ui.busStop())
   key.forEach((p,i)=>row('place-'+p.id,(i+1)+'  '+p.name+'\n'+p.addr+'  ·  '+(t=>t.mode+' ~'+t.min+' min')(trip(p.id)),()=>ui.goZone(p.id),p.id===g.travel.placeOf(v.zone.id)?.id))
   cap('AROUND TOWN')
@@ -478,6 +489,8 @@ export function display(ui,c,W,H,time){
  case 'help':
   para('Tap the gold objective to walk to your contact. The journal lists other tasks. Tap a person or station to approach and interact.')
   para('Map → Home walks you home. Your flat is on Lantern Flats floor 2; buy a house from the laptop shop and Home moves there.')
+  para('Menu → Touch controls switches between dragging and an eight-way pad. Hold a direction and tap Use with a second finger. Slide into the center to stop.')
+  para('The folding bike upgrade at Ridge Motors lets you carry your bike indoors. The gold objective uses a nearby or folded bike for long trips.')
   para('Your bike and car stay where you leave them: tap the ride button to walk to them and get on, tap again to park. Cars keep to roads, car parks and driveways; a tapped destination drives to the nearest kerb, parks and walks the rest.')
   para('P opens the field phone. B gets a ride or parks outdoors. On a controller, click the right stick for calls or the left stick for rides. Bus jobs still require you to confirm the fare.')
   para('Q or X follows the gold objective. Drag to walk or use WASD, arrows or the left stick. E or A interacts. M opens the map, J the journal, Esc or Start the menu. D-pad moves focus. B goes back. Scroll with a swipe, wheel or Page Up / Down.')

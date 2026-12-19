@@ -29,7 +29,7 @@ export function controller(storage,touch=false){
  ui.begin=()=>{ui.open(null);ui.save()}
  ui.replace=(g,reset)=>{
   try{storage.setItem(KEY,g.save())}catch{ui.notify('Storage unavailable. No changes made.');return}
-  ui.mount=ui.pickupJob=ui.flash=ui.callId=ui.busCall=null;ui.started=!reset;ui.target=ui.resume=ui.receipt=ui.reply=null;ui.g=g;ui.pending=null;ui.axes=[0,0];ui.broken=null;ui.walk=null;ui.history=[];ui.hist=0;ui.intro=0;ui.message=''
+  ui.autoRide=ui.mount=ui.pickupJob=ui.flash=ui.callId=ui.busCall=null;ui.started=!reset;ui.target=ui.resume=ui.receipt=ui.reply=null;ui.g=g;ui.pending=null;ui.axes=[0,0];ui.broken=null;ui.walk=null;ui.history=[];ui.hist=0;ui.intro=0;ui.message=''
   ui.open(reset?'intro':null)
  }
  ui.back=()=>{
@@ -73,7 +73,7 @@ export function controller(storage,touch=false){
   // A fresh destination or manual movement replaces any pending pickup.
   if(t==='walkTo'||t==='use'||t==='travel'||t==='debug'||(t==='walk'&&(data.dx||data.dy))){
    ui.mount=ui.pickupJob=null
-   if(t==='travel'||t==='walk')ui.autoRide=null
+   ui.autoRide=null
   }
   const before=top(),r=ui.g.do({t,...data})
   // One acknowledgement returns to the live incident and prints its actions.
@@ -104,7 +104,7 @@ export function controller(storage,touch=false){
   const z=ui.g.world.zone(e.pos.z)
   for(const [dx,dy] of [[0,1],[-1,0],[1,0],[0,-1],[0,0]]){
    const {x,y}=e.pos,at={x:x+dx,y:y+dy,z:e.pos.z}
-   if(z.block(at.x,at.y)||z.portals.some(b=>b.x===Math.floor(at.x)&&b.y===Math.floor(at.y)))continue
+   if(!ui.g.world.visibleFrom(at.z,at.x,at.y,e.pos)||z.block(at.x,at.y)||z.portals.some(b=>b.x===Math.floor(at.x)&&b.y===Math.floor(at.y)))continue
    if(ui.send('walkTo',at)){ui.walk={id,quest};return}
   }
   ui.notify('No route from '+p.z)
@@ -154,7 +154,14 @@ export function controller(storage,touch=false){
  }
  ui.pickup=(mode,job=null)=>{
   ui.open(null)
-  ui.mount=ui.pickupJob=null
+  ui.autoRide=ui.mount=ui.pickupJob=null
+  // A folded bike has no pickup location. Follow the contact route through
+  // the building and unfold on the first outdoor leg.
+  if(mode&&job&&ui.g.world.carried(mode)&&!ui.g.view().zone.outdoor){
+   ui.continueJob(job)
+   if(ui.walk)ui.autoRide={job}
+   return
+  }
   if(ui.g.s.ride!==mode&&ui.g.s.ride)ui.send('ride',{mode:null})
   if(!mode||ui.send('ride',{mode})===true)return ui.continueJob(job)
   // From indoors or another block the trip starts with a walk to the vehicle.
@@ -165,25 +172,38 @@ export function controller(storage,touch=false){
   ui.notify('Walking to your '+mode)
  }
  ui.track=q=>{
-  if(q.blocked||q.do==='shift')return ui.go('use:console')
-  const dest=q.field?ui.g.field.where(q.quest):ui.g.quests.where(q.quest)
-  if(dest?.ent)ui.go(dest.ent,q.quest)
-  else if(dest?.zone)ui.goZone(dest.zone)
-  // the golden path takes your bike when the trip is long and the bike is handy
-  ui.autoRide=dest?.ent?{go:[dest.ent,q.quest]}:null
+  const consoleTrip=q.blocked||q.do==='shift'
+  const dest=consoleTrip?{ent:'use:console'}:q.field?ui.g.field.where(q.quest):ui.g.quests.where(q.quest)
+  if(dest?.ent){
+   const go=[dest.ent,consoleTrip?undefined:q.quest]
+   ui.go(...go)
+   if(ui.walk)ui.autoRide={go}
+  }else if(dest?.zone)ui.goZone(dest.zone)
  }
  ui.checkAutoRide=()=>{
   const a=ui.autoRide,g=ui.g,p=g.ent('player');if(!a||top())return
-  const z=g.world.zone(p.pos.z)
-  if(!p.goal&&!ui.walk){ui.autoRide=null;return}
-  if(!z.def.outdoor||!p.goal)return
+  if(!p.goal){ui.autoRide=null;return}
+  if(!g.world.zone(p.pos.z).def.outdoor)return
   ui.autoRide=null
-  if(g.s.ride||!g.view().rides.includes('bike'))return
-  const end=p.path?.at(-1),far=p.goal.z!==p.pos.z||end&&Math.hypot(end[0]-p.pos.x,end[1]-p.pos.y)>12
-  if(!far)return
-  const bike=g.world.vehicleAt('bike'),carried=g.world.carried('bike')
-  if(carried){if(ui.send('ride',{mode:'bike'})===true)ui.go(...a.go);return}
-  if(bike?.z===p.pos.z&&Math.hypot(bike.x+.5-p.pos.x,bike.y+.5-p.pos.y)<=8)ui.pickup('bike',a)
+  if(g.s.ride||!g.s.owned.includes(g.reg.rule('vehicles').bike.item))return
+  // Measure the remaining outdoor waypoints. A different interior alone
+  // doesn't make a trip across the street worth a detour.
+  let distance=0,x=p.pos.x,y=p.pos.y
+  for(const [u,v] of p.path||[]){distance+=Math.hypot(u-x,v-y);x=u;y=v}
+  if(!a.job&&distance<=12)return
+  if(g.world.carried('bike')){
+   if(ui.send('ride',{mode:'bike'})===true)ui.continueJob(a.job||a)
+   return
+  }
+  const bike=g.world.vehicleAt('bike')
+  if(bike?.z!==p.pos.z)return
+  const dx=bike.x+.5-p.pos.x,dy=bike.y+.5-p.pos.y
+  if(Math.hypot(dx,dy)>8)return
+  const route=g.world.path(p.pos.z,p.pos.x,p.pos.y,bike.x+.5,bike.y+.5)
+  if(!route)return
+  let walk=0;x=p.pos.x;y=p.pos.y
+  for(const [u,v] of route){walk+=Math.hypot(u-x,v-y);x=u;y=v}
+  if(walk<=8&&walk<distance/2)ui.pickup('bike',a)
  }
  ui.sound=(id,change)=>{
   const s=ui.g.s.settings
