@@ -45,17 +45,18 @@ export function display(ui,c,W,H,time){
   }
  }
  function button(id,label,x,y,w,h,fn,color=slate,sz=14){
-  const light=color===gold||color===mint
+  const light=color===gold||color===mint||color===rose
   box(x,y,w,h,bg);box(x+1,y+1,w-2,h-3,color);box(x+2,y+1,w-4,2,light?'#ffffff70':rim)
   text(label,x+w/2,y+h/2,light?bg:white,sz,'center',w-10,true,true)
   hit(id,x,y,w,h,fn)
  }
  const menu=id=>ui.open(id),send=(t,o)=>ui.send(t,o)
  const main=v.tracker.find(q=>q.line==='main')
- const call=v.tracker.filter(q=>q.field).sort((a,b)=>a.due-b.due)[0]
- const task=v.shift?{do:'shift',title:'Night watch'}:call||main
- const target=task?.do==='shift'?'use:console':task?.field?task.target:task&&g.quests.where(task.quest)?.ent
- const targetName=task?.field?task.where+'  ·  by '+clock(task.due)+'  ·  '+task.mode+' ~'+task.eta+' min':target?g.ent(target)?.name:task?.where
+ const calls=g.s.field.calls.filter(c=>c.state==='open'&&c.due>=v.clock&&!v.shift)
+ const call=calls.find(c=>c.id===ui.callId)||calls[0]
+ const task=v.shift?{do:'shift',title:'Night watch'}:main
+ const target=ui.target?.id||(task?.do==='shift'?'use:console':task&&g.quests.where(task.quest)?.ent)
+ const targetName=task?.do==='shift'?'SOC console':task&&g.ent(g.quests.where(task.quest)?.ent)?.name||task?.where
  const heading=task?.blocked?'Retake after shift':task?.do==='shift'?(v.shift?v.shift.open+' open  /  '+v.focus+' focus':'Clock in at Lantern'):task?.title
  box(0,0,W,H,bg)
  c.textBaseline='alphabetic'
@@ -76,15 +77,22 @@ export function display(ui,c,W,H,time){
    text('› '+targetName,77,y+41,white,13,'left',W-171)
    hit('objective',66,y+6,W-151,50,()=>ui.track(task))
   }else button('journal','Journal',66,y+7,W-151,49,()=>menu('journal'))
+  if(call){
+   const left=Math.ceil(call.due-v.clock),w=Math.min(W-94,330),tone=left<=10?rose:mint
+   box(6,y-52,w,45,bg);box(6,y-52,4,45,tone)
+   text('CALL  '+clock(call.due)+'  ·  '+left+'m left',17,y-39,tone,13,'left',w-18,true,true)
+   text(call.title,17,y-20,white,14,'left',w-18,true)
+   hit('phone',6,y-52,w,45,()=>ui.phone(call.id))
+  }
   if(v.zone.outdoor&&v.rides.length){
    const label=v.ride?v.ride.toUpperCase():'WALK'
    button('ride',label,W-80,y-52,75,44,()=>ui.ride(),v.ride?gold:slate)
   }
   const nearby=ui.near()
-  button('use',nearby?(nearby.npc?'TALK':'USE'):'E · USE',W-80,y+7,75,49,()=>ui.use(),nearby?mint:slate)
+  button('use',nearby?(nearby.npc||nearby.cit||nearby.temp?'TALK':'USE'):'E · USE',W-80,y+7,75,49,()=>ui.use(),nearby?mint:slate)
   if(nearby){
    const name=nearby.name
-   const ny=v.zone.outdoor&&v.rides.length?y-78:y-26
+   const ny=call||v.zone.outdoor&&v.rides.length?y-78:y-26
    box(W-154,ny,149,25,bg);text(name,W-80,ny+12,mint,13,'center',141,true)
   }
   if(ui.stick){
@@ -117,7 +125,7 @@ export function display(ui,c,W,H,time){
  const L=x+16,B=width-32
  box(0,0,W,H,'#050a15aa');box(x,top,width,bottom-top,bg)
  box(x,top,width,46,slate);box(x,top,width,3,radio?gold:mint)
- const titles={debug:'Debug',intro:'NIGHT SHIFT   /   01',ending:'DAYBREAK',menu:'LANTERN   /   PAUSE',notes:'Field notes',sound:'Sound mixer',journal:'Field journal',map:'Lantern City',save:'Save station',reset:'Reset progress?',restore:'Replace progress?',about:'About Night Shift',help:'Field guide',terminal:'SOC   '+clock(v.clock)+'   '+(v.shift?v.shift.open+' open · '+v.focus+' focus':'Standby'),travel:'City bus',shop:'Supply desk   $'+v.money,notice:'Dispatch',dialog:a?.quest?g.reg.get('quest',a.quest)?.title:'Conversation',report:a?.title,ask:a?.title,brief:'Clock in',recovery:'Save recovery'}
+ const titles={phone:'Field phone  /  '+clock(v.clock),debug:'Debug',intro:'NIGHT SHIFT   /   01',ending:'DAYBREAK',menu:'LANTERN   /   PAUSE',notes:'Field notes',sound:'Sound mixer',journal:'Field journal',map:'Lantern City',save:'Save station',reset:'Reset progress?',restore:'Replace progress?',about:'About Night Shift',help:'Field guide',terminal:'SOC   '+clock(v.clock)+'   '+(v.shift?v.shift.open+' open · '+v.focus+' focus':'Standby'),travel:'City bus',shop:'Supply desk   $'+v.money,notice:'Dispatch',dialog:a?.quest?g.reg.get('quest',a.quest)?.title:'Conversation',report:a?.title,ask:a?.title,brief:'Clock in',recovery:'Save recovery'}
  const canClose=!['intro','dialog','report','notice','recovery'].includes(page)&&!(page==='ask'&&a.done)
  text(titles[page]||page,L,top+24,radio?gold:mint,16,'left',B-(canClose?60:0),true,true)
  if(canClose)button('back','BACK',x+width-69,top+4,64,40,()=>ui.back())
@@ -153,10 +161,10 @@ export function display(ui,c,W,H,time){
  }
  const next=()=>row('next','Continue  ›',()=>send('next'),true)
  function speaker(id,who){
-  portrait(c,who?.look||id,L+31,y+72,3.5)
+  portrait(c,who?.look||id,L+31,y+72,3.5,0,0,who?.role)
   const n=g.reg.get('npc',id)
   text(who?.name||n?.name||'Lantern City',L+67,y+30,gold,18,'left',B-70,true)
-  text(who?.role||n?.role||'New analyst',L+67,y+54,muted,14)
+  text(who?.role||n?.role||'New analyst',L+67,y+54,muted,14,'left',B-70)
   y+=85
  }
  switch(page){
@@ -210,7 +218,9 @@ export function display(ui,c,W,H,time){
   break
  case 'travel':
   para('$'+g.reg.rule('travelCost')+' fare  /  $'+v.money+' available. The bus drops you at the front door.',muted)
-  for(const z of a.zones)row(z.id,z.name+'   ~'+z.min+' min\n'+z.addr,()=>{if(!send('travel',{zone:z.id}))ui.notify('Not enough money for the bus',rose)},z.kind==='story')
+  const stop=calls.find(c=>c.id===ui.busCall)?.place
+  for(const z of [...a.zones].sort((a,b)=>Number(b.id===stop)-Number(a.id===stop)))
+   row(z.id,(z.id===stop?'CALL · ':'')+z.name+'   ~'+z.min+' min\n'+z.addr,()=>ui.board(z.id),z.id===stop||z.kind==='story')
   break
  case 'terminal':{
   if(!live)row('start','Start the night shift at 22:00',()=>send('clockIn'),true)
@@ -316,10 +326,41 @@ export function display(ui,c,W,H,time){
   }
   break
  }
+ case 'phone':{
+  if(call){
+   const place=g.reg.get('place',call.place),reward=g.reg.get('call',call.tpl).reward
+   const left=Math.ceil(call.due-v.clock)
+   speaker(null,call.who)
+   cap('BY '+clock(call.due)+'  /  '+left+' min left  /  $'+reward.money+' + '+reward.rep+' rep')
+   para(call.title,gold,18)
+   para(call.text)
+   const unit=call.unit&&g.reg.get('unit',call.unit)
+   para(place.name+(unit?' · Unit '+unit.num:'')+'\n'+place.addr,muted,14)
+   cap('TRAVEL ESTIMATES  /  Clock paused')
+   const modes=g.travel.modes().map(mode=>g.travel.best(v.player.pos,call.place,[mode])).sort((a,b)=>a.min-b.min)
+   for(const {mode,min} of modes){
+    const bus=mode==='bus'
+    const label=bus?'Go to bus stop · $'+g.reg.rule('travelCost'):({walk:'Walk',bike:'Bike',car:'Drive'})[mode]
+    row('route-'+mode,label+'  ~'+min+' min'+(min>call.due-v.clock?' · likely late':''),()=>{
+     ui.callId=call.id
+     if(bus)return ui.busStop(call.id)
+     ui.busCall=null
+     ui.send('ride',{mode:mode==='walk'?null:mode})
+     ui.go('fx:'+call.id,call.id)
+    },mode===modes[0].mode)
+   }
+   for(const other of calls)if(other!==call)row('call-'+other.id,clock(other.due)+' · '+other.title,()=>ui.phone(other.id))
+  }else para('No active calls. Daytime jobs appear here.',muted)
+  const past=g.s.field.calls.filter(c=>!calls.includes(c))
+  if(past.length)cap('RECENT CALLS')
+  for(const c of past)para(c.title+' · '+(c.state==='open'?'overdue':c.state),muted,14)
+  break
+ }
  case 'journal':
+  row('phone','Field phone  ·  '+calls.length+' active',()=>ui.phone(call?.id),!!call)
   row('notes','Field notes  ·  '+Object.values(g.s.notes).filter(Boolean).length+' collected',()=>menu('notes'))
   cap('ACT '+(v.act+1)+'   /   '+Object.keys(g.s.seen).length+' of '+g.reg.all('card').length+' cards seen')
-  for(const item of v.tracker)row(item.quest,(item.field?'By '+clock(item.due)+'  ':item.quest+'  ')+item.title+'\n'+(item.field?item.where+'  ·  '+item.mode+' ~'+item.eta+' min':item.blocked?'Retake after shift':item.do==='shift'?'Work the shift at Lantern':item.do+'  ·  '+item.where),()=>ui.track(item),item.line==='main'||item.field)
+  for(const item of v.tracker.filter(q=>!q.field))row(item.quest,item.quest+'  '+item.title+'\n'+(item.blocked?'Retake after shift':item.do==='shift'?'Work the shift at Lantern':item.do+'  ·  '+item.where),()=>ui.track(item),item.line==='main'||item.field)
   const src=g.field.sources()
   if(src.length){cap('TRACED SOURCES')
    for(const o of src)row('src-'+o.id,g.reg.get('campaign',o.id).actor+'  ·  '+o.place+(o.seized?'  ·  seized':o.live?'  ·  live now':'')+'\n'+o.addr+(o.lock&&!v.access(o.lock)?'  ·  locked: ask Det. Alvarez':''),()=>ui.goZone(o.zone),o.live)}
@@ -330,19 +371,35 @@ export function display(ui,c,W,H,time){
   break
  case 'map':{
   const city=g.reg.get('zone','city'),cols=city.map[0].length,scale=Math.max(1,Math.min(9,B/cols))
-  cap('Tap a place to walk there. Bus stops are blue.')
+  cap('Tap a number or choose a destination below.')
+  for(const [i,[label,color]] of [['You',gold],['Bus','#76cbff'],['! Call',rose],['Park','#86bf83']].entries()){
+   const u=L+i*B/4
+   box(u,y+4,9,9,color);text(label,u+14,y+9,white,13,'left',B/4-16)
+  }
+  y+=26
   const mh=city.map.length*scale
   box(L,y,cols*scale,mh,'#204047')
-  const colour={'=':'#2b3550','+':'#5c6c80','_':'#6b5a4c','w':'#25577b','#':'#16253b','.':'#4f6b45'}
+  const colour={'=':'#2b3550','+':'#5c6c80','_':'#6b5a4c','w':'#25577b','#':'#16253b','.':'#86bf83'}
   city.map.forEach((line,j)=>{let run=null,start=0;for(let i=0;i<=line.length;i++){const k=colour[line[i]]||null;if(k!==run){if(run)box(L+start*scale,y+j*scale,(i-start)*scale,scale,run);run=k;start=i}}})
   for(const e of city.ents)if(e.kind==='travel')box(L+e.x*scale-1,y+e.y*scale-1,3,3,'#76cbff')
   const key=g.reg.all('place').filter(p=>p.kind==='story'||p.id==='flat-home'||['police','dealer','library'].includes(p.kind))
-  const pin=(p,label,colour)=>button('pin-'+p.id,label,L+p.city.x*scale-12,y+p.city.y*scale-26,24,24,()=>ui.goZone(p.id),colour)
-  key.forEach((p,i)=>pin(p,String(i+1),p.id===(g.travel.placeOf(v.zone.id)?.id)?gold:slate))
-  for(const q of v.tracker.filter(q=>q.field)){const p=g.reg.get('place',g.s.field.calls.find(c=>c.id===q.quest)?.place);if(p)pin(p,'!',gold)}
+  // Keep close markers individually selectable even at phone scale.
+  const slots=[]
+  for(let x=L;x<=L+B-26;x+=26)for(let h=y;h<=y+mh-26;h+=26)slots.push({x,h})
+  function pin(p,label,color,fn){
+   const u=L+p.city.x*scale,l=y+p.city.y*scale
+   if(!slots.length)return
+   const distance=a=>(a.x+13-u)**2+(a.h+13-l)**2
+   const best=slots.reduce((a,b)=>distance(a)<distance(b)?a:b)
+   slots.splice(slots.indexOf(best),1)
+   button('pin-'+label,label,best.x,best.h,26,26,fn,color,12)
+  }
+  for(const c of calls)pin(g.reg.get('place',c.place),'!'+(calls.length>1?c.id.slice(1):''),rose,()=>ui.phone(c.id))
+  key.forEach((p,i)=>pin(p,String(i+1),slate,()=>ui.goZone(p.id)))
   const me=g.travel.street(v.player.pos);if(me)box(L+me.x*scale-3,y+me.y*scale-3,7,7,gold)
   y+=mh+10
-  row('bus','Nearest bus stop',()=>{const p=g.ent('player').pos,stops=Object.entries(g.s.e).filter(([,e])=>e.use?.kind==='travel');const me2=g.travel.street(p);stops.sort((a,b)=>Math.hypot(a[1].pos.x-me2.x,a[1].pos.y-me2.y)-Math.hypot(b[1].pos.x-me2.x,b[1].pos.y-me2.y));if(stops[0])ui.go(stops[0][0])})
+  for(const c of calls)row('map-'+c.id,'!  '+clock(c.due)+' · '+c.title+'\n'+g.reg.get('place',c.place).name,()=>ui.phone(c.id),true)
+  row('bus','Nearest bus stop',()=>ui.busStop())
   key.forEach((p,i)=>row('place-'+p.id,(i+1)+'  '+p.name+'\n'+p.addr+'  ·  '+(t=>t.mode+' ~'+t.min+' min')(g.travel.best(v.player.pos,p.id)),()=>ui.goZone(p.id),p.id===g.travel.placeOf(v.zone.id)?.id))
   cap('AROUND TOWN')
   for(const p of g.reg.all('place').filter(p=>!key.includes(p)&&p.kind!=='flats'))row('place-'+p.id,p.name+'  ·  '+p.kind+'\n'+p.addr,()=>ui.goZone(p.id))
@@ -350,6 +407,7 @@ export function display(ui,c,W,H,time){
  }
  case 'help':
   para('Tap the gold objective to walk to your contact. The journal lists other tasks. Tap a person or station to approach and interact.')
+  para('P opens the field phone. B cycles rides outdoors. On a controller, click the right stick for calls or the left stick for rides. Bus jobs still require you to confirm the fare.')
   para('Q or X follows the gold objective. Drag to walk or use WASD, arrows or the left stick. E or A interacts. M opens the map, J the journal, Esc or Start the menu. D-pad moves focus. B goes back. Scroll with a swipe, wheel or Page Up / Down.')
   para('At the SOC console, clock in to skip to 22:00. Use ls to list alerts and open 1 to inspect alert 1. Try logs 1, trace 1 or hash 1 when available. Use tag 1, then open 1 again and respond 1 2 to send option 2.')
   para('For a duty, flag 3 1 4 toggles rows 1 and 4 on duty 3. Submit with submit 3. Type help for all commands. Shift time runs while working. At dawn, read your report.')

@@ -236,3 +236,42 @@ tap('alert'+other.id);ui.g.step(3);frame()
 assert.equal(ui.pane,'queue')
 assert(!ui.buttons.some(b=>b.id==='tag0'))
 console.log('ok bus destinations, long phone alerts, tap responses, duty flags and expiry')
+
+// Timed jobs use their own control, leaving the story objective accessible.
+ui.replace(loadGame(),false)
+ui.send('debug',{op:'teleport',zone:'city'})
+ui.g.s.money=100
+ui.send('debug',{op:'call'})
+const job=ui.g.s.field.calls[0]
+ui.g.s.field.day=ui.g.s.night
+ui.g.s.field.offered=3 // no second call while checking expiry
+job.due=650;job.until=660 // isolate the route from random travel distances
+for(const [w,h] of [[320,568],[640,360],[390,844]]){
+ frame(w,h)
+ const button=id=>ui.buttons.find(b=>b.id===id)
+ const ride=button('ride'),phone=button('phone')
+ assert(phone.x+phone.w<=ride.x&&ride.y+ride.h<=button('use').y)
+ assert(button('objective')&&ride.h>=44&&phone.h>=44)
+}
+tap('ride');assert.equal(ui.g.s.ride,'bike')
+pad(10);assert.equal(ui.g.s.ride,null)
+tap('map');sizes()
+const pins=ui.buttons.filter(b=>b.id.startsWith('pin-'))
+assert(pins.every(a=>pins.every(b=>a===b||Math.abs(a.x-b.x)>=26||Math.abs(a.y-b.y)>=26)))
+tap('map-'+job.id);assert.equal(ui.page,'phone')
+const pausedAt=ui.g.s.clock.min
+sizes();assert.equal(ui.g.s.clock.min,pausedAt)
+tap('back');tap('phone')
+tap('route-bus');arrive()
+assert.equal(activity()?.kind,'travel')
+assert.equal(ui.g.s.money,100)
+assert.equal(ui.buttons.find(b=>b.area).id,job.place)
+tap(job.place)
+assert.equal(ui.g.s.money,100-ui.g.reg.rule('travelCost'))
+arrive();assert.equal(activity()?.title,job.title)
+tap('back')
+ui.g.s.clock.min=job.due+1;frame()
+assert(!ui.buttons.some(b=>b.id==='phone'))
+pad(11);assert.equal(ui.page,'phone')
+assert(!ui.buttons.some(b=>b.id.startsWith('route-')))
+console.log('ok phone controls, map pins, paused deadlines, bus fare and onsite arrival')

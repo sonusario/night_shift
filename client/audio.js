@@ -68,6 +68,7 @@ function bed(id,make){
  const out=gain();out.connect(bus.amb);make(out);return beds[id]={out}
 }
 const BEDS={
+ rain:o=>{const n=noise(),f=filt('bandpass',1750,.48);n.connect(f);f.connect(o)},
  traffic:o=>{const n=noise(),f=filt('lowpass',380);n.connect(f);f.connect(o)},
  wind:o=>{const n=noise(),f=filt('bandpass',600,.4),l=A.createOscillator(),lg=gain(250);l.frequency.value=.08;l.connect(lg);lg.connect(f.frequency);l.start();n.connect(f);f.connect(o)},
  hvac:o=>{const n=noise(),f=filt('lowpass',220),h=A.createOscillator(),hg=gain(.04);h.frequency.value=58;h.connect(hg);hg.connect(o);h.start();n.connect(f);f.connect(o)},
@@ -78,6 +79,10 @@ const BEDS={
 }
 // what each place sounds like: bed levels, plus a detail generator
 const PLACES={
+ cafe:{beds:{murmur:.4,hvac:.12},detail:()=>['page']},
+ netcafe:{beds:{fans:.28,murmur:.22},detail:()=>['keys']},
+ library:{beds:{hush:.35},detail:()=>['page']},
+ warehouse:{beds:{wind:.12,hvac:.28},detail:()=>['clank']},
  city:{beds:{traffic:.5,wind:.15},detail:(day)=>day?['bird','car']:['cricket','car']},
  yard:{beds:{wind:.45,pumps:.25},detail:day=>day?['bird']:['cricket']},
  home:{beds:{hush:.35,traffic:.08},detail:()=>['clock']},
@@ -90,11 +95,16 @@ const PLACES={
  ridgeway:{beds:{hush:.4},detail:()=>['clock','page']},
  testing:{beds:{hush:.5},detail:()=>['clock']}
 }
-const placeOf=z=>z.id==='city'?'city':z.id==='brightwater-yard'?'yard':z.id==='lantern-2'?'soc':z.id==='lantern'?'office':PLACES[z.id]?z.id:'office'
+const placeOf=z=>z.id==='city'?'city':z.id==='brightwater-yard'?'yard':z.id==='lantern-2'?'soc':z.id==='lantern'?'office':PLACES[z.id]?z.id:PLACES[z.kind]?z.kind:z.kind==='flats'?'home':'office'
 const DETAILS={
  bird:()=>{const f=1450+Math.random()*750;for(let i=0;i<2+Math.random()*3;i++)tone(f*(1+Math.random()*.2),.09,{vol:.025,at:i*.11,bend:1.25,to:bus.amb})},
  cricket:()=>{for(let i=0;i<6;i++)tone(2550,.06,{vol:.012,at:i*.06,to:bus.amb,type:'sine'})},
- car:()=>{const t=now(),n=A.createBufferSource(),f=filt('lowpass',300),g=gain();n.buffer=noiseBuf;n.connect(f);f.connect(g);g.connect(bus.amb)
+ car:()=>{const t=now(),n=A.createBufferSource(),f=filt('lowpass',300),g=gain();n.buffer=noiseBuf;n.loop=true;n.connect(f);f.connect(g)
+  if(A.createStereoPanner){
+   const pan=A.createStereoPanner(),side=Math.random()<.5?1:-1
+   pan.pan.setValueAtTime(.68*side,t);pan.pan.linearRampToValueAtTime(-.68*side,t+2.6)
+   g.connect(pan);pan.connect(bus.amb)
+  }else g.connect(bus.amb)
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+1.2);g.gain.linearRampToValueAtTime(0,t+2.6);f.frequency.setValueAtTime(200,t);f.frequency.linearRampToValueAtTime(700,t+1.2);f.frequency.linearRampToValueAtTime(220,t+2.6);n.start(t);n.stop(t+2.7)},
  keys:()=>{for(let i=0;i<3+Math.random()*8;i++)burst(.02,{f:3500,vol:.035,at:i*(.07+Math.random()*.08),to:bus.amb})},
  beepSoft:()=>tone(1320,.08,{vol:.02,to:bus.amb}),
@@ -147,6 +157,14 @@ const fx={
  shiftStart:()=>{chord([220,262,330],.15,{dur:1.2,vol:.08,type:'triangle'});burst(1,{f:1500,q:4,vol:.04})},
  shiftEnd:()=>chord([523,659,784,1046],.18,{dur:1.4,vol:.07}),
  bought:()=>{chord([880,1108],.05,{dur:.18,vol:.06,type:'sine'});burst(.08,{f:6000,vol:.05,at:.1})},
+ call:()=>chord([523,659,784,523,659,784],.115,{dur:.28,vol:.065}),
+ rode:()=>{
+  tone(118,.85,{vol:.085,type:'triangle',bend:.58,attack:.12})
+  burst(.56,{type:'bandpass',f:1250,vol:.17,at:.24})
+  chord([659,494],.19,{dur:.46,vol:.055})
+ },
+ ride:e=>{if(e.mode==='bike')chord([1175,1568],.07,{dur:.32,vol:.04})
+  else if(e.mode==='car')tone(75,.55,{vol:.08,type:'triangle',bend:1.65})},
  fieldNote:()=>chord([587,880],.08,{dur:.3,vol:.06}),
  signedIn:()=>{for(let i=0;i<5;i++)burst(.06,{f:2200+i*200,q:3,vol:.05,at:i*.07})},
  coach:()=>tone(1175,.18,{vol:.05}),
@@ -160,7 +178,7 @@ export const sfx=Object.fromEntries(Object.entries(fx).map(([k,f])=>[k,e=>A&&f(e
 
 export function event(e,ctx={}){
  if(!A||ctx.muted)return
- if(e.type==='entered'&&e.id==='player')return sfx.door()
+ if(e.type==='entered'&&e.id==='player'&&e.from!=='travel')return sfx.door()
  if(e.type==='answered'&&ctx.exam)return sfx.click()
  const f=sfx[e.type];if(f)f(e)
 }
@@ -173,7 +191,7 @@ export function frame(view,{dt,moving,settings,activity}){
  const z=view.zone,place=PLACES[placeOf(z)],day=(view.clock%1440)>=390&&(view.clock%1440)<1140
  // crossfade beds
  for(const id of Object.keys(BEDS)){
-  const want=(place.beds[id]||0)*(z.outdoor&&!day&&id==='traffic'?.5:1)
+  const want=id==='rain'?(view.rain?.55:0):(place.beds[id]||0)*(z.outdoor&&!day&&id==='traffic'?.5:1)
   if(want&&!beds[id])bed(id,BEDS[id])
   if(beds[id])fade(beds[id].out,want,.45)
  }
@@ -181,7 +199,7 @@ export function frame(view,{dt,moving,settings,activity}){
  for(const d of place.detail(day)){last[d]=(last[d]??Math.random()*PERIOD[d])-dt;if(last[d]<=0){DETAILS[d]();last[d]=PERIOD[d]*(.5+Math.random())}}
  musicTick(view,dt)
  // footsteps
- if(moving&&!activity){last.step=(last.step??0)-dt;if(last.step<=0){sfx.step(z.outdoor);last.step=.27}}
+ if(moving&&!activity&&!(z.outdoor&&view.ride)){last.step=(last.step??0)-dt;if(last.step<=0){sfx.step(z.outdoor);last.step=.27}}
  // a short voice when a new dialog line appears
  const line=activity?.kind==='dialog'?activity.who+activity.i:null
  if(line&&line!==last.line)voice(activity.who)

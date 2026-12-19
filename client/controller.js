@@ -24,7 +24,7 @@ export function controller(storage,touch=false){
  ui.begin=()=>{ui.open(null);ui.save()}
  ui.replace=(g,reset)=>{
   try{storage.setItem(KEY,g.save())}catch{ui.notify('Storage unavailable. No changes made.');return}
-  ui.started=!reset;ui.target=ui.resume=ui.receipt=ui.reply=null;ui.g=g;ui.pending=null;ui.axes=[0,0];ui.broken=null;ui.walk=null;ui.history=[];ui.hist=0;ui.intro=0;ui.message=''
+  ui.callId=ui.busCall=null;ui.started=!reset;ui.target=ui.resume=ui.receipt=ui.reply=null;ui.g=g;ui.pending=null;ui.axes=[0,0];ui.broken=null;ui.walk=null;ui.history=[];ui.hist=0;ui.intro=0;ui.message=''
   ui.open(reset?'intro':null)
  }
  ui.back=()=>{
@@ -98,8 +98,26 @@ export function controller(storage,touch=false){
   ui.open(null);ui.walk=ui.target=ui.resume=null
   ui.send('walkTo',{z:id,x:door.tx+.5,y:door.ty+.5})
  }
+ ui.phone=id=>{
+  ui.callId=id
+  ui.open('phone')
+ }
+ ui.busStop=call=>{
+  const stop=ui.g.travel.nearestStop(ui.g.ent('player').pos)?.stop
+  if(!stop)return ui.notify('No stop available')
+  ui.busCall=call
+  ui.go('use:'+stop.id)
+ }
+ ui.board=zone=>{
+  const job=ui.g.s.field.calls.find(c=>c.id===ui.busCall&&c.place===zone&&c.state==='open')
+  if(!ui.send('travel',{zone}))return ui.notify('Not enough money for the bus','#ff9184')
+  ui.busCall=null
+  if(job&&!ui.g.s.shift&&ui.g.s.clock.min<=job.due)ui.go('fx:'+job.id,job.id)
+ }
  ui.ride=()=>{
-  const v=ui.g.view(),list=[null,...v.rides],next=list[(list.indexOf(v.ride)+1)%list.length]
+  const v=ui.g.view()
+  if(!v.zone.outdoor)return
+  const list=[null,...v.rides],next=list[(list.indexOf(v.ride)+1)%list.length]
   ui.send('ride',{mode:next})
  }
  ui.track=q=>{
@@ -197,6 +215,7 @@ export function controller(storage,touch=false){
    else if(k==='j')ui.open('journal')
    else if(k==='q')ui.buttons.find(b=>b.id==='objective')?.fn()
    else if(k==='b')ui.ride()
+   else if(k==='p')ui.phone()
    else if(['e','enter',' '].includes(k))ui.use()
    else ui.held.add(k)
    return
@@ -232,7 +251,7 @@ export function controller(storage,touch=false){
   const manual=!ui.page&&!top()
   const axis=n=>Math.abs(n)>.22?n:0
   ui.axes=manual?[axis(axes[0]||0)+down(15)-down(14),axis(axes[1]||0)+down(13)-down(12)]:[0,0]
-  const map={0:'Enter',1:'Escape',2:'q',3:'m',4:'PageUp',5:'PageDown',8:'j',9:'Escape',12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight'}
+  const map={10:'b',11:'p',0:'Enter',1:'Escape',2:'q',3:'m',4:'PageUp',5:'PageDown',8:'j',9:'Escape',12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight'}
   for(const [id,key] of Object.entries(map))if(down(id)&&!ui.previous?.[id]){
    if(manual&&+id>=12)continue
    if(typing()&&+id===2){ui.keys=!ui.keys;ui.focus=null}
@@ -288,7 +307,7 @@ export function controller(storage,touch=false){
    case 'signedIn':ui.notify('Visitor badge issued','#65f0c8');break
    case 'fieldNote':ui.notify(e.ok?'Field note added  ·  +1 rep':'Field note added','#65f0c8');break
    case 'bought':ui.notify('Purchase complete');break
-   case 'call':ui.notify('Phone: '+e.title+' · '+e.place+' by '+String(Math.floor(e.due/60)%24).padStart(2,'0')+':'+String(e.due%60).padStart(2,'0'),'#ffd27c');break
+   case 'call':ui.callId=e.id;break
    case 'callDone':ui.notify(e.ok?'Job done  ·  $'+(e.reward?.money||0):'Job finished  ·  no fee this time',e.ok?'#65f0c8':'#ff9184');break
    case 'callMissed':ui.notify(e.late?'Too late for that job':'A timed job expired','#ff9184');break
    case 'traced':ui.notify('Source located  ·  '+e.place,'#65f0c8');break
@@ -322,6 +341,10 @@ export function controller(storage,touch=false){
   }
   events()
   ui.view=ui.g.view()
+  const v=ui.view
+  // Repeatable showers across the city, independent of the simulation RNG.
+  v.rain=v.zone.outdoor&&(Number(ui.g.s.seed)%5+v.night+Math.floor(v.clock/150))%5===0
+  for(const e of v.ents)if(e.cit)e.role=ui.g.reg.get('cit',e.cit)?.role
   audio.frame(ui.view,{dt,moving:ui.moving&&!ui.page,settings:ui.g.s.settings,activity:top()})
   display(ui,ctx,W,H,time)
  }

@@ -11,7 +11,7 @@ const cast={
  rosa:['#c97952','#4d2634','#55c8be'],femi:['#824536','#19182a','#618acb'],hank:['#df9967','#995235','#f39736'],
  mei:['#e4a077','#2b233c','#c771c8'],gloria:['#915340','#b2acb0','#8b80e0'],proctor:['#efb27a','#884c32','#7298aa']
 }
-export function portrait(c,id,x,y,k,dir=0,walk=0){
+export function portrait(c,id,x,y,k,dir=0,walk=0,role=''){
  const [skin,hair,coat]=typeof id==='string'&&id.startsWith('p:')?id.slice(2).split(','):cast[id]||cast.player
  c.save();c.translate(x,y);c.scale(k,k)
  const r=(x,y,w,h,a)=>{c.fillStyle=a;c.fillRect(x,y,w,h)}
@@ -37,6 +37,21 @@ export function portrait(c,id,x,y,k,dir=0,walk=0){
  if(id==='dana'){r(-6,-20,11,3,'#304775');r(-4,-18,10,1,ink);r(-1,-20,2,2,gold);r(-4,-9,2,2,gold)}
  if(id==='nurse'){r(-4,-20,8,3,snow);r(-1,-21,1,3,red);r(-2,-20,3,1,red)}
  if(id==='teller'){r(-3,-11,6,2,snow);r(0,-10,1,4,ink)}
+ if(/loader|forklift|stocker/.test(role)){
+  r(-5,-20,10,3,gold);r(-6,-18,12,1,ink);r(-4,-11,8,6,'#eb8037')
+  for(const i of [-3,2])r(i,-11,1,6,snow)
+  r(-4,-8,8,1,gold)
+ }else if(/officer|sergeant/.test(role)||id==='detective'){
+  r(-5,-21,10,3,'#244679');r(-5,-18,10,1,ink);r(-1,-20,2,2,gold)
+  r(-4,-11,8,6,'#294575');r(-3,-10,2,2,gold);r(-4,-6,8,1,ink)
+ }else if(/barista|cashier|attendant/.test(role)){
+  r(-3,-10,6,6,'#26564d');r(-2,-7,4,2,mint);r(-5,-19,10,1,red);r(-1,-18,7,1,red)
+ }else if(/librarian|analyst|accountant|student/i.test(role)&&dir!==2){
+  r(-4,-16,8,1,ink)
+  for(const i of [-4,0]){r(i,-15,4,2,ink);r(i+1,-15,2,1,sky)}
+ }else if(/salesperson|manager|clerk|teller/i.test(role)){
+  r(-3,-11,6,2,snow);r(-1,-10,2,5,red)
+ }
  if(id==='player'){r(-5,-17,1,4,mint);r(4,-17,1,4,mint);r(-4,-20,8,1,mint);if(dir===2)r(-3,-11,6,5,'#374967')}
  if(id==='gloria'||id==='proctor')r(-4,-15,8,1,'#d4f4ff')
  c.restore()
@@ -49,7 +64,8 @@ export function scene(c,v,W,H,t,moving,dir,target){
  function camera(size,n,at){return Math.round(size>=n*tile?(size-n*tile)/2:Math.max(size-n*tile,Math.min(0,size/2-at*tile)))}
  const ox=camera(W,cols,p.x),oy=56+camera(view,rows,p.y)
  const dark=v.clock%1440>=1140||v.clock%1440<390
- const [,wall,accent]=paint[z.id]||paint[z.id.split('-')[0]]||['CITY','#384770',mint]
+ const interiors={flats:['#835867',gold],cafe:['#854639',gold],library:['#604477',snow],dealer:['#476581',red],grocery:['#38614f',mint],netcafe:['#2b3960',mint],police:['#213e6b',sky],office:['#324b66',sky],warehouse:['#615849',gold]}
+ const [,wall,accent]=interiors[z.kind]?['',...interiors[z.kind]]:paint[z.id]||paint[z.id.split('-')[0]]||['CITY','#384770',mint]
  const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
  const box=(x,y,w,h,col)=>{rect(x,y,w,h,ink);rect(x+1,y+1,w-2,h-2,col);rect(x+1,y+1,w-2,1,'#ffffff35')}
  function local(x,y,fn){
@@ -133,7 +149,7 @@ export function scene(c,v,W,H,t,moving,dir,target){
    }else if(x%3===2){rect(3,4,10,1,accent);glow(8,4,12,accent+'3b')}
   }else if(a==='#')partition(x,y)
   else{
-   const wood=z.id==='home'||z.id==='ridgeway'
+   const wood=['flats','library','cafe'].includes(z.kind)||z.id==='home'||z.id==='ridgeway'
    rect(0,0,16.1,16.1,wood?'#6c4546':'#3b4864')
    if(wood)for(let j=0;j<16;j+=4){rect(0,j,16,3,n%2?'#a06b52':'#99604e');rect((j+n)%16,j,1,3,'#774343')}
    else{rect(0,0,15,15,n%2?'#52617a':'#4e5c75');rect(1,1,14,1,'#ffffff12')}
@@ -149,6 +165,43 @@ export function scene(c,v,W,H,t,moving,dir,target){
    box(a,28,18,18,'#2e5078');box(a,68,18,22,dark?'#e7ac67':'#4c9cb1')
    rect(a+8,29,2,16,ink);rect(a+8,69,2,20,ink);rect(a+2,31,5,1,sky)
   }
+  // Silhouettes and street-level shop fronts stay inside the collision footprint.
+  if(b.kind==='flats'){
+   for(const x of [4,66]){
+    box(x,39,42,8,'#364160')
+    for(let i=2;i<42;i+=5)rect(x+i,40,1,6,'#a9b1bc')
+    box(x+7,36,11,5,'#b65c49');rect(x+9,33,6,4,'#66ba86')
+   }
+  }else if(b.kind==='warehouse'){
+   for(let i=3;i<110;i+=7)rect(i,24,2,24,'#443e38')
+   for(const x of [4,68]){
+    box(x,66,40,28,'#566078')
+    for(let y=69;y<93;y+=4)rect(x+1,y,38,1,ink)
+    for(let i=2;i<40;i+=8)rect(x+i,67,4,2,gold)
+   }
+  }else if(b.kind==='library'){
+   for(const x of [4,32,73,99]){rect(x,68,8,26,snow);rect(x-2,68,12,3,gold);rect(x-2,90,12,4,gold)}
+   for(let j=0;j<6;j++)rect(8+j*8,44-j*3,96-j*16,3,snow)
+  }else if(b.kind==='police'){
+   box(35,7,42,9,ink);rect(37,9,18,5,red);rect(57,9,18,5,sky)
+   rect(48,27,16,12,gold);rect(51,39,10,3,gold);rect(54,42,4,2,gold);rect(51,30,10,5,color)
+  }else if(b.kind==='office'||b.kind==='netcafe'){
+   for(let x=4;x<108;x+=13){box(x,25,13,22,dark?'#224264':'#4187a2');rect(x+2,27,2,17,sky)}
+   if(b.kind==='netcafe')for(const x of [7,70]){
+    box(x,70,33,19,ink);rect(x+4,74,6,2,mint);rect(x+8,77,5,2,mint);rect(x+4,80,6,2,mint);rect(x+14,81,9,2,mint)
+   }
+  }else if(b.kind==='dealer'){
+   for(const x of [3,68]){
+    box(x,67,41,26,'#5993ac');rect(x+3,69,35,3,sky)
+    c.save();c.translate(x+12,77);prop('car');c.restore()
+   }
+  }else if(b.kind==='cafe'||b.kind==='grocery'){
+   for(let i=0;i<14;i++)rect(i*8,65,8,9+i%2*2,i%2?snow:b.kind==='cafe'?red:'#59ae70')
+   if(b.kind==='cafe'){
+    rect(47,30,15,12,snow);box(61,31,7,8,snow);rect(44,43,23,2,gold)
+    for(const x of [49,54,59])rect(x,24,2,4,snow)
+   }else for(const x of [6,71])for(let i=0;i<5;i++){rect(x+7*i,83,6,6,[red,gold,mint][i%3]);rect(x+7*i+3,81,2,3,'#538641')}
+  }
   // Even-width buildings have a door half a tile right of centre.
   const shift=b.w%2?0:56/b.w
   c.save();c.translate(shift,0)
@@ -158,11 +211,35 @@ export function scene(c,v,W,H,t,moving,dir,target){
   c.textAlign='center';c.font='bold 10px monospace';c.fillStyle=light;c.fillText(b.label||title,56,59,104)
   glow(56+shift,92,18,light+'55')
  }
- function bike(){rect(1,12,5,1,ink);rect(10,12,5,1,ink);for(const cx of [3,13]){rect(cx-3,9,6,6,ink);rect(cx-2,10,4,4,'#45516b')}rect(4,9,9,1,red);rect(8,7,1,3,red)}
+ function bike(){
+  for(const x of [-2,11]){
+   box(x,8,8,8,'#8099aa');rect(x+2,10,4,4,ink);rect(x+3,11,2,2,snow)
+  }
+  rect(2,11,8,2,red);rect(5,7,9,2,red);rect(12,5,2,7,gold);rect(11,4,5,1,ink)
+  rect(7,11,3,2,Math.floor(t*8)%2?gold:ink)
+ }
  function prop(a,live){
   rect(0,10,16,5,'#0e192c66')
-  if(a==='pc'){box(1,-2,14,10,'#26314a');rect(3,0,10,6,live?mint:'#1b2a44');if(live){for(let i=0;i<3;i++)rect(4,1+i*2,(i*5+Math.floor(t*6))%8+2,1,ink);glow(8,3,14,'#66f6ca55')}rect(6,8,4,3,ink);rect(3,11,10,2,'#4a5670');return}
-  if(a==='shelf'){box(0,-10,16,24,'#7a6a52');for(let j=-8;j<10;j+=6){rect(2,j,12,4,ink);for(let i=3;i<14;i+=3)rect(i,j+1,2,3,[red,gold,mint,sky][(i+j+20)%4])}return}
+  if(a==='pc'){
+   box(0,-6,16,14,'#344260');rect(2,-4,12,9,live?'#114e56':'#15293f')
+   for(let i=0;i<3;i++)rect(3,-3+i*2,live?(i*5+Math.floor(t*4))%7+3:8-i*2,1,live?mint:'#527090')
+   rect(12,6,2,1,live?gold:sky);rect(6,8,4,3,ink);box(1,10,11,4,'#b1c3cd');rect(13,11,2,3,snow)
+   if(live)glow(8,0,17,'#66f6ca69')
+   return
+  }
+  if(a==='shelf'){
+   box(0,-11,16,25,'#47475c')
+   for(let j=-9;j<10;j+=7){
+    rect(1,j,14,5,ink);rect(1,j+5,14,1,snow)
+    for(let i=0;i<3;i++){
+     const x=2+i*4
+     rect(x,j+i%2,3,5-i%2,[red,gold,mint,sky][(i+j+12)%4]);rect(x,j+2,2,1,snow)
+    }
+    rect(10,j+5,4,1,gold)
+   }
+   return
+  }
+  if(a==='cell'){for(let i=0;i<16;i+=4)rect(i,-9,2,23,'#94a6b6');rect(0,-9,16,3,ink);rect(0,8,16,2,ink);return}
   if(a==='bench'){rect(1,4,14,3,'#8a5a3c');rect(1,8,14,2,'#6d4630');rect(2,10,2,4,ink);rect(12,10,2,4,ink);return}
   if(a==='lamp'||a==='stop'){
    rect(7,-11,3,24,ink);box(3,-15,11,11,a==='stop'?sky:gold)
@@ -174,7 +251,9 @@ export function scene(c,v,W,H,t,moving,dir,target){
    for(const [x,y,l] of [[0,1,'#123640'],[-3,-2,'#176358'],[3,-4,'#278369'],[0,-8,'#4abb78']]){
     rect(8+x-d,7+y-d*2,2*d,d+4,l);rect(6+x-d,9+y-d*2,3,2,'#abfe9966')
    }
-  }else if(a==='car'){box(-5,0,26,13,'#ee785f');box(0,-4,16,9,'#427ca1');rect(-3,11,5,4,ink);rect(13,11,5,4,ink)}
+  }else if(a==='car'){box(-5,0,26,13,'#ee785f');box(0,-4,16,9,'#427ca1');rect(7,-3,2,7,ink);rect(2,-2,4,1,sky);rect(-3,6,22,1,'#ffb080')
+   for(const x of [-3,13]){box(x,9,6,6,'#9aa6ba');rect(x+2,11,2,2,ink)}
+   rect(17,4,3,3,snow);rect(-4,4,2,3,red)}
   else if(a==='bed'||a==='med'){box(0,-8,16,22,snow);rect(3,-6,10,5,'#a2bcd2');rect(1,1,14,10,a==='bed'?red:mint);rect(2,2,12,1,snow)}
   else if(a==='rack'||a==='books'){
    box(0,-11,16,25,a==='rack'?'#26314a':'#955c41')
@@ -239,17 +318,27 @@ export function scene(c,v,W,H,t,moving,dir,target){
  for(const a of z.props||[])if(seen(a.x,a.y,2))layers.push([a.y+.85,()=>local(a.x,a.y,()=>prop(a.kind))])
  const DEVICES=new Set(['camera','reader','sensor','lamp','clipboard','coffee','fence','bollard','ups','generator','locker','pc'])
  for(const e of v.ents)if(e.use&&!e.npc&&DEVICES.has(e.look))layers.push([e.pos.y-.15,()=>local(e.pos.x-.5,e.pos.y-.5,()=>prop(e.look,e.active))])
+ for(const e of v.ents)if(e.use?.kind==='travel')layers.push([e.pos.y,()=>local(e.pos.x-.5,e.pos.y-.5,()=>prop('stop'))])
  const riding=out&&v.ride
  for(const e of v.ents)if(!e.use||e.npc||e.cit||e.temp){
   const [x,y]=xy(e.pos),me=!e.use,walking=me?moving:!!(e.path&&e.path.length)
   layers.push([e.pos.y,()=>{
    if(me&&riding==='car'){local(e.pos.x-.5,e.pos.y-.4,()=>prop('car'));return}
-   if((me&&riding==='bike')||(e.bike&&walking&&out))local(e.pos.x-.5,e.pos.y-.5,()=>bike())
-   portrait(c,e.npc||e.look,x,y+tile*.33,k,me?dir:0,walking?(Math.floor(t*9)%2?1:-1):0)
+   const cycle=me?riding==='bike':e.bike&&walking&&out
+   const facing=me?dir:e.path?.length?Math.sign(e.path[0][0]-e.pos.x):0
+   portrait(c,e.npc||e.look,x,y+tile*(cycle?.12:.33),k,facing,walking?(Math.floor(t*9)%2?1:-1):0,e.role)
+   if(cycle)local(e.pos.x-.5,e.pos.y-.5,bike)
   }])
  }
  layers.sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]())
  if(dark)rect(0,0,W,H,out?'#07123670':'#07123632')
+ if(v.rain){
+  rect(0,0,W,H,'#16375330')
+  for(let i=0;i<W*H/3400;i++){
+   const x=(i*157+W-t*68%W)%W,y=(i*73+t*315)%H
+   rect(x,y,1,4,'#cdecff88');rect(x-1,y+4,1,3,'#cdecff55')
+  }
+ }
  const hits=[],labels=[]
  for(const portal of z.portals){
   if(out&&z.id==='city')continue

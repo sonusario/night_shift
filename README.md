@@ -18,7 +18,8 @@ Read Priya’s message and tap the gold objective. You’ll walk from your apart
 | Follow objective | Q | X | Gold strip |
 | Interact | E | A | Tap a person, label or station |
 | Map / journal | M / J | Y / Select | Map / Menu |
-| Bike / car / walk (outdoors) | B | | BIKE button |
+| Bike / car / walk (outdoors) | B | Click left stick | WALK / BIKE / CAR |
+| Field phone | P | Click right stick | Call strip or Journal → Field phone |
 | Pause / back | Esc | Start / B | Menu / Back |
 | Choose | Arrows and Enter or number keys | D-pad and A | Tap |
 | Scroll | Page Up / Down | Bumpers | Swipe or wheel |
@@ -26,7 +27,13 @@ Read Priya’s message and tap the gold objective. You’ll walk from your apart
 
 On shift, open **Queue** and tap an alert. Its tab shows the time remaining while you scroll through evidence, run tools, tag and respond. New arrivals stay in the queue. **Terminal** shows the command history. Both views use the same commands and the clock keeps running.
 
-The city is generated from your save, so every playthrough has its own streets. You start with a bike; the bus costs a fare and real minutes; Ridge Motors sells a car. Your phone rings with timed jobs; the time allowed fits the transport you have. `trace` on a campaign alert names the machine it came from: go there while it runs to seize it, and ask the detective at the police station for a warrant if it is locked. Debug tools: Menu → About → Debug tools on, then Menu → Debug.
+## Daytime calls and travel
+
+Each save has its own city. You start with a bike. Ridge Motors sells cars. On the map, gold marks your location, blue marks bus stops, green marks parks and **!** opens a job. Use the numbered list for larger tap targets.
+
+Tap the call strip above the story objective to check the caller, address, reward and deadline. The clock pauses while the phone is open. Choose a route to head to the contact. Travel times are estimates, so leave time to get inside. The bus option leads to a stop and lists the job first. Select that destination to pay the fare and continue from the front door. Back leaves without paying.
+
+On shift, use `trace` on a campaign alert to identify the source machine. Visit while it runs to seize it. Ask the detective at the police station for a warrant if the site is locked. To try a call on demand, enable **Menu → About → Debug tools** and choose **Menu → Debug → Ring a timed job now**.
 
 Inspect a physical control and finish its question to add it to **Menu → Journal → Field notes**. The bus takes you to public entrances. Sign in at each client’s reception for access during your shift.
 
