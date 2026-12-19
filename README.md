@@ -14,11 +14,11 @@ Read Priya’s message and tap the gold objective. You’ll walk from your apart
 
 | Action | Keyboard | Controller | Touch or mouse |
 | --- | --- | --- | --- |
-| Walk | WASD or arrows | Left stick or D-pad | Drag or tap a destination |
+| Walk | WASD or arrows | Left stick or D-pad | Drag, use the 8-way pad or tap a destination |
 | Follow objective | Q | X | Gold strip |
 | Interact | E | A | Tap a person, label or station |
 | Map / journal | M / J | Y / Select | Map / Menu |
-| Bike / car / walk (outdoors) | B | Click left stick | BIKE or RIDES, then PARK |
+| Bike / car / walk (outdoors) | B | Click left stick | BIKE or RIDES, then PARK or FOLD |
 | Field phone | P | Click right stick | Call strip or Journal → Field phone |
 | Pause / back | Esc | Start / B | Menu / Back |
 | Choose | Arrows and Enter or number keys | D-pad and A | Tap |
@@ -29,11 +29,13 @@ On shift, open **Queue** and tap an alert. Its tab shows the time remaining whil
 
 ## Daytime calls and travel
 
+In **Menu → Touch controls**, switch between dragging and the 8-way pad. Hold an arrow to walk, slide into the center to stop, or tap **Use** with a second finger while moving. You can tap a destination in either mode.
+
 Each save has its own city. You start with a bike. Ridge Motors sells cars. On the map, gold marks your location, blue marks bus stops, green marks parks and **!** opens a job. Use the numbered list for larger tap targets.
 
 Tap **Home** on the street or map to return to your apartment on floor 2 of Lantern Flats. After you buy the house, Home leads there. **B** and **C** on the map locate your parked bike and car. Tap a parked vehicle or its map entry to walk to it and get on. You can cancel pickup by moving manually. **Park** leaves the vehicle behind. If you own both, **Rides** lets you pick one.
 
-Tap the call strip above the story objective to check the caller, address, reward and deadline. The clock pauses while the phone is open. Choosing a bike or car route includes walking to the parked vehicle before continuing to the contact. Travel times are estimates, so leave time to get inside. The bus option leads to a stop and lists the job first. Select that destination to pay the fare and continue from the front door. Back leaves without paying.
+Tap the call strip above the story objective to check the caller, address, reward and deadline. The clock pauses while the phone is open. Choosing a bike or car route includes walking to the parked vehicle before continuing to the contact. With a folding bike, select **Bike** indoors to start walking and unfold it automatically outside. **Fold** keeps it with you. On long street routes, the gold objective can use a carried bike or pick up a nearby one. Travel times are estimates, so leave time to get inside. The bus option leads to a stop and lists the job first. Select that destination to pay the fare and continue from the front door. Back leaves without paying.
 
 On shift, use `trace` on a campaign alert to identify the source machine. Visit while it runs to seize it. Ask the detective at the police station for a warrant if the site is locked. To try a call on demand, enable **Menu → About → Debug tools** and choose **Menu → Debug → Ring a timed job now**.
 

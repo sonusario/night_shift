@@ -320,10 +320,18 @@ export function world(g){
   else{delete p.walk;delete p.guard}
  })
  g.handle('walkTo',({z,x,y})=>{const p=g.ent('player');delete p.walk;delete p.guard;p.goal={z:z??p.pos.z,x,y};plan('player');return !!p.path})
+ // The USE prompt and the interaction must agree with the room mask.
+ function visibleFrom(zid,x,y,pos){
+  if(pos.z!==zid)return false
+  const rooms=zone(zid).def.rooms
+  if(!rooms?.length)return true
+  const inside=(r,u,v)=>u>=r.x&&u<r.x+r.w&&v>=r.y&&v<r.y+r.h
+  return !rooms.some(r=>inside(r,pos.x,pos.y)&&!inside(r,x,y))
+ }
  g.handle('use',({id,quest}={})=>{
   const p=g.ent('player'),reach=reg.rule('reach')
   let best=null,bd=reach
-  for(const [eid,e] of g.q('use','pos')){if(e.pos.z!==p.pos.z||(id&&eid!==id))continue;const d=Math.hypot(e.pos.x-p.pos.x,e.pos.y-p.pos.y);if(d<=bd){bd=d;best=eid}}
+  for(const [eid,e] of g.q('use','pos')){if((id&&eid!==id)||!visibleFrom(p.pos.z,p.pos.x,p.pos.y,e.pos))continue;const d=Math.hypot(e.pos.x-p.pos.x,e.pos.y-p.pos.y);if(d<=bd){bd=d;best=eid}}
   if(best){delete p.path;delete p.goal;delete p.walk;g.emit('use',{id:best,quest,...g.ent(best).use})}
   return best
  })
@@ -343,8 +351,8 @@ export function world(g){
   delete P.path;delete P.goal
   delete g.s.parked[mode];g.s.ride=mode;g.emit('ride',{mode});return true
  })
- return {zones,zone,path,route,plan,access,portalAt,park,vehicleAt,carried,homePlace,nearestTile,
-  nearest:(z,x,y)=>{let b=null,bd=1e9;for(const [id,e] of g.q('use','pos'))if(e.pos.z===z){const d=Math.hypot(e.pos.x-x,e.pos.y-y);if(d<bd){bd=d;b=id}}return b}}
+ return {zones,zone,path,route,plan,access,portalAt,park,vehicleAt,carried,homePlace,nearestTile,visibleFrom,
+  nearest:(z,x,y)=>{let b=null,bd=1e9;for(const [id,e] of g.q('use','pos'))if(visibleFrom(z,x,y,e.pos)){const d=Math.hypot(e.pos.x-x,e.pos.y-y);if(d<bd){bd=d;b=id}}return b}}
 }
 const DX8=[1,-1,0,0,1,1,-1,-1],DY8=[0,0,1,-1,1,-1,1,-1],DIR4=[[1,0],[-1,0],[0,1],[0,-1]]
 const MEMO=new Map()

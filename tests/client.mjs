@@ -1,3 +1,5 @@
+import {spriteCache} from '../client/art.js'
+import {bindPointers,padVector} from '../client/touch.js'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {controller} from '../client/controller.js'
@@ -317,6 +319,10 @@ ui.send('debug',{op:'teleport',zone:'city'})
 ui.send('debug',{op:'own',item:'foldbike'})
 frame()
 const goal=ui.view.tracker[0]
+ui.track(goal);frame()
+assert.equal(ui.g.s.ride,null,'do not unfold for a single step into Lantern')
+const start=ui.g.reg.all('place').find(p=>ui.g.travel.tiles({z:'city',x:p.city.x+.5,y:p.city.y+.5},'lantern')>40)
+ui.g.ent('player').pos={z:'city',x:start.city.x+.5,y:start.city.y+.5}
 ui.track(goal);for(let i=0;i<40&&!ui.g.s.ride;i++)frame()
 const far=ui.g.ent('player').goal
 assert.equal(ui.g.s.ride,'bike','golden path did not take the folding bike')
@@ -332,3 +338,46 @@ const drawn=[]
 ui.frame({...ctx,fillText:s=>drawn.push(s)},640,360,time,0)
 assert(drawn.includes(program.title))
 console.log('ok TV field notes')
+
+
+// Simulate actual pointer events, including another finger on a HUD action.
+const listeners={},fakeCanvas={addEventListener:(name,f)=>listeners[name]=f,setPointerCapture:noop}
+const area={x:80,y:160,s:46},pressed=[]
+const touchUI={touch:true,g:{stack:[]},padArea:area,buttons:[{x:240,y:180,w:60,h:48,id:'use'}],tap:(x,y)=>pressed.push([x,y])}
+const stop=bindPointers(fakeCanvas,touchUI,noop)
+const finger=(name,id,x,y)=>listeners['pointer'+name]({type:'pointer'+name,button:0,pointerId:id,pointerType:'touch',clientX:x,clientY:y})
+for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+ const dir=padVector(area,80+dx*46,160+dy*46)
+ assert.equal(Math.sign(dir.dx),dx);assert.equal(Math.sign(dir.dy),dy)
+ assert(Math.abs(Math.hypot(dir.dx,dir.dy)-(dx||dy?1:0))<1e-8)
+}
+finger('down',1,106,98)
+assert(touchUI.stick.dx>0&&touchUI.stick.dy<0,'whole diagonal button works')
+finger('down',2,250,200);finger('up',2,250,200)
+assert.deepEqual(pressed,[[250,200]]);assert(touchUI.stick.pad)
+finger('move',1,80,160);assert.equal(touchUI.stick.dx,0)
+finger('cancel',1,80,160);assert.equal(touchUI.stick,null)
+finger('down',3,35,160);stop();assert.equal(touchUI.stick,null)
+finger('up',3,35,160);assert.equal(pressed.length,1)
+console.log('ok eight directions, neutral, simultaneous use, cancellation and resize')
+
+const sprites=spriteCache(800)
+const bitmap=()=>({img:{width:10,height:10}})
+const oldest=bitmap(),cold=bitmap()
+sprites.set('a',oldest);sprites.set('b',cold);sprites.get('a');sprites.set('c',bitmap())
+assert.equal(sprites.get('a'),oldest);assert.equal(sprites.get('b'),undefined)
+assert.equal(cold.img.width,0);assert.equal(sprites.bytes,800)
+console.log('ok sprite pixel budget and least recently used eviction')
+
+ui.replace(loadGame(),false)
+ui.send('debug',{op:'own',item:'foldbike'})
+ui.send('debug',{op:'call'});frame()
+const indoorJob=ui.g.s.field.calls[0]
+indoorJob.due=1100;indoorJob.until=1110
+assert(!ui.view.zone.outdoor)
+tap('map');assert(!ui.buttons.some(b=>b.id==='pin-B'||b.id==='get-bike'))
+tap('map-'+indoorJob.id);tap('route-bike')
+for(let i=0;i<2000&&!ui.g.s.ride&&ui.walk;i++)frame()
+assert.equal(ui.g.s.ride,'bike')
+assert.equal(ui.walk?.id,'fx:'+indoorJob.id)
+console.log('ok indoor folding bike route resumes outside')

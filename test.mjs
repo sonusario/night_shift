@@ -319,6 +319,13 @@ test('cars are solid on foot; a folding bike stays with you; flats keep other ro
  assert.equal(p.pos.z,'lantern');assert(!g.s.parked.bike,'folding bike was left behind')
  assert(!g.view().parked.some(v=>v.mode==='bike'))
  const flats=Object.values(W.zones).map(z=>z.def).filter(z=>z.kind==='flats'&&z.rooms?.length)
+ const flat=flats[0],room=flat.rooms[0],unit=g.reg.get('unit',room.unit)
+ const x=unit.door.x+.5,y=unit.door.y+.5,inside=y+(room.y<y?-1:1)
+ p.pos={z:flat.id,x,y}
+ g.s.e.visitor={pos:{z:flat.id,x,y:inside},use:{kind:'chat'}}
+ assert.notEqual(W.nearest(flat.id,x,y),'visitor')
+ assert(!g.do({t:'use',id:'visitor'}),'interaction through a hidden room')
+ assert.equal(W.visibleFrom(flat.id,x,inside,g.s.e.visitor.pos),true)
  assert(flats.length>3)
  for(const z of flats)for(const r of z.rooms)for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)assert(z.map[y][x]!=='D',z.id)
 })

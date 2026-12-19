@@ -55,7 +55,34 @@ function scale2x(src,dst,w,h){
   dst[o+W+1]=B===D&&B!==A&&D!==C?D:P
  }
 }
-const sprites=new Map()
+// Bound retained RGBA pixels as well as canvas count. An arena bitmap costs
+// much more than a portrait. Keep recently drawn sprites resident during travel.
+export function spriteCache(limit=16*1024*1024){
+ const entries=new Map()
+ let bytes=0
+ function drop(key){
+  const {img}=entries.get(key)
+  bytes-=img.width*img.height*4
+  entries.delete(key)
+  img.width=img.height=0
+ }
+ return {
+  get bytes(){return bytes},
+  get(key){
+   const sprite=entries.get(key)
+   if(sprite){entries.delete(key);entries.set(key,sprite)}
+   return sprite
+  },
+  set(key,sprite){
+   const size=sprite.img.width*sprite.img.height*4
+   if(entries.has(key))drop(key)
+   if(size>limit)return
+   while(bytes+size>limit||entries.size>=900)drop(entries.keys().next().value)
+   entries.set(key,sprite);bytes+=size
+  }
+ }
+}
+const sprites=spriteCache()
 // Draws `draw` (art units, origin at 0,0) from a cache baked at 2× density.
 // Returns the live glows/text to draw on top. Without a DOM it draws directly.
 // rot (radians) turns the art about (px,py) RotSprite-style: upscale 8× with
@@ -68,7 +95,7 @@ function sprite(c,key,bx,by,bw,bh,draw,rot=0,px=0,py=0){
   const x=lo.getContext('2d',{willReadFrequently:true});x.translate(-bx,-by)
   const prev=rec;rec={ctx:x,ops:[],live:[]};let r
   try{draw(x)}finally{r=rec;rec=prev}
-  const hi=document.createElement('canvas'),h=hi.getContext('2d')
+  const hi=document.createElement('canvas')
   let src=new Uint32Array(x.getImageData(0,0,bw,bh).data.buffer),w=bw,ht=bh
   for(let i=0;i<(rot?3:1);i++){const d=new Uint32Array(w*ht*4);scale2x(src,d,w,ht);src=d;w*=2;ht*=2}
   let place=[bx,by,bw,bh]
@@ -82,14 +109,14 @@ function sprite(c,key,bx,by,bw,bh,draw,rot=0,px=0,py=0){
    }
    src=out;w=ht=S;place=[px-side/2,py-side/2,side,side]
   }
-  hi.width=w;hi.height=ht;const dst=h.createImageData(w,ht);new Uint32Array(dst.data.buffer).set(src);h.putImageData(dst,0,0)
+  hi.width=w;hi.height=ht;const h=hi.getContext('2d'),dst=h.createImageData(w,ht);new Uint32Array(dst.data.buffer).set(src);h.putImageData(dst,0,0)
   if(!rot)for(const o of r.ops){
    h.setTransform(new DOMMatrix().scale(2).multiply(o.m));h.globalCompositeOperation=o.under?'destination-over':'source-atop'
    dfill(h,o.x,o.y,o.w,o.h,o.color,o.level)
   }
   const back=rot?new DOMMatrix().translate(px,py).rotate(rot*180/Math.PI).translate(-px,-py).translate(bx,by):new DOMMatrix().translate(bx,by)
   s={img:hi,place,live:r.live.map(l=>({...l,m:back.multiply(l.m)}))}
-  sprites.set(key,s);if(sprites.size>900)sprites.delete(sprites.keys().next().value)
+  sprites.set(key,s)
  }
  const smooth=c.imageSmoothingEnabled;c.imageSmoothingEnabled=false
  c.drawImage(s.img,...s.place);c.imageSmoothingEnabled=smooth
@@ -185,7 +212,7 @@ export function scene(c,v,W,H,t,moving,dir,target){
  const snap=u=>Math.round(u/fine)*fine
  const k=tile/16,view=H-114
  function camera(size,n,at){return snap(size>=n*tile?(size-n*tile)/2:Math.max(size-n*tile,Math.min(0,size/2-at*tile)))}
- const ox=camera(W,cols,p.x),oy=56+camera(view,rows,p.y)
+ const ox=camera(W,cols,p.x),oy=snap(56+camera(view,rows,p.y))
  const dark=v.clock%1440>=1140||v.clock%1440<390
  const interiors={house:['#7a5a48',gold],school:['#6a5a3a',snow],gym:['#4a3a4f',gold],community:['#3f5f55',snow],arena:['#2f3f63',gold],flats:['#835867',gold],cafe:['#854639',gold],library:['#604477',snow],dealer:['#476581',red],grocery:['#38614f',mint],netcafe:['#2b3960',mint],police:['#213e6b',sky],office:['#324b66',sky],warehouse:['#615849',gold]}
  const [,wall,accent]=interiors[z.kind]?['',...interiors[z.kind]]:paint[z.id]||paint[z.id.split('-')[0]]||['CITY','#384770',mint]
@@ -429,7 +456,7 @@ export function scene(c,v,W,H,t,moving,dir,target){
   box(-1,48,114,17,ink);rect(1,63,110,2,light)
   label(b.label||title,X(56),Y(59),X(104),light)
   glow(56+shift,92,18,light+'55')
-  if(season==='winter'){rect(0,-6,112,4,'#eef4ff');for(let i=2;i<110;i+=6)rect(i,-3+(i%12?0:1),2,2,[red,gold,mint,sky][(i/6+Math.floor(t*2))%4|0]);box(48+shift,62,16,7,'#2f8d5a');rect(55+shift,62,2,3,red)}
+  if(season==='winter'){rect(0,-6,112,4,'#eef4ff');box(48+shift,62,16,7,'#2f8d5a');rect(55+shift,62,2,3,red)}
   if(season==='halloween')for(const x of [36,72])box(x+shift,86,10,9,'#f08a2c'),rect(x+4+shift,84,2,3,'#3f7a3a')
  }
  // A house in tile units: roof, front wall with the door, an attached garage.
@@ -460,7 +487,7 @@ export function scene(c,v,W,H,t,moving,dir,target){
   rect(dx+11,front+19,2,2,gold);box(dx-1,front+2,18,5,roof)
   rect(dx+1,up?0:h-2,14,2,b.id===v.home?.place?mint:gold)
   if(dark)glow(dx+8,front+12,20,'#ffd17055')
-  if(season==='winter'){rect(0,tiles-2,w,3,'#eef4ff');for(let i=2;i<w-2;i+=6)rect(i,tiles+1+(i%12?0:1),2,2,[red,gold,mint,sky][(i/6+Math.floor(t*2))%4|0]);if(!up)box(dx+4,h-30,8,6,'#2f8d5a')}
+  if(season==='winter'){rect(0,tiles-2,w,3,'#eef4ff');if(!up)box(dx+4,h-30,8,6,'#2f8d5a')}
   if(season==='halloween'&&!up)box(dx+18<w-10?dx+18:dx-12,h-9,9,8,'#f08a2c')
  }
  // Eight headings. Straight ones use the drawn side and top views; diagonals turn
@@ -643,9 +670,15 @@ export function scene(c,v,W,H,t,moving,dir,target){
  for(const [x,y] of v.player.path||[]){const [u,l]=xy({x,y});rect(u-2,l-2,5,5,gold)}
  const layers=[]
  for(const b of z.blocks||[])if(seen(b.x+b.w/2,b.y+b.h/2,12))layers.push([b.y+(b.h||6),()=>local(b.x,b.y,()=>{
-  const key=b.id+'|'+b.w+'x'+b.h+'|'+dark+'|'+season+'|'+(season==='winter'?Math.floor(t*2)%4:0)+'|'+(b.id===v.home?.place)
+  // Generated IDs repeat across saves. Key the actual appearance instead.
+  const key=[b.kind,b.kind==='story'?b.id:null,b.w,b.h,b.label,b.paint,b.roof,b.face,b.door?.x,b.garage?.x,dark,season,b.id===v.home?.place].join('|')
   if(b.kind==='house')baked('h|'+key,-6,-14,b.w*16+12,b.h*16+24,()=>house(b))
   else baked('b|'+key,-8,-26,(b.w||7)*16+16,(b.h||6)*16+34,()=>building(b))
+  // Animate only the lights. A colour change should not rebake the roof.
+  if(season==='winter'){
+   const y=b.kind==='house'?(b.face==='up'?33:-5):Math.round(-3*b.h/6.25)
+   for(let x=2;x<b.w*16-2;x+=6)rect(x,y,2,2,[red,gold,mint,sky][(Math.floor(x/6)+Math.floor(t*2))%4])
+  }
  },b.w+1,b.h+1)])
  for(const a of z.props||[])if(seen(a.x,a.y,2)&&!hidden(a.x,a.y))layers.push([a.y+.85,()=>local(a.x,a.y,()=>a.kind==='car'?vehicle('car',[1,0],a.color):prop(a.kind,a.kind==='tree'&&season==='winter'&&(a.x*3+a.y)%4===0))])
  // ground decor (not solid): bike racks and the sign on the house for sale
@@ -667,12 +700,13 @@ export function scene(c,v,W,H,t,moving,dir,target){
   if(e.cit&&e.driving){const d=e.path?.length?[e.path[0][0]-e.pos.x,e.path[0][1]-e.pos.y]:[1,0];layers.push([e.pos.y+.3,()=>local(e.pos.x-.5,e.pos.y-.5,()=>vehicle('car',d,e.carColor))]);continue}
  }
  for(const e of v.ents)if((!e.use&&!e.veh&&!e.parked||e.npc||e.cit||e.temp)&&!e.driving&&!hidden(Math.floor(e.pos.x),Math.floor(e.pos.y))){
+  if(!seen(e.pos.x,e.pos.y,2))continue
   const [x,y]=xy(e.pos),me=e.id==='player',walking=me?moving:!!(e.path&&e.path.length)
   layers.push([e.pos.y,()=>{
    if(me&&riding==='car'){local(e.pos.x-.5,e.pos.y-.5,()=>vehicle('car',heading,2));return}
    const cycle=me?riding==='bike':e.bike&&walking&&out
    const facing=me?dir:e.path?.length?face8(e.path[0][0]-e.pos.x,e.path[0][1]-e.pos.y):(e.face??2)
-   portrait(c,e.npc||e.look,x,y+tile*(cycle?.12:.33),k,facing,walking?(Math.floor(t*9)%2?1:-1):0,e.role)
+   portrait(c,e.npc||e.look,x,snap(y+tile*(cycle?.12:.33)),k,facing,walking?(Math.floor(t*9)%2?1:-1):0,e.role)
    if(cycle)local(e.pos.x-.5,e.pos.y-.5,bike)
   }])
  }
@@ -717,7 +751,10 @@ export function scene(c,v,W,H,t,moving,dir,target){
  // where you live: a label over the building, or an arrow at the screen edge pointing to it
  const home=out&&(z.blocks||[]).find(b=>b.id===v.home?.place)
  if(home){
-  const [hx,hy]=xy({x:home.x+home.w/2,y:home.y-.2}),mx=Math.max(54,Math.min(W-54,hx)),my=Math.max(88,Math.min(H-146,hy))
+  const [hx,hy]=xy({x:home.x+home.w/2,y:home.y-.2}),mx=Math.max(54,Math.min(W-54,hx))
+  const pad=v.padArea
+  const bottom=pad&&mx-44<pad.x+pad.s*1.5?pad.y-pad.s*1.5-10:H-146
+  const my=Math.max(88,Math.min(bottom,hy))
   const off=mx!==hx||my!==hy
   c.font='bold 12px monospace';c.textAlign='center'
   const tw=c.measureText('⌂ Home').width+16
