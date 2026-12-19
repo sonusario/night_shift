@@ -1,5 +1,5 @@
 // Offline cache. Bump BUILD on every release; only this app's caches are touched.
-const BUILD='night-shift-secnet-7'
+const BUILD='night-shift-secnet-8'
 const files=['./','./index.html','./style.css','./app.webmanifest','./192.png','./512.png','./maskable.png',
  './client/main.js','./client/art.js','./client/audio.js','./client/controller.js','./client/display.js','./client/system.js','./content/story-text.js','./sim/core.js','./sim/registry.js','./sim/learn.js','./sim/world.js','./sim/net.js','./sim/term.js','./sim/quests.js','./sim/game.js','./sim/gen.js','./sim/people.js','./sim/travel.js','./sim/field.js','./sim/debug.js','./sim/traffic.js',
  './content/index.js','./content/cards.js','./content/cases.js','./content/syllabus.js','./content/threats.js','./content/names.js','./content/duties.js','./content/home-items.js','./content/world.js','./content/story.js','./content/city.js','./content/field.js','./content/tv.js']
