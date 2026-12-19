@@ -1,3 +1,4 @@
+import {visibility} from './audio.js'
 import {controller} from './controller.js'
 import {unlock} from './system.js'
 
@@ -17,7 +18,7 @@ addEventListener('resize',size)
 function clear(){
  ui.held.clear();ui.axes=[0,0];ui.stick=null;pointer=null;last=null;ui.save()
 }
-document.addEventListener('visibilitychange',clear)
+document.addEventListener('visibilitychange',()=>{clear();visibility(document.hidden)})
 addEventListener('pagehide',clear)
 addEventListener('blur',clear)
 addEventListener('keydown',e=>{

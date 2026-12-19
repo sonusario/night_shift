@@ -150,3 +150,86 @@ for(let i=0;i<6000&&!run.view.ending;i++){
 assert.equal(run.page,'ending',JSON.stringify(run.view.tracker[0]))
 assert(run.g.s.flags.certified)
 console.log('ok client objectives through all 46 quests, certification and ending')
+
+// Exercise the tap client separately from the typed objective walkthrough.
+ui.replace(loadGame(),false);frame()
+ui.go('use:home-desk');arrive();tap('back')
+assert.match(ui.message,/no answers/)
+ui.go('use:home-desk');arrive()
+ui.answer(activity().questions[0].answer);frame();tap('back')
+assert.match(ui.message,/Study saved/)
+ui.go('use:lobby-reader');arrive()
+assert(activity()?.questions[0].framing)
+ui.answer(activity().questions[0].answer);frame();tap('next');tap('next')
+ui.key('j');frame();tap('notes');sizes()
+assert(ui.buttons.some(b=>b.id==='visit-lobby-reader'))
+tap('back');assert.equal(ui.page,'journal')
+ui.open('menu');frame();tap('sound');tap('mus-');tap('amb+');tap('sfx-')
+tap('mute')
+const restored=loadGame(files.get(KEY))
+assert.deepEqual(restored.s.settings.mix,{mus:25,amb:75,sfx:50})
+assert(restored.s.settings.mute&&restored.s.notes['lobby-reader'])
+const old=JSON.parse(restored.save())
+old.quests.S01={step:3,done:false,tries:0}
+const migrated=loadGame(JSON.stringify(old))
+assert(migrated.s.flags['badge:soc'])
+assert.equal(loadGame(migrated.save()).s.quests.S01.step,4)
+console.log('ok study exit, journal, sound mixer and pre-badge saves')
+
+for(const client of g.reg.all('client')){
+ ui.replace(loadGame(),false);frame()
+ const contact=ui.g.reg.all('npc').find(n=>n.client===client.id)
+ ui.go('npc:'+contact.id);arrive();frame();arrive()
+ assert.equal(activity()?.kind,'notice',client.id)
+ assert.equal(ui.g.s.visits[client.id],1)
+ tap('next');frame();arrive()
+ assert.equal(activity()?.who,contact.id)
+ tap('next')
+ ui.g.do({t:'clockIn'});ui.g.step(500);frame()
+ const pos=ui.g.ent('player').pos
+ const entry=ui.g.reg.get('zone','city').portals.find(p=>p.to===client.id)
+ assert.equal(pos.y,entry.ty+.5)
+ assert.equal(pos.x,entry.tx+.5)
+}
+console.log('ok all five visitor logs, resumed contact routes and dawn egress')
+
+ui.replace(loadGame(),false);frame()
+ui.g.s.money=50
+for(const zone of ['brightwater-yard','lantern-2'])assert.equal(ui.send('travel',{zone}),false)
+assert.equal(ui.g.s.money,50)
+ui.g.quests.setFlag('badge:lantern');ui.g.quests.setFlag('badge:soc');ui.g.flush()
+ui.g.s.night=5
+ui.go('use:console');arrive();tap('start')
+const settled=[]
+ui.g.on('settled',ev=>settled.push(ev))
+ui.g.step(40);frame()
+const active=ui.g.net.list()[0]
+active.lines.push('Long alert text '.repeat(70))
+tap('alert'+active.id)
+assert.equal(ui.pane,'case')
+for(const [w,h] of [[320,640],[640,360],[390,844]]){
+ frame(w,h)
+ assert(ui.max>0)
+ ui.scrollBy(ui.max);frame(w,h)
+ const last=ui.buttons.find(b=>b.id==='tag3')
+ assert(last.y>=ui.area.top&&last.y+last.h<=ui.area.end)
+ const tab=ui.buttons.find(b=>b.id==='tab-case')
+ assert(tab.y+tab.h<=ui.area.top)
+}
+tap('tag0');assert(ui.g.term.model(active.id).detail.responses)
+tap('resp0');assert.equal(ui.pane,'queue');assert.equal(ui.receipt.id,active.id)
+assert.equal(settled[0].alertType,active.type)
+ui.g.s.shift.dutyAt=0;frame()
+const review=ui.g.net.list().find(a=>a.type==='duty')
+tap('alert'+review.id);tap('flag0');assert.deepEqual(review.flags,[0])
+tap('submit');assert.equal(ui.receipt.id,review.id)
+tap('tab-log');assert.equal(ui.pane,'log')
+tap('tab-queue')
+for(let i=0;i<120&&!ui.g.net.list().length;i++)ui.g.step(.5)
+frame()
+const other=ui.g.net.list()[0]
+other.ttl=ui.g.s.shift.t-other.born+2
+tap('alert'+other.id);ui.g.step(3);frame()
+assert.equal(ui.pane,'queue')
+assert(!ui.buttons.some(b=>b.id==='tag0'))
+console.log('ok bus destinations, long phone alerts, tap responses, duty flags and expiry')

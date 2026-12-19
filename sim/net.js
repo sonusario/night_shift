@@ -41,7 +41,7 @@ export function net(g){
 
  function push(a){
   const s=sh();a.id=String(s.nextId++);a.born=s.t;a.ttl=Math.min(a.ttl*(s.ttl||1),SHIFT-s.t);a.revealed=[];a.tag=null;a.done=null
-  s.alerts[a.id]=a;g.emit('alert',{id:a.id,client:a.client,title:a.title});return a
+  s.alerts[a.id]=a;g.emit('alert',{id:a.id,alertType:a.type,client:a.client,title:a.title});return a
  }
  function render(key,kind,twin){
   const base=g.reg.get(kind,key),tpl=twin?{...base,...base.twin,hidden:{...base.hidden,...base.twin.hidden}}:base
@@ -96,7 +96,7 @@ export function net(g){
    if(outcome==='fix')g.s.rep+=1
    if(outcome==='bad'||outcome==='missed')g.s.trust[a.client]=Math.max(0,g.s.trust[a.client]-R('noiseTrust'))
   }
-  g.emit('settled',{id:a.id,outcome,type:a.type})
+  g.emit('settled',{id:a.id,outcome,alertType:a.type})
  }
 
  g.system('shift',dt=>{
