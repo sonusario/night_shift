@@ -25,6 +25,10 @@ const clientOf={rosa:'harbor',femi:'copperline',hank:'brightwater',mei:'paperkit
 
 export function quests(){
  const main=scenes.filter(s=>s.id[0]==='S').map(sceneQuest)
+ // S01 hands over the staff and SOC badges after the briefing; S02's lobby audit adds server room access
+ // (the cameras, lights and vestibule it recommends appear in content/world.js via requires).
+ main[0].steps.splice(1,0,{do:'grant',flags:['badge:lantern','badge:soc']})
+ main[1].reward.flags=['badge:server']
  // Act checkpoints sit after each act's last scene.
  const lastOf=a=>main.filter(q=>q.act===a).at(-1).id
  const checks=acts.slice(0,4).map((name,a)=>({id:'A'+(a+1),line:'main',after:lastOf(a),act:a,title:`${name} review`,giver:'priya',

@@ -81,8 +81,19 @@ export function scene(c,v,W,H,t,moving,dir,target){
     for(let i=1;i<14;i+=3){rect(i,6+i%4,3,5-i%4,'#354b73');rect(i+1,9,1,1,gold)}
     rect(7,1,1,10,ink);rect(0,12,16,1,accent)
    }else if(x%3===2){rect(3,4,10,1,accent);glow(8,4,12,accent+'3b')}
-  }else if(a==='D'){
+  }else if(a==='D'||a==='E'){
    rect(0,0,16,16,'#253e50');for(let j=0;j<3;j++)rect(3+j*2,3+j*2,10-j*4,2,mint)
+  }else if(a==='S'){
+   rect(0,0,16.1,16.1,'#2b3550');for(let j=0;j<5;j++){rect(1,1+j*3,14,2,'#8a97b4');rect(1,3+j*3,14,1,ink)}
+  }else if(a==='L'){
+   // badge door: red until the player may pass, then green
+   const l=z.locks?.find(l=>l.x===x&&l.y===y),open=l&&v.access?.(l.need)
+   rect(0,0,16.1,16.1,'#1d2b40');rect(2,1,12,14,open?'#2f6d5b':'#6b2f3a');rect(3,2,10,1,'#ffffff30')
+   rect(12,6,3,5,ink);rect(13,7,1,1,open?mint:red)
+  }else if(a==='d'){
+   rect(0,0,16.1,16.1,'#3b4864');rect(0,0,2,16,'#1b2438');rect(14,0,2,16,'#1b2438')
+  }else if(a==='#'&&x&&y&&x!==cols-1&&y!==rows-1){
+   rect(0,0,16.1,16.1,ink);rect(1,0,14,12,wall);rect(1,12,14,3,'#0c1322');rect(2,1,12,2,'#ffffff22')
   }else if(!x||x===cols-1||y===rows-1){
    rect(0,0,16.1,16.1,ink);rect(1,1,14,14,wall);rect(2,2,12,2,'#ffffff2a')
   }else{
@@ -130,6 +141,16 @@ export function scene(c,v,W,H,t,moving,dir,target){
   }else if(a==='tank'||a==='vault'){
    box(0,-8,16,22,'#8bafbf');box(2,-4,12,12,'#25476b');rect(4,1,8,2,a==='tank'?sky:gold);if(a==='vault')rect(7,-2,2,8,gold)
   }else if(a==='sofa'){box(0,-2,16,16,'#9b4855');rect(1,5,14,5,'#e67e6b')}
+  else if(a==='fence'){rect(0,-6,16,1,'#c3ccd6');for(let i=0;i<16;i+=3)rect(i,-8,1,22,'#9aa6b3');for(let j=-4;j<14;j+=3)rect(0,j,16,1,'#6f7b8a')}
+  else if(a==='bollard'){box(5,0,6,14,gold);rect(5,3,6,2,ink)}
+  else if(a==='locker'){box(0,-10,16,24,'#5b6f8f');rect(7,-9,1,22,ink);rect(4,-2,2,1,snow);rect(10,-2,2,1,snow)}
+  else if(a==='generator'||a==='ups'){box(0,-4,16,18,a==='ups'?'#2e3a52':'#4d6b3a');rect(3,0,10,2,a==='ups'?mint:gold);rect(3,5,4,4,ink);if(a==='ups')rect(10,6,2,2,(Math.floor(t*2)%2)?mint:ink)}
+  else if(a==='counter'){box(0,0,16,14,'#5c6f8f');rect(0,0,16,3,'#a9b7c9')}
+  else if(a==='camera'){rect(7,-14,2,8,ink);box(2,-18,12,6,snow);rect(3,-16,3,2,ink);rect(12,-17,1,1,(Math.floor(t*1.5)%2)?red:ink)}
+  else if(a==='reader'){box(5,-6,7,11,'#24314a');rect(6,-4,5,3,'#59708f');rect(8,2,2,2,mint)}
+  else if(a==='sensor'){box(4,-14,8,5,snow);rect(6,-12,4,2,'#ff917466')}
+  else if(a==='clipboard'){box(3,2,10,11,'#c28c4f');rect(5,4,6,7,snow);rect(6,5,4,1,ink);rect(6,7,4,1,ink)}
+  else if(a==='coffee'){box(3,-6,10,18,'#3a3f52');rect(5,-3,6,3,red);rect(6,4,4,4,snow)}
   else{
    box(0,2,16,12,'#835440');rect(1,3,14,6,'#d29563')
    if(a==='table'){rect(3,3,6,5,snow);rect(10,2,3,4,mint)}
@@ -141,12 +162,13 @@ export function scene(c,v,W,H,t,moving,dir,target){
   }
  }
  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)local(x,y,()=>tileArt(x,y,z.map[y][x]))
- if(!out)local(5,4,()=>{rect(0,0,80,64,wall);rect(2,2,76,60,accent+'99');rect(3,3,74,58,wall);rect(5,5,70,54,'#10172938')})
  const xy=pos=>[Math.round(ox+pos.x*tile),Math.round(oy+pos.y*tile)]
  for(const [x,y] of v.player.path||[]){const [u,l]=xy({x,y});rect(u-2,l-2,5,5,gold)}
  const layers=[]
- for(const b of z.blocks||[])layers.push([b.y+6,()=>local(b.x,b.y,()=>building(b))])
+ for(const b of z.blocks||[])layers.push([b.y+(b.h||6),()=>local(b.x,b.y,()=>{c.scale((b.w||7)/7,(b.h||6)/6.25);building(b)})])
  for(const a of z.props||[])layers.push([a.y+.85,()=>local(a.x,a.y,()=>prop(a.kind))])
+ const DEVICES=new Set(['camera','reader','sensor','lamp','clipboard','coffee','fence','bollard','ups','generator','locker'])
+ for(const e of v.ents)if(e.use&&!e.npc&&DEVICES.has(e.look))layers.push([e.pos.y-.15,()=>local(e.pos.x-.5,e.pos.y-.5,()=>prop(e.look))])
  for(const e of v.ents)if(!e.use||e.npc){
   const [x,y]=xy(e.pos)
   layers.push([e.pos.y,()=>portrait(c,e.look,x,y+tile*.33,k,e.use?0:dir,!e.use&&moving?(Math.floor(t*9)%2?1:-1):0)])

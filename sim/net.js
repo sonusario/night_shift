@@ -24,11 +24,15 @@ export function net(g){
  const rnd=()=>{const s=sh();s.rc=(s.rc||0)+1;return rng(hash(s.seed,s.rc))()}
  const note=(text,tone='info',client=null)=>{sh().log.push({t:sh().t,text,tone,client});g.emit('log',{text,tone,client})}
 
+ // Onboarding ramp by shifts worked (policy: rule 'ramp'): fewer campaigns
+ // and alerts, longer timers and fewer tools on a player's first nights.
+ const ramp=()=>R('ramp')(g.s.history.length+1)
  function start(){
-  const seed=hash(g.s.seed,'night',g.s.night),r=rng(seed)
+  const seed=hash(g.s.seed,'night',g.s.night),r=rng(seed),rp=ramp()
   const pool=g.reg.all('campaign').filter(c=>c.act<=act()&&!g.s.flags['beat:'+c.id])
-  const camps=shuffle(r,pool).slice(0,R('campaignsPerNight')(g.s.night,act())).map((c,i)=>({id:c.id,stage:g.s.camp[c.id]?.stage||0,next:20+i*45+r()*30}))
-  g.s.shift={night:g.s.night,seed,t:0,focus:R('focus')+focusBonus(),camps,alerts:{},nextId:1,noiseAt:15+r()*20,dutyAt:g.s.night>=R('dutyFromNight')?120:Infinity,log:[],
+  // the current act's antagonist first, so act finales can always be reached
+  const camps=shuffle(r,pool).sort((a,b)=>b.act-a.act).slice(0,Math.min(rp.camps,R('campaignsPerNight')(g.s.night,act()))).map((c,i)=>({id:c.id,stage:g.s.camp[c.id]?.stage||0,next:20+i*45+r()*30}))
+  g.s.shift={night:g.s.night,seed,t:0,focus:R('focus')+focusBonus(),camps,alerts:{},nextId:1,noiseAt:15+r()*20,noiseLeft:rp.noise,ttl:rp.ttl,tools:rp.tools,dutyAt:rp.duty&&g.s.night>=R('dutyFromNight')?120:Infinity,log:[],
    stats:{fixed:0,weak:0,bad:0,missed:0,impacts:0,tags:0,tagsRight:0,duty:null,noise:0}}
   g.emit('shiftStart',{night:g.s.night,campaigns:camps.map(c=>c.id)})
  }
@@ -36,7 +40,7 @@ export function net(g){
  const names=()=>shiftNames(sh().seed)
 
  function push(a){
-  const s=sh();a.id=String(s.nextId++);a.born=s.t;a.ttl=Math.min(a.ttl,SHIFT-s.t);a.revealed=[];a.tag=null;a.done=null
+  const s=sh();a.id=String(s.nextId++);a.born=s.t;a.ttl=Math.min(a.ttl*(s.ttl||1),SHIFT-s.t);a.revealed=[];a.tag=null;a.done=null
   s.alerts[a.id]=a;g.emit('alert',{id:a.id,client:a.client,title:a.title});return a
  }
  function render(key,kind,twin){
@@ -99,7 +103,7 @@ export function net(g){
   const s=sh();if(!s||g.paused())return
   s.t+=dt*R('shiftMinPerSec')
   for(const c of s.camps)if(s.t>=c.next&&!Object.values(s.alerts).some(a=>a.camp===c.id&&!a.done)){spawnStage(c);c.next=Infinity}
-  if(s.t>=s.noiseAt){spawnNoise();s.noiseAt=s.t+R('noiseGap')+rnd()*R('noiseGap')}
+  if(s.t>=s.noiseAt&&(s.noiseLeft??99)>0){spawnNoise();s.noiseLeft=(s.noiseLeft??99)-1;s.noiseAt=s.t+R('noiseGap')+rnd()*R('noiseGap')}
   if(s.t>=s.dutyAt){spawnDuty();s.dutyAt=Infinity}
   for(const a of Object.values(s.alerts))if(!a.done&&s.t>=a.born+a.ttl){
    if(a.type==='duty')gradeDutyAlert(a,true)
@@ -126,17 +130,19 @@ export function net(g){
  // Terminal-facing actions. Each returns lines of output.
  const get=id=>{const a=sh()?.alerts[id];if(!Object.hasOwn(sh()?.alerts||{},id))throw new UserError('No alert '+id);return a}
  const live=id=>{const a=get(id);if(a.done)throw new UserError(`Alert ${id} is already closed (${a.done}).`);return a}
- return {start,end,
+ return {start,end,ramp,
   list:()=>Object.values(sh()?.alerts||{}).filter(a=>!a.done),
   tool(id,tool){
-   const a=live(id),s=sh();if(!a.hidden?.[tool])throw new UserError(`${tool} finds nothing on ${id}.`)
+   const a=live(id),s=sh();if(s.tools&&!s.tools.includes(tool))throw new UserError(`${tool} is not on your console yet. It unlocks on a later shift.`)
+   if(!a.hidden?.[tool])throw new UserError(`${tool} finds nothing on ${id}.`)
    if(!a.revealed.includes(tool)){if(a.free!==tool&&!(tool==='hash'&&owned('edr'))){if(s.focus<=0)throw new UserError('No focus left tonight.');s.focus--}a.revealed.push(tool)}
    return [a.hidden[tool]]
   },
-  tag(id,text){
+  // typed tags grade Easy when right; a picked choice (pick) grades Good
+  tag(id,text,picked=false){
    const a=live(id);if(a.type==='duty')throw new UserError('Duties are flagged, not tagged.')
    const c=g.reg.get('card',a.card),ok=typedMatch(label(c.concept),text)||typedMatch(c.concept,text)
-   if(a.tag===null){review(g,a.card,ok?4:1);sh().stats.tags++;if(ok)sh().stats.tagsRight++}
+   if(a.tag===null){review(g,a.card,ok?(picked?3:4):1);sh().stats.tags++;if(ok)sh().stats.tagsRight++}
    a.tag=a.tag||ok
    return ok?[`Tagged: ${label(c.concept)}.`]:[`Not quite. This is ${label(c.concept)}: ${c.answer}.`]
   },

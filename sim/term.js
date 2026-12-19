@@ -9,7 +9,7 @@ const clock=t=>{const m=22*60+Math.floor(t);return String(Math.floor(m/60)%24).p
 
 export function terminal(g,net){
  const C={
-  help:{use:'help',does:'List commands',run:()=>Object.entries(C).map(([k,c])=>pad(c.use,26)+c.does)},
+  help:{use:'help',does:'List commands',run:()=>Object.entries(C).filter(([k])=>!g.s.shift?.tools||!['logs','trace','hash'].includes(k)||g.s.shift.tools.includes(k)).map(([k,c])=>pad(c.use,26)+c.does)},
   ls:{use:'ls',does:'Open alerts, most urgent first',run:()=>{
    const s=need();const list=net.list().sort((a,b)=>(a.born+a.ttl)-(b.born+b.ttl))
    if(!list.length)return ['Queue empty. '+clock(s.t)]
@@ -31,6 +31,7 @@ export function terminal(g,net){
   trace:{use:'trace <id>',does:'Trace the source (1 focus)',run:([id])=>net.tool(id,'trace')},
   hash:{use:'hash <id>',does:'Check a file hash (1 focus)',run:([id])=>net.tool(id,'hash')},
   tag:{use:'tag <id> [concept]',does:'Name the attack or event',run:([id,...w])=>w.length?net.tag(id,w.join(' ')):{ask:{kind:'tag',alert:id,options:net.tagChoices(id)}}},
+  pick:{use:'pick <id> <n>',does:'Tag with choice n',run:([id,n])=>{const o=net.tagChoices(id)[+n-1];if(!o)throw new UserError('Pick 1 to 4.');return net.tag(id,o,true)}},
   respond:{use:'respond <id> <n>',does:'Act on a tagged alert',run:([id,n])=>net.respond(id,+n)},
   flag:{use:'flag <id> <n...>',does:'Toggle duty lines',run:([id,...ns])=>net.flag(id,ns.map(Number))},
   submit:{use:'submit <id>',does:'Hand in a duty',run:([id])=>net.submit(id)},
@@ -48,8 +49,29 @@ export function terminal(g,net){
  }
  for(const c of g.reg.all('cmd'))C[c.id]=c
  function need(){if(!g.s.shift)throw new UserError('No shift running. The console opens at 22:00.');return g.s.shift}
+ // Structured view of the same console for tap-first play. Every action is a
+ // command line, so tapping and typing go through one path and the player
+ // sees the command they could have typed.
+ function model(sel){
+  const s=g.s.shift;if(!s)return null
+  const short=id=>g.reg.get('client',id).short
+  const list=net.list().sort((a,b)=>(a.born+a.ttl)-(b.born+b.ttl))
+  const a=list.find(x=>x.id===sel)||list[0]
+  const alerts=list.map(x=>({id:x.id,title:x.title,client:short(x.client),type:x.type,left:Math.max(0,Math.ceil(x.born+x.ttl-s.t)),urgent:x.born+x.ttl-s.t<x.ttl*.3,tag:x.tag,line:'open '+x.id}))
+  let detail=null
+  if(a){
+   detail={id:a.id,title:a.title,client:g.reg.get('client',a.client).name,type:a.type,lines:a.lines,revealed:a.revealed.map(t=>[t,a.hidden[t]])}
+   if(a.type==='duty'){detail.duty=a.items.map((it,i)=>({text:it.text,flagged:a.flags.includes(i),line:`flag ${a.id} ${i+1}`}));detail.submit='submit '+a.id}
+   else{
+    detail.tools=Object.keys(a.hidden).filter(t=>!a.revealed.includes(t)&&(!s.tools||s.tools.includes(t))).map(t=>({label:{logs:'Pull logs',trace:'Trace source',hash:'Check hash'}[t]||t,cost:a.free===t||(t==='hash'&&g.s.controls.includes('edr'))?0:1,line:`${t} ${a.id}`}))
+    if(a.tag===null)detail.tags=net.tagChoices(a.id).map((label,i)=>({label,line:`pick ${a.id} ${i+1}`}))
+    else detail.responses=a.responses.map((r,i)=>({label:r[1],line:`respond ${a.id} ${i+1}`}))
+   }
+  }
+  return {clock:clock(s.t),focus:s.focus,alerts,detail,quick:['ls','clients','status','help'].map(l=>({label:l,line:l}))}
+ }
  return {
-  commands:C,
+  commands:C,model,
   run(line){
    const [name,...args]=line.trim().split(/\s+/),c=C[name?.toLowerCase()]
    if(!name)return []

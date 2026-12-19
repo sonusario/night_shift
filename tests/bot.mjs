@@ -7,10 +7,16 @@ export function bot(g,{untilNextNight=false,acc=1,rand=Math.random,sideQuests=tr
  let steps=0,lastNight=g.s.night
  const tick=()=>{g.step(dt);steps++;if(steps>maxSteps)throw Error('bot ran out of steps at night '+g.s.night+' quest '+JSON.stringify(g.quests.tracker()[0]))}
  const right=()=>rand()<acc
- const walkTo=id=>{
-  const e=g.ent(id);if(!g.do({t:'walkTo',z:e.pos.z,x:e.pos.x,y:e.pos.y}))throw Error('no route to '+id)
-  for(let i=0;i<4000;i++){const p=g.ent('player').pos;if(p.z===e.pos.z&&Math.hypot(p.x-e.pos.x,p.y-e.pos.y)<1)return;if(g.stack.length)return;tick()}
-  throw Error('stuck walking to '+id)
+ const walkTo=(id,signed=false)=>{
+  const e=g.ent(id),near=()=>{const p=g.ent('player');return p.pos.z===e.pos.z&&Math.hypot(p.pos.x-e.pos.x,p.pos.y-e.pos.y)<1.5}
+  let ok=g.do({t:'walkTo',z:e.pos.z,x:e.pos.x,y:e.pos.y})
+  for(let i=0;ok&&i<4000;i++){if(near()||g.stack.length)return;const p=g.ent('player');if(!p.goal&&!p.path?.length){ok=false;break}tick()}
+  if(near())return
+  // a staff door on the way: sign the visitor log in that building, then try again
+  const log=!signed&&Object.keys(g.s.e).find(k=>g.s.e[k].use?.kind==='visitor'&&g.s.e[k].pos.z===e.pos.z)
+  if(!log)throw Error('no route to '+id+' from '+JSON.stringify(g.ent('player').pos))
+  walkTo(log,true);g.do({t:'use',id:log});while(g.stack.length)activity(g.stack.at(-1))
+  return walkTo(id,true)
  }
  const goZone=z=>{const t=g.world.zone(z).portals[0];g.do({t:'walkTo',z,x:t.x+.5,y:t.y-1.5});for(let i=0;i<4000&&g.ent('player').pos.z!==z;i++)tick()}
  function activity(a){

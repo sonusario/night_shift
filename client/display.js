@@ -110,7 +110,7 @@ export function display(ui,c,W,H,time){
  box(0,0,W,H,'#050a15aa');box(x,top,width,bottom-top,bg)
  box(x,top,width,46,slate);box(x,top,width,3,radio?gold:mint)
  const titles={intro:'NIGHT SHIFT   /   01',ending:'DAYBREAK',menu:'LANTERN   /   PAUSE',journal:'Field journal',map:'Lantern City',save:'Save station',reset:'Reset progress?',restore:'Replace progress?',about:'About Night Shift',help:'Field guide',terminal:'SOC   '+clock(v.clock)+'   '+(v.shift?v.shift.open+' open · '+v.focus+' focus':'Standby'),travel:'City bus',shop:'Supply desk   $'+v.money,notice:'Dispatch',dialog:a?.quest?g.reg.get('quest',a.quest)?.title:'Conversation',report:a?.title,ask:a?.title,brief:'Clock in',recovery:'Save recovery'}
- const canClose=!['intro','dialog','ask','report','notice','recovery'].includes(page)
+ const canClose=!['intro','dialog','report','notice','recovery'].includes(page)&&!(page==='ask'&&a.done)
  text(titles[page]||page,L,top+24,radio?gold:mint,16,'left',B-(canClose?60:0),true,true)
  if(canClose)button('back','BACK',x+width-69,top+4,64,40,()=>ui.back())
  const vh=end-start
@@ -191,11 +191,30 @@ export function display(ui,c,W,H,time){
   para('$'+g.reg.rule('travelCost')+' fare  /  '+g.reg.rule('travelMinutes')+' min by day  /  $'+v.money+' available')
   for(const z of a.zones)row(z.id,z.name,()=>{if(!send('travel',{zone:z.id}))ui.notify('Not enough money for the bus',rose)})
   break
- case 'terminal':
+ case 'terminal':{
   if(!v.shift)row('start','Start the night shift at 22:00',()=>send('clockIn'),true)
-  if(a.lines.length===1)para('ls lists alerts. Open one with open 1, then try tag 1 for choices. Type help for commands.',muted,14)
-  for(const line of a.lines)para(line,line.startsWith('>')?mint:line.startsWith('[')?gold:white,14,true)
-  break
+  // Tap-first console: every button runs the command it shows, so typing and tapping teach each other.
+  const m=g.term.model(ui.sel),run=line=>{ui.history.push(line);ui.hist=ui.history.length;send('term',{line})}
+  if(m){
+   cap('QUEUE   '+m.clock+'   FOCUS '+m.focus)
+   if(!m.alerts.length)para('Quiet for now. New alerts land here.',muted,14)
+   for(const al of m.alerts)row('alert'+al.id,'['+al.id+']  '+al.client+'  ·  '+al.left+' min'+(al.tag===true?'  ·  tagged':al.tag===false?'  ·  tag missed':'')+(al.urgent?'  ·  URGENT':'')+'\n'+al.title,()=>{ui.sel=al.id;run(al.line)},al.id===m.detail?.id)
+   const d=m.detail
+   if(d){
+    cap(d.type.toUpperCase()+'  ['+d.id+']  '+d.client)
+    for(const l of d.lines)para(l,white,14,true)
+    for(const [t,l] of d.revealed)para(t+': '+l,gold,14,true)
+    if(d.duty){d.duty.forEach((it,i)=>row('flag'+i,(it.flagged?'⚑ ':'   ')+(i+1)+'. '+it.text,()=>run(it.line),it.flagged));row('submit','Submit duty   ›   '+d.submit,()=>run(d.submit),true)}
+    else{
+     for(const t of d.tools)row('tool'+t.line,t.label+(t.cost?'  ·  1 focus':'  ·  free')+'   ›   '+t.line,()=>run(t.line))
+     if(d.tags){cap('WHAT IS IT?   tap, or type tag '+d.id+' <name>');d.tags.forEach((t,i)=>row('tag'+i,t.label,()=>run(t.line)))}
+     if(d.responses){cap('RESPOND');d.responses.forEach((r,i)=>row('resp'+i,(i+1)+'.  '+r.label,()=>run(r.line)))}
+    }
+   }
+   cap('CONSOLE')
+  }else if(a.lines.length===1)para('Type help for commands. The queue opens at 22:00.',muted,14)
+  for(const line of m?a.lines.slice(-10):a.lines)para(line,line.startsWith('>')?mint:line.startsWith('·')?gold:line.startsWith('[')?gold:white,14,true)
+  break}
  case 'menu':
   cap(v.zone.name+'   /   '+clock(v.clock))
   row('resume','Resume',()=>menu(null),true)
@@ -271,7 +290,7 @@ export function display(ui,c,W,H,time){
  }
  c.restore()
  ui.max=Math.max(0,y+ui.scroll-end+8)
- if(ui.follow){ui.scroll=term&&!v.shift&&a.lines.length===1?0:ui.max;ui.follow=false}
+ if(ui.follow){ui.scroll=term&&(v.shift||a.lines.length===1)?0:ui.max;ui.follow=false}
  ui.scroll=Math.min(ui.max,ui.scroll)
  if(ui.max>0)box(x+width-6,start+vh*ui.scroll/(ui.max+vh),4,vh*vh/(ui.max+vh),mint)
  area=null

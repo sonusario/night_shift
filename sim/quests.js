@@ -7,6 +7,7 @@
 //  ask {links,objs,n,pass} answer n cards       · case {case}   solve a PBQ
 //  exam {exam}           sit an exam           · shift {}      finish a night shift
 //  flag {flag}           wait for a flag       · use {ent}     use an entity
+//  grant {flags}         set flags right away (a badge handed over mid-quest)
 // repeat:true reopens a finished quest at dawn (daily client requests).
 // ask/case/exam start right after the step before them, or when the player
 // uses the step's `at` entity (default: the quest giver).
@@ -43,6 +44,7 @@ export function quests(g,ui){
   const s=cur(q)
   if(s.do==='go'&&g.ent('player').pos.z===s.zone)return advance(q)
   if(s.do==='flag'&&g.s.flags[s.flag])return advance(q)
+  if(s.do==='grant'){for(const f of s.flags)setFlag(f);return advance(q)}
   if(['ask','case','exam'].includes(s.do)&&!s.at)begin(q,s)
  }
  function begin(q,s){

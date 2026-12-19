@@ -21,6 +21,7 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  const s=save?load(save):fresh(seed,reg)
  // JSON encodes the disabled duty timer (Infinity) as null.
  if(s.shift?.dutyAt===null)s.shift.dutyAt=Infinity
+ for(const [k,v] of Object.entries({visits:{},notes:{},coach:{}}))s[k]??=v
  const g=engine(s);g.reg=reg;g.now=now;g.stack=[]
  const top=()=>g.stack.at(-1)
  g.paused=()=>g.stack.some(a=>a.pause)
@@ -32,11 +33,29 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  // --- activities -----------------------------------------------------------
  const ui={
   dialog({who,lines,choices,onDone,quest}){push({kind:'dialog',pause:true,who,name:reg.get('npc',who)?.name||who,lines,i:0,choices,quest,onDone})},
-  ask({title,who,questions,pass=.67,exam=false,quest,onDone,pause=true}){push({kind:'ask',pause,title,who,questions,i:0,results:[],feedback:null,pass,exam,quest,done:false,onDone})},
+  ask({title,who,questions,pass=.67,exam=false,quest,onDone,pause=true,partial=false}){push({kind:'ask',pause,title,who,questions,i:0,results:[],feedback:null,pass,exam,quest,done:false,partial,leavable:true,onDone})},
   notice(text){push({kind:'notice',pause:true,text})}
  }
  const Q=quests(g,ui)
- function openTerminal(){return top()?.kind==='terminal'?top():push({kind:'terminal',pause:false,lines:['Lantern SOC · type help'],input:''})}
+ function openTerminal(){const t=top()?.kind==='terminal'?top():push({kind:'terminal',pause:false,lines:['Lantern SOC · type help'],input:''});t.lines.push(...pending.splice(0));return t}
+ // First-time guidance, once per save, written into the console (and as an event for toasts).
+ const pending=[]
+ function coach(key,text){
+  if(s.coach[key])return;s.coach[key]=true
+  const t=g.stack.find(a=>a.kind==='terminal');(t?t.lines:pending).push('· '+text);g.emit('coach',{key,text})
+ }
+ g.on('shiftStart',()=>{
+  const tools=s.shift.tools||[]
+  coach('shift','Shift is live. Alerts land in the queue. Tap one, or type ls and open <id>.')
+  if(tools.includes('trace'))coach('trace','New tool: trace follows an alert back to its source. Tools cost 1 focus.')
+  if(tools.includes('hash'))coach('hash','New tool: hash checks a file against the threat feed. Duties start tonight too.')
+ })
+ g.on('alert',ev=>{
+  const a=s.shift?.alerts[ev.id];if(!a)return
+  if(a.type==='attack')coach('attack',`[${a.id}] is part of a campaign (${reg.get('campaign',a.camp).actor}). Fix it three times and the campaign ends.`)
+  if(a.type==='duty')coach('duty',`[${a.id}] is a duty: flag every line that breaks the rule, then submit.`)
+ })
+ g.on('settled',()=>coach('settled','Closed. Bad calls and missed alerts move a campaign toward impact; impacts cost client trust.'))
  const termOut=lines=>{const t=g.stack.find(a=>a.kind==='terminal');if(t){t.lines.push(...lines);if(t.lines.length>400)t.lines.splice(0,t.lines.length-400)}}
 
  // --- clock ----------------------------------------------------------------
@@ -64,12 +83,30 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
   else if(kind==='study')study()
   else if(kind==='shop')push({kind:'shop',pause:true,ref:ev.ref,items:shopItems(ev.ref)})
   else if(kind==='bed')sleep()
+  else if(kind==='inspect')inspect(ev.ref)
+  else if(kind==='visitor')signIn(ev.ref)
   else if(kind==='travel')push({kind:'travel',pause:true,zones:reg.all('zone').filter(z=>z.id!=='city').map(z=>({id:z.id,name:z.name}))})
  })
  g.on('idleTalk',ev=>{const n=reg.get('npc',ev.npc);ui.dialog({who:ev.npc,lines:n.idle||[`${n.name} is busy.`]})})
+ // Physical controls in the world. First look asks the control's card (a field
+ // note, +1 rep); afterwards it just describes what the player is looking at.
+ function inspect(ref){
+  const d=entDef(ref),card=reg.cardsBy.concept[d.card]
+  const note=()=>ui.notice(d.note||d.name)
+  if(s.notes[ref]||!card)return note()
+  ui.ask({title:d.name,questions:[question(g,card,'choice',d.note||'')],pass:0,onDone:r=>{s.notes[ref]=true;if(r.ratio>=1)s.rep+=1;g.emit('fieldNote',{id:ref,ok:r.ratio>=1})}})
+ }
+ // Client reception: sign the visitor log for a day badge to the staff side.
+ function signIn(ref){
+  const d=entDef(ref),c=d.client
+  if(s.visits[c]===s.night)return ui.notice('You are signed in for today. Your visitor badge opens the staff doors.')
+  s.visits[c]=s.night;g.emit('signedIn',{client:c})
+  ui.notice(d.note||'You sign the visitor log and clip on a day badge. Staff doors will open for you until tomorrow.')
+ }
+ const entDef=ref=>{for(const z of reg.all('zone'))for(const e of z.ents||[])if(e.id===ref)return e}
  function study(){
   const ids=pickCards(g,{objs:reg.all('objective').map(o=>o.id),n:reg.rule('studyN'),key:'study'+s.night+':'+(s.studied=(s.studied||0)+1)})
-  ui.ask({title:'Study',questions:ids.map(id=>question(g,id)),pass:0,onDone:r=>g.emit('studied',r)})
+  ui.ask({title:'Study',questions:ids.map(id=>question(g,id)),pass:0,partial:true,onDone:r=>g.emit('studied',r)})
  }
  function sleep(){
   if(s.shift)return ui.notice('You are on shift.')
@@ -118,13 +155,15 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
   return ok
  })
  function finishAsk(a){
-  const right=a.results.filter(r=>r.ok).length
-  a.result={right,total:a.questions.length,ratio:right/a.questions.length};a.done=true
+  const right=a.results.filter(r=>r.ok).length,total=a.partial?a.results.length:a.questions.length
+  a.result={right,total,ratio:right/Math.max(1,total)};a.done=true
  }
  g.handle('term',({line})=>{
   const t=top();if(t?.kind!=='terminal')return
   t.lines.push('> '+line)
-  const r=T.run(line)
+  const r=T.run(line),cmd=line.trim().split(/\s+/)[0]
+  if(cmd==='open')coach('open','Read the evidence, then name it: tap a tag, or type tag <id> <name>. Typing it from memory counts for more.')
+  if(cmd==='tag'||cmd==='pick')coach('tag','Now act: tap a response, or type respond <id> <n>.')
   if(Array.isArray(r))t.lines.push(...r)
   else if(r?.clear)t.lines.length=0
   else if(r?.exit)pop()
@@ -132,7 +171,16 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
   else if(r?.ask?.kind==='control')t.lines.push(buy('control:'+r.ask.control)==='asking'?'Configuring…':'Cannot deploy.')
   return r
  })
- g.handle('close',()=>{const a=top();if(a&&a.kind!=='ask')pop()})
+ // close on an ask leaves it: study keeps what was answered, a quest step or
+ // exam is simply not attempted (no score, no retry wait), answers already
+ // given stay graded.
+ g.handle('close',()=>{
+  const a=top();if(!a)return
+  if(a.kind!=='ask')return pop()
+  if(a.done)return pop()
+  if(a.partial&&a.results.length){finishAsk(a);return pop()}
+  g.stack.pop();g.emit('askLeft',{quest:a.quest||null});g.emit('activity',{kind:top()?.kind||null})
+ })
  g.handle('buy',({id})=>buy(id))
  g.handle('travel',({zone})=>{
   if(top()?.kind==='travel')pop()
@@ -155,10 +203,11 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
    ents:Object.entries(s.e).filter(([,e])=>e.pos?.z===z).map(([id,e])=>({id,...e})),
    clock:s.clock.min,night:s.night,act:s.act,money:s.money,rep:s.rep,trust:s.trust,focus:s.shift?.focus??null,
    shift:s.shift?{t:s.shift.t,open:N.list().length}:null,
-   activity:top()||null,tracker:Q.tracker(),nearest:W.nearest(z,p.pos.x,p.pos.y),ending:s.flags.ending||null}
+   activity:top()||null,tracker:Q.tracker(),nearest:W.nearest(z,p.pos.x,p.pos.y),ending:s.flags.ending||null,access:need=>W.access(need)}
  }
  g.save=()=>JSON.stringify(s)
- Object.assign(g,{world:W,net:N,term:T,quests:Q,mastery:o=>mastery(g,o)})
+ Object.assign(g,{ui,world:W,net:N,term:T,quests:Q,mastery:o=>mastery(g,o)})
+ for(const t of ['flag','questDone'])g.on(t,()=>sync(g))
  Q.syncAct()
  g.flush()
  return g
@@ -168,7 +217,7 @@ function fresh(seed,reg){
  const start=reg.rule('start')
  return {v:SAVE_VERSION,seed,nextId:0,e:{player:{pos:{...start,x:start.x+.5,y:start.y+.5},body:{r:.3},name:'You',look:'player'}},
   clock:{min:reg.rule('dayStart')},night:1,act:0,money:0,rep:0,trust:Object.fromEntries(reg.all('client').map(c=>[c.id,70])),
-  seen:{},quests:{},flags:{},camp:{},controls:[],owned:[],exams:[],examTries:{},history:[],shift:null,settings:{}}
+  seen:{},quests:{},flags:{},camp:{},visits:{},notes:{},coach:{},controls:[],owned:[],exams:[],examTries:{},history:[],shift:null,settings:{}}
 }
 export function load(text){
  const s=typeof text==='string'?JSON.parse(text):text
@@ -176,12 +225,20 @@ export function load(text){
  return s
 }
 // Content entities: spawned from zone/npc defs by stable id, removed if their def is gone.
+// Content entities: spawned from zone/npc defs by stable id, removed if their
+// def is gone. `requires` {flags,quests} hides an entity until it holds (a
+// camera installed after the lobby audit). NPC `moves` [{flags,zone,x,y}]
+// relocate them as the story goes on (the last satisfied entry wins).
+export const holds=(s,r)=>!r||((r.flags||[]).every(f=>s.flags[f])&&(r.quests||[]).every(q=>s.quests[q]?.done))
 function sync(g){
- const want={}
- for(const z of g.reg.all('zone'))for(const e of z.ents||[])want['use:'+e.id]={pos:{z:z.id,x:e.x+.5,y:e.y+.5},use:{kind:e.kind,ref:e.id},name:e.name,look:e.look||e.kind}
- for(const n of g.reg.all('npc'))want['npc:'+n.id]={pos:{z:n.zone,x:n.x+.5,y:n.y+.5},npc:n.id,use:{kind:'talk',ref:n.id},name:n.name,look:n.look||n.id}
- for(const id in g.s.e)if((id.startsWith('use:')||id.startsWith('npc:'))&&!want[id])delete g.s.e[id]
- for(const [id,e] of Object.entries(want))g.s.e[id]={...e,...(g.s.e[id]?{pos:g.s.e[id].pos}:{})}
+ const want={},s=g.s
+ for(const z of g.reg.all('zone'))for(const e of z.ents||[])if(holds(s,e.requires))want['use:'+e.id]={pos:{z:z.id,x:e.x+.5,y:e.y+.5},use:{kind:e.kind,ref:e.id},name:e.name,look:e.look||e.kind}
+ for(const n of g.reg.all('npc')){
+  const at=[n,...(n.moves||[]).filter(m=>holds(s,m))].at(-1)
+  want['npc:'+n.id]={pos:{z:at.zone,x:at.x+.5,y:at.y+.5},npc:n.id,use:{kind:'talk',ref:n.id},name:n.name,look:n.look||n.id}
+ }
+ for(const id in s.e)if((id.startsWith('use:')||id.startsWith('npc:'))&&!want[id])delete s.e[id]
+ for(const [id,e] of Object.entries(want))s.e[id]=e
 }
 
 // Study progress from the archived main-branch game (lantern.v2): seen is
