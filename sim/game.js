@@ -27,6 +27,17 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  g.paused=()=>g.stack.some(a=>a.pause)
  sync(g)
  const W=world(g),N=net(g),T=terminal(g,N)
+ // An expired day badge must not strand the player behind a staff gate.
+ function checkExit(){
+  const p=g.ent('player'),pos=p.pos,z=W.zone(pos.z)
+  if(!z.def.client)return
+  const entry=reg.get('zone','city').portals.find(d=>d.to===pos.z)
+  if(!entry||W.path(pos.z,pos.x,pos.y,entry.tx+.5,entry.ty+.5))return
+  Object.assign(pos,{x:entry.tx+.5,y:entry.ty+.5})
+  delete p.path;delete p.goal;delete p.walk
+  g.emit('returnedToLobby',{})
+ }
+ checkExit()
  const push=a=>{g.stack.push(a);g.emit('activity',{kind:a.kind});return a}
  const pop=()=>{const a=g.stack.pop();a?.onDone?.(a.result);g.emit('activity',{kind:top()?.kind||null})}
 
@@ -68,6 +79,7 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  function startShift(){s.clock.min=reg.rule('shiftStart');N.start()}
  g.on('shiftEnd',sum=>{
   s.clock.min=6*60
+  checkExit()
   // dawn closes the console and any tag prompt; paused story activities stay
   g.stack=g.stack.filter(a=>a.pause&&!a.questions?.some(q=>q.kind==='tag'))
   push({kind:'report',pause:true,title:`Night ${sum.night} report`,summary:sum,rows:[
@@ -85,7 +97,7 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
   else if(kind==='bed')sleep()
   else if(kind==='inspect')inspect(ev.ref)
   else if(kind==='visitor')signIn(ev.ref)
-  else if(kind==='travel')push({kind:'travel',pause:true,zones:reg.all('zone').filter(z=>z.id!=='city').map(z=>({id:z.id,name:z.name}))})
+  else if(kind==='travel')push({kind:'travel',pause:true,zones:reg.all('zone').filter(z=>z.portals.some(p=>p.to==='city')).map(z=>({id:z.id,name:z.name}))})
  })
  g.on('idleTalk',ev=>{const n=reg.get('npc',ev.npc);ui.dialog({who:ev.npc,lines:n.idle||[`${n.name} is busy.`]})})
  // Physical controls in the world. First look asks the control's card (a field
@@ -179,18 +191,20 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
   if(a.kind!=='ask')return pop()
   if(a.done)return pop()
   if(a.partial&&a.results.length){finishAsk(a);return pop()}
-  g.stack.pop();g.emit('askLeft',{quest:a.quest||null});g.emit('activity',{kind:top()?.kind||null})
+  g.stack.pop();g.emit('askLeft',{quest:a.quest||null,exam:a.exam,study:a.partial,kind:a.questions[a.i]?.kind,answered:a.results.length});g.emit('activity',{kind:top()?.kind||null})
  })
  g.handle('buy',({id})=>buy(id))
  g.handle('travel',({zone})=>{
   if(top()?.kind==='travel')pop()
-  const z=reg.get('zone',zone),cost=reg.rule('travelCost');if(!z||zone==='city'||s.money<cost)return false
+  const z=reg.get('zone',zone),cost=reg.rule('travelCost')
+  const arrival=reg.get('zone','city').portals.find(p=>p.to===zone)
+  if(!z?.portals.some(p=>p.to==='city')||!arrival||s.money<cost)return false
   s.money-=cost
   if(!s.shift){
    s.clock.min+=reg.rule('travelMinutes')
    if(s.clock.min>=reg.rule('shiftStart'))startShift()
   }
-  const p=g.ent('player'),door=W.zone(zone).portals[0];p.pos={z:zone,x:door?door.x+.5:2.5,y:door?door.y-1.5:2.5};delete p.path;delete p.goal
+  const p=g.ent('player');p.pos={z:zone,x:arrival.tx+.5,y:arrival.ty+.5};delete p.path;delete p.goal;delete p.walk
   g.emit('entered',{id:'player',zone,from:'travel'});return true
  })
  g.handle('sleep',()=>sleep())

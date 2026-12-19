@@ -6,21 +6,43 @@
 // Mechanics never call this; the client feeds it events and the view each frame.
 let A,master,bus={},beds={},music,last={},noiseBuf
 const now=()=>A.currentTime
+export const defaults={amb:50,mus:50,sfx:75}
+const levels={amb:.55,mus:.46,sfx:.78}
+function fade(node,value,ramp=.06){
+ if(node.target===value)return
+ node.target=value
+ node.gain.setTargetAtTime(value,now(),ramp)
+}
+export function mix(settings){
+ if(!A)return
+ fade(master,settings.mute?0:.76)
+ for(const id of Object.keys(levels)){
+  const percent=settings.mix?.[id]??defaults[id]
+  fade(bus[id],levels[id]*percent/100)
+ }
+}
+export function visibility(hidden){
+ if(hidden&&A?.state==='running')A.suspend().catch(()=>{})
+ if(!hidden&&A?.state==='suspended')A.resume().catch(()=>{})
+}
 
 export function unlock(){
  if(!window.AudioContext&&!window.webkitAudioContext)return
  if(!A){
   A=new (window.AudioContext||window.webkitAudioContext)()
-  master=A.createGain();master.gain.value=.8;master.connect(A.destination)
+  // Cap peaks when alerts and a result arrive on the same frame.
+  const limiter=A.createDynamicsCompressor()
+  limiter.threshold.value=-14;limiter.ratio.value=6;limiter.attack.value=.004;limiter.release.value=.18
+  master=A.createGain();master.gain.value=0;master.connect(limiter);limiter.connect(A.destination)
   for(const k of ['amb','mus','sfx']){bus[k]=A.createGain();bus[k].connect(master)}
-  bus.amb.gain.value=.55;bus.mus.gain.value=.35;bus.sfx.gain.value=.9
+  for(const id of Object.keys(bus))bus[id].gain.value=0
   noiseBuf=A.createBuffer(1,A.sampleRate*2,A.sampleRate)
   const d=noiseBuf.getChannelData(0);let b=0
   for(let i=0;i<d.length;i++){const w=Math.random()*2-1;b=(b+.02*w)/1.02;d[i]=b*3.5} // brown-ish
  }
- if(A.state==='suspended')A.resume().catch(()=>{})
+ if(A.state==='suspended'||A.state==='interrupted')A.resume().catch(()=>{})
 }
-export const setMuted=m=>{if(master)master.gain.setTargetAtTime(m?0:.8,now(),.05)}
+
 
 // ---- building blocks ---------------------------------------------------------------------
 function noise(){const n=A.createBufferSource();n.buffer=noiseBuf;n.loop=true;n.start(now(),Math.random()*1.5);return n}
@@ -34,7 +56,7 @@ function tone(f,dur,{type='sine',vol=.15,at=0,to=bus.sfx,attack=.01,bend=0}={}){
 }
 function burst(dur,{f=2000,type='bandpass',q=1,vol=.2,at=0,to=bus.sfx}={}){
  const t=now()+at,n=A.createBufferSource(),x=filt(type,f,q),g=gain()
- n.buffer=noiseBuf;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur)
+ n.buffer=noiseBuf;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+dur)
  n.connect(x);x.connect(g);g.connect(to);n.start(t,Math.random());n.stop(t+dur+.05)
 }
 const chord=(fs,step=.08,o={})=>fs.forEach((f,i)=>tone(f,o.dur||.5,{...o,at:i*step}))
@@ -49,7 +71,7 @@ const BEDS={
  traffic:o=>{const n=noise(),f=filt('lowpass',380);n.connect(f);f.connect(o)},
  wind:o=>{const n=noise(),f=filt('bandpass',600,.4),l=A.createOscillator(),lg=gain(250);l.frequency.value=.08;l.connect(lg);lg.connect(f.frequency);l.start();n.connect(f);f.connect(o)},
  hvac:o=>{const n=noise(),f=filt('lowpass',220),h=A.createOscillator(),hg=gain(.04);h.frequency.value=58;h.connect(hg);hg.connect(o);h.start();n.connect(f);f.connect(o)},
- fans:o=>{const n=noise(),f=filt('bandpass',900,1.2),w=A.createOscillator(),wg=gain(.012);w.frequency.value=2400;w.connect(wg);wg.connect(o);w.start();n.connect(f);f.connect(o)},
+ fans:o=>{const n=noise(),f=filt('bandpass',900,1.2),f2=filt('lowpass',1250);n.connect(f2);f2.connect(o);n.connect(f);f.connect(o)},
  murmur:o=>{const n=noise(),f=filt('bandpass',420,2),l=A.createOscillator(),lg=gain(.4),g2=gain(.6);l.frequency.value=.7;l.connect(lg);lg.connect(g2.gain);l.start();n.connect(f);f.connect(g2);g2.connect(o)},
  pumps:o=>{const s=A.createOscillator(),f=filt('lowpass',160),l=A.createOscillator(),lg=gain(.25),g2=gain(.5);s.type='sawtooth';s.frequency.value=46;l.frequency.value=1.1;l.connect(lg);lg.connect(g2.gain);s.connect(f);f.connect(g2);g2.connect(o);s.start();l.start()},
  hush:o=>{const n=noise(),f=filt('lowpass',140);n.connect(f);f.connect(o)}
@@ -70,8 +92,8 @@ const PLACES={
 }
 const placeOf=z=>z.id==='city'?'city':z.id==='brightwater-yard'?'yard':z.id==='lantern-2'?'soc':z.id==='lantern'?'office':PLACES[z.id]?z.id:'office'
 const DETAILS={
- bird:()=>{const f=2400+Math.random()*1800;for(let i=0;i<2+Math.random()*3;i++)tone(f*(1+Math.random()*.2),.09,{vol:.025,at:i*.11,bend:1.25,to:bus.amb})},
- cricket:()=>{for(let i=0;i<6;i++)tone(4300,.03,{vol:.015,at:i*.06,to:bus.amb,type:'square'})},
+ bird:()=>{const f=1450+Math.random()*750;for(let i=0;i<2+Math.random()*3;i++)tone(f*(1+Math.random()*.2),.09,{vol:.025,at:i*.11,bend:1.25,to:bus.amb})},
+ cricket:()=>{for(let i=0;i<6;i++)tone(2550,.06,{vol:.012,at:i*.06,to:bus.amb,type:'sine'})},
  car:()=>{const t=now(),n=A.createBufferSource(),f=filt('lowpass',300),g=gain();n.buffer=noiseBuf;n.connect(f);f.connect(g);g.connect(bus.amb)
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+1.2);g.gain.linearRampToValueAtTime(0,t+2.6);f.frequency.setValueAtTime(200,t);f.frequency.linearRampToValueAtTime(700,t+1.2);f.frequency.linearRampToValueAtTime(220,t+2.6);n.start(t);n.stop(t+2.7)},
  keys:()=>{for(let i=0;i<3+Math.random()*8;i++)burst(.02,{f:3500,vol:.035,at:i*(.07+Math.random()*.08),to:bus.amb})},
@@ -92,8 +114,8 @@ function musicTick(view,dt){
  music.t-=dt;if(music.t>0)return
  const shift=view.shift,open=shift?.open||0
  if(shift){
-  const beat=Math.max(.32,.6-open*.04),set=NIGHT[music.bar%4]
-  tone(set[0]/2,beat*.9,{type:'triangle',vol:.09,to:bus.mus})
+  const beat=Math.max(.48,.8-open*.05),set=NIGHT[Math.floor(music.bar/4)%4]
+  tone(set[0]*2,beat*1.5,{type:'triangle',vol:.045,to:bus.mus,attack:.06})
   if(music.bar%2===0)tone(set[1+(music.bar>>1)%2]*2,beat*1.6,{vol:.025+open*.004,to:bus.mus,attack:.05})
   if(open>=3)burst(.04,{f:7000,vol:.02,to:bus.mus})
   music.t=beat;music.bar++
@@ -105,23 +127,26 @@ function musicTick(view,dt){
 
 // ---- 3. effects --------------------------------------------------------------------------
 const VOICE={priya:1.05,walt:.75,dana:.9,rosa:1.15,femi:.85,hank:.7,mei:1.25,gloria:1,proctor:.95,nurse:1.2,teller:1.1,player:1}
-function voice(who,n=6){const p=VOICE[who]??1;for(let i=0;i<n;i++)tone((180+Math.random()*90)*p,.06,{type:'square',vol:.03,at:i*.07})}
+function voice(who){
+ const pitch=VOICE[who]??1
+ chord([294*pitch,370*pitch],.072,{dur:.19,type:'triangle',vol:.035,attack:.021})
+}
 const fx={
- click:()=>tone(880,.04,{type:'triangle',vol:.06}),
+ click:()=>tone(620,.09,{type:'sine',vol:.036,bend:.82}),
  key:()=>burst(.018,{f:4200,vol:.06}),
  step:(out)=>burst(.05,{f:out?500:900,q:1.5,vol:out?.08:.06}),
  door:()=>{burst(.2,{f:300,type:'lowpass',vol:.18});tone(140,.12,{type:'triangle',vol:.07,at:.15})},
- granted:()=>chord([1046,1568],.07,{dur:.12,vol:.08,type:'square'}),
- denied:()=>tone(130,.35,{type:'sawtooth',vol:.08}),
- alert:e=>chord(e.type==='attack'?[740,554,740]:e.type==='duty'?[523,659]:[880,988],.09,{dur:.22,vol:.09,type:e.type==='attack'?'square':'sine'}),
- impact:()=>{tone(70,1.2,{type:'sawtooth',vol:.2,bend:.5});burst(.8,{f:200,type:'lowpass',vol:.25})},
+ granted:()=>chord([660,880],.07,{dur:.12,vol:.08,type:'sine'}),
+ denied:()=>tone(130,.35,{type:'triangle',vol:.08}),
+ alert:e=>chord(e.alertType==='attack'?[740,554,740]:e.alertType==='duty'?[523,659]:[880,988],.09,{dur:.22,vol:.075,type:'sine'}),
+ impact:()=>{tone(220,.8,{type:'triangle',vol:.12,bend:.5});burst(.8,{f:200,type:'lowpass',vol:.25})},
  beat:()=>chord([330,494,659,988],.1,{dur:.6,vol:.1}),
- settled:e=>e.outcome==='fix'?chord([659,880],.06,{dur:.25,vol:.08}):e.outcome==='missed'?tone(220,.4,{type:'triangle',vol:.07,bend:.7}):e.outcome==='bad'?tone(180,.4,{type:'sawtooth',vol:.07}):tone(440,.2,{vol:.06}),
+ settled:e=>e.outcome==='fix'?chord([659,880],.06,{dur:.25,vol:.08}):e.outcome==='missed'?tone(220,.4,{type:'triangle',vol:.07,bend:.7}):e.outcome==='bad'?tone(180,.4,{type:'triangle',vol:.07}):tone(440,.2,{vol:.06}),
  answered:e=>e.ok?chord([784,1046],.06,{dur:.25,vol:.08}):tone(196,.3,{type:'triangle',vol:.08,bend:.8}),
  questDone:()=>chord([392,494,587,784],.09,{dur:.7,vol:.09}),
  shiftStart:()=>{chord([220,262,330],.15,{dur:1.2,vol:.08,type:'triangle'});burst(1,{f:1500,q:4,vol:.04})},
  shiftEnd:()=>chord([523,659,784,1046],.18,{dur:1.4,vol:.07}),
- bought:()=>{chord([1318,1568],.05,{dur:.18,vol:.06,type:'square'});burst(.08,{f:6000,vol:.05,at:.1})},
+ bought:()=>{chord([880,1108],.05,{dur:.18,vol:.06,type:'sine'});burst(.08,{f:6000,vol:.05,at:.1})},
  fieldNote:()=>chord([587,880],.08,{dur:.3,vol:.06}),
  signedIn:()=>{for(let i=0;i<5;i++)burst(.06,{f:2200+i*200,q:3,vol:.05,at:i*.07})},
  coach:()=>tone(1175,.18,{vol:.05}),
@@ -141,16 +166,16 @@ export function event(e,ctx={}){
 }
 
 // Called every frame with the current view: ambience, music, footsteps and dialog voices.
-export function frame(view,{dt,moving,muted,activity}){
+export function frame(view,{dt,moving,settings,activity}){
  if(!A)return
- setMuted(muted)
- if(muted)return
+ mix(settings)
+ if(settings.mute)return
  const z=view.zone,place=PLACES[placeOf(z)],day=(view.clock%1440)>=390&&(view.clock%1440)<1140
  // crossfade beds
  for(const id of Object.keys(BEDS)){
   const want=(place.beds[id]||0)*(z.outdoor&&!day&&id==='traffic'?.5:1)
   if(want&&!beds[id])bed(id,BEDS[id])
-  if(beds[id])beds[id].out.gain.setTargetAtTime(want,now(),.6)
+  if(beds[id])fade(beds[id].out,want,.45)
  }
  // sporadic details
  for(const d of place.detail(day)){last[d]=(last[d]??Math.random()*PERIOD[d])-dt;if(last[d]<=0){DETAILS[d]();last[d]=PERIOD[d]*(.5+Math.random())}}

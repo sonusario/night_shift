@@ -1,7 +1,7 @@
 import {createGame,importLegacy} from '../sim/game.js'
 import {packs} from '../content/index.js'
 
-export const KEY='secnet.v1',BUILD='night-shift-secnet-3'
+export const KEY='secnet.v1',BUILD='night-shift-secnet-4'
 export const repo='https://github.com/sonusario/night_shift'
 export const hub='https://sonusario.github.io/'
 export function loadGame(text){
@@ -17,6 +17,14 @@ export function loadGame(text){
    if(!data[k]||typeof data[k]!=='object'||Array.isArray(data[k]))throw Error('Invalid '+k)
   for(const k of ['history','exams','controls','owned'])if(!Array.isArray(data[k]))throw Error('Invalid '+k)
   if(![data.money,data.clock.min,data.rep,data.night,data.act,data.e.player?.pos?.x,data.e.player?.pos?.y].every(Number.isFinite))throw Error('Invalid position or progress')
+  // Secnet 3 inserted an automatic grant after the first briefing. A save
+  // already past that briefing will never run it, so move its cursor once.
+  const first=data.quests.S01
+  if(first?.step>0&&!data.flags['badge:lantern']){
+   first.step++
+   data.flags['badge:lantern']=data.flags['badge:soc']=true
+  }
+  if(data.quests.S02?.done)data.flags['badge:server']=true
   // Static actors and paths changed with the replacement of the prototype maps.
   for(const id of Object.keys(data.e))if(/^(use|npc):/.test(id))delete data.e[id]
   const p=data.e.player
@@ -24,8 +32,9 @@ export function loadGame(text){
  }
  const g=createGame({packs,save:data}),p=g.ent('player').pos,z=g.world.zone(p.z)
  if([-.3,.3].some(dx=>[-.3,.3].some(dy=>z.block(p.x+dx,p.y+dy)))){
-  if(p.z==='city')Object.assign(p,{x:18.5,y:11.5})
-  else Object.assign(p,{x:z.portals[0].x+.5,y:z.portals[0].y-1.5})
+  const entrance=Object.values(g.world.zones).flatMap(zone=>zone.portals).find(portal=>portal.to===p.z)
+  if(!entrance)throw Error('No safe arrival')
+  Object.assign(p,{x:entrance.tx+.5,y:entrance.ty+.5})
  }
  for(const q of g.quests.open())if(!g.quests.cur(q))throw Error('Invalid quest')
  if(g.s.shift){

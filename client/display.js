@@ -1,3 +1,4 @@
+import {defaults} from './audio.js'
 import {scene,portrait} from './art.js'
 import {intro,endings} from '../content/story-text.js'
 import {BUILD,repo,hub,changes,update,download,pickSave,loadGame} from './system.js'
@@ -105,14 +106,27 @@ export function display(ui,c,W,H,time){
  const width=Math.min(W-(side?Math.min(475,W*.49):0),term?1024:750)
  const x=side?0:(W-width)/2,top=radio?Math.max(0,H-380):0
  const bottom=H-(keyboard&&!side?Math.min(222,H*.39):0)
- const start=top+48,end=bottom-(typing?(term?85:45):0)
+ const live=term&&v.shift
+ const start=top+48+(live?44:0),end=bottom-(typing?(term?85:45):0)
  const L=x+16,B=width-32
  box(0,0,W,H,'#050a15aa');box(x,top,width,bottom-top,bg)
  box(x,top,width,46,slate);box(x,top,width,3,radio?gold:mint)
- const titles={intro:'NIGHT SHIFT   /   01',ending:'DAYBREAK',menu:'LANTERN   /   PAUSE',journal:'Field journal',map:'Lantern City',save:'Save station',reset:'Reset progress?',restore:'Replace progress?',about:'About Night Shift',help:'Field guide',terminal:'SOC   '+clock(v.clock)+'   '+(v.shift?v.shift.open+' open · '+v.focus+' focus':'Standby'),travel:'City bus',shop:'Supply desk   $'+v.money,notice:'Dispatch',dialog:a?.quest?g.reg.get('quest',a.quest)?.title:'Conversation',report:a?.title,ask:a?.title,brief:'Clock in',recovery:'Save recovery'}
+ const titles={intro:'NIGHT SHIFT   /   01',ending:'DAYBREAK',menu:'LANTERN   /   PAUSE',notes:'Field notes',sound:'Sound mixer',journal:'Field journal',map:'Lantern City',save:'Save station',reset:'Reset progress?',restore:'Replace progress?',about:'About Night Shift',help:'Field guide',terminal:'SOC   '+clock(v.clock)+'   '+(v.shift?v.shift.open+' open · '+v.focus+' focus':'Standby'),travel:'City bus',shop:'Supply desk   $'+v.money,notice:'Dispatch',dialog:a?.quest?g.reg.get('quest',a.quest)?.title:'Conversation',report:a?.title,ask:a?.title,brief:'Clock in',recovery:'Save recovery'}
  const canClose=!['intro','dialog','report','notice','recovery'].includes(page)&&!(page==='ask'&&a.done)
  text(titles[page]||page,L,top+24,radio?gold:mint,16,'left',B-(canClose?60:0),true,true)
  if(canClose)button('back','BACK',x+width-69,top+4,64,40,()=>ui.back())
+ const model=live?g.term.model(ui.sel):null
+ const incident=model?.alerts.find(al=>al.id===ui.sel)
+ if(live){
+  const tabs=[['queue','Queue '+v.shift.open],['case',incident?'#'+incident.id+' · '+incident.left+'m':'Alert'],['log','Terminal']]
+  const tw=width/3
+  tabs.forEach(([key,name],i)=>button('tab-'+key,name,x+i*tw,48,tw,42,()=>{
+   if(key==='case'&&!incident){
+    if(model.alerts.length)ui.command(model.alerts[0].line,true)
+    else ui.notify('No active alerts')
+   }else ui.consolePane(key)
+  },ui.pane===key?(key==='case'&&incident?.urgent?gold:mint):slate))
+ }
  const vh=end-start
  area=ui.area={top:start,end}
  c.save();c.beginPath();c.rect(x,start,width,vh);c.clip()
@@ -166,6 +180,7 @@ export function display(ui,c,W,H,time){
    next()
   }else{
    cap((a.exam?'EXAM':q.kind.toUpperCase())+'  '+(a.i+1)+' / '+a.questions.length+(q.obj?'    SY0-701 '+q.obj:''))
+   if(q.framing)para(q.framing,muted,15)
    if(q.evidence)para(q.evidence,muted,15,true)
    para(q.prompt,white,17)
    if(q.mode==='select')cap('Select every required action.')
@@ -192,28 +207,51 @@ export function display(ui,c,W,H,time){
   for(const z of a.zones)row(z.id,z.name,()=>{if(!send('travel',{zone:z.id}))ui.notify('Not enough money for the bus',rose)})
   break
  case 'terminal':{
-  if(!v.shift)row('start','Start the night shift at 22:00',()=>send('clockIn'),true)
-  // Tap-first console: every button runs the command it shows, so typing and tapping teach each other.
-  const m=g.term.model(ui.sel),run=line=>{ui.history.push(line);ui.hist=ui.history.length;send('term',{line})}
-  if(m){
-   cap('QUEUE   '+m.clock+'   FOCUS '+m.focus)
-   if(!m.alerts.length)para('Quiet for now. New alerts land here.',muted,14)
-   for(const al of m.alerts)row('alert'+al.id,'['+al.id+']  '+al.client+'  ·  '+al.left+' min'+(al.tag===true?'  ·  tagged':al.tag===false?'  ·  tag missed':'')+(al.urgent?'  ·  URGENT':'')+'\n'+al.title,()=>{ui.sel=al.id;run(al.line)},al.id===m.detail?.id)
-   const d=m.detail
-   if(d){
-    cap(d.type.toUpperCase()+'  ['+d.id+']  '+d.client)
-    for(const l of d.lines)para(l,white,14,true)
-    for(const [t,l] of d.revealed)para(t+': '+l,gold,14,true)
-    if(d.duty){d.duty.forEach((it,i)=>row('flag'+i,(it.flagged?'⚑ ':'   ')+(i+1)+'. '+it.text,()=>run(it.line),it.flagged));row('submit','Submit duty   ›   '+d.submit,()=>run(d.submit),true)}
-    else{
-     for(const t of d.tools)row('tool'+t.line,t.label+(t.cost?'  ·  1 focus':'  ·  free')+'   ›   '+t.line,()=>run(t.line))
-     if(d.tags){cap('WHAT IS IT?   tap, or type tag '+d.id+' <name>');d.tags.forEach((t,i)=>row('tag'+i,t.label,()=>run(t.line)))}
-     if(d.responses){cap('RESPOND');d.responses.forEach((r,i)=>row('resp'+i,(i+1)+'.  '+r.label,()=>run(r.line)))}
+  if(!live)row('start','Start the night shift at 22:00',()=>send('clockIn'),true)
+  const run=line=>ui.command(line,true)
+  if(!live||ui.pane==='log'){
+   if(!live&&a.lines.length===1)para('Type help for commands. The queue opens at 22:00.',muted,14)
+   for(const line of a.lines)para(line,line.startsWith('>')?mint:/^[·\[]/.test(line)?gold:white,14,true)
+  }else if(ui.pane==='case'&&incident){
+   const d=model.detail
+   cap(d.type.toUpperCase()+'  /  '+d.client)
+   para(d.title,gold,17)
+   if(ui.reply?.id===d.id)for(const line of ui.reply.lines)para(line,mint,15)
+   if(d.responses){
+    cap('Choose a response')
+    d.responses.forEach((r,i)=>row('resp'+i,(i+1)+'.  '+r.label,()=>run(r.line)))
+    cap('Evidence')
+   }
+   for(const l of d.lines)para(l,white,14,true)
+   for(const [t,l] of d.revealed)if(!ui.reply?.lines.includes(l))para(t+' · '+l,gold,14,true)
+   if(d.duty){
+    cap(d.duty.filter(it=>it.flagged).length+' flagged  /  '+d.duty.length+' records')
+    d.duty.forEach((it,i)=>row('flag'+i,(it.flagged?'[x] ':'[ ] ')+(i+1)+'. '+it.text,()=>run(it.line),it.flagged))
+    row('submit','Submit duty   ›   '+d.submit,()=>run(d.submit),true)
+   }else{
+    for(const t of d.tools)row('tool'+t.line,t.label+(t.cost?'  ·  1 focus':'  ·  free')+'   ›   '+t.line,()=>run(t.line))
+    if(d.tags){
+     cap('Identify the alert')
+     d.tags.forEach((t,i)=>row('tag'+i,t.label,()=>run(t.line)))
     }
    }
-   cap('CONSOLE')
-  }else if(a.lines.length===1)para('Type help for commands. The queue opens at 22:00.',muted,14)
-  for(const line of m?a.lines.slice(-10):a.lines)para(line,line.startsWith('>')?mint:line.startsWith('·')?gold:line.startsWith('[')?gold:white,14,true)
+  }else{
+   if(ui.receipt){
+    cap('CLOSED   /   #'+ui.receipt.id)
+    para(ui.receipt.lines[0],gold,15)
+    if(ui.receipt.lines.length>1)row('details','Review duty in terminal',()=>ui.consolePane('log'))
+   }
+   if(!model.alerts.length)para('All clear. New alerts appear here.',muted)
+   else{
+    cap('Soonest deadline first')
+    for(const al of model.alerts){
+     const tag=al.tag===null?'':al.tag?'  ·  tagged':'  ·  tag missed'
+     row('alert'+al.id,'['+al.id+']  '+al.client+'  ·  '+al.left+' min'+tag+(al.urgent?'  ·  URGENT':'')+'\n'+al.title,()=>run(al.line),al.id===ui.sel)
+    }
+   }
+   const hint=a.lines.findLast(l=>l.startsWith('· '))
+   if(hint)para(hint.slice(2),muted,14)
+  }
   break}
  case 'menu':
   cap(v.zone.name+'   /   '+clock(v.clock))
@@ -222,11 +260,42 @@ export function display(ui,c,W,H,time){
   row('map','Map  ·  walk to a destination',()=>menu('map'))
   row('help','How to play',()=>menu('help'))
   if(v.ending)row('ending','Replay ending',()=>menu('ending'))
-  row('mute','Sound  ·  '+(g.s.settings.mute?'off':'on'),()=>{g.s.settings.mute=!g.s.settings.mute;ui.save()})
+  row('sound','Sound mixer  ·  '+(g.s.settings.mute?'muted':'on'),()=>menu('sound'))
   row('save','Save  /  import  /  reset',()=>menu('save'))
   row('about','About  /  updates',()=>ui.about())
   break
+ case 'sound':
+  row('mute',g.s.settings.mute?'Unmute audio':'Mute all audio',()=>ui.sound('mute'))
+  for(const [id,name] of Object.entries({sfx:'Effects & voices',mus:'Music',amb:'Ambience'})){
+   const level=g.s.settings.mix?.[id]??defaults[id]
+   y+=10;cap(name+'   '+level+'%')
+   button(id+'-','−',L,y,48,46,()=>ui.sound(id,-25))
+   button(id+'+','+',L+B-48,y,48,46,()=>ui.sound(id,25))
+   const length=(B-116)/4
+   for(let i=0;i<4;i++)box(L+60+length*i,y+15,length-4,15,i*25<level?mint:rim)
+   y+=52
+  }
+  break
+ case 'notes':{
+  const notes=[]
+  for(const z of g.reg.all('zone'))for(const e of z.ents){
+   if(e.kind==='inspect'&&g.s.notes[e.id])notes.push({z,e})
+  }
+  cap(notes.length+' observations   /   Physical security')
+  if(!notes.length)para('Inspect the reader by the lobby gate at Lantern. Finish its question to record your first observation.')
+  for(const {z,e} of notes){
+   const card=g.reg.get('card',g.reg.cardsBy.concept[e.card])
+   para(e.name,gold,18)
+   cap(z.name+'  /  '+(card?.obj||'Fieldwork'))
+   para(e.note)
+   if(card)para(card.concept+' · '+card.answer,muted,14)
+   row('visit-'+e.id,'Return to '+e.name,()=>ui.go('use:'+e.id))
+   y+=12
+  }
+  break
+ }
  case 'journal':
+  row('notes','Field notes  ·  '+Object.values(g.s.notes).filter(Boolean).length+' collected',()=>menu('notes'))
   cap('ACT '+(v.act+1)+'   /   '+Object.keys(g.s.seen).length+' of '+g.reg.all('card').length+' cards seen')
   for(const item of v.tracker)row(item.quest,item.quest+'  '+item.title+'\n'+(item.blocked?'Retake after shift':item.do==='shift'?'Work the shift at Lantern':item.do+'  ·  '+item.where),()=>ui.track(item),item.line==='main')
   cap('CLIENT TRUST')
@@ -251,7 +320,11 @@ export function display(ui,c,W,H,time){
   for(const [i,p] of city.portals.entries()){
    const z=g.reg.get('zone',p.to)
    row(z.id,(i+1)+'  '+z.name,()=>ui.goZone(z.id),z.id===v.zone.id)
-   for(const e of z.ents)row('station'+e.id,'   › '+e.name,()=>ui.go('use:'+e.id))
+   const floors=[z,...z.portals.filter(d=>d.to!=='city').map(d=>g.reg.get('zone',d.to))]
+   for(const floor of floors){
+    if(floor!==z)cap(floor.name)
+    for(const e of floor.ents)if(g.ent('use:'+e.id))row('station'+e.id,'   › '+e.name,()=>ui.go('use:'+e.id))
+   }
   }
   break
  }
@@ -290,7 +363,7 @@ export function display(ui,c,W,H,time){
  }
  c.restore()
  ui.max=Math.max(0,y+ui.scroll-end+8)
- if(ui.follow){ui.scroll=term&&(v.shift||a.lines.length===1)?0:ui.max;ui.follow=false}
+ if(ui.follow){ui.scroll=term&&(live?ui.pane!=='log':a.lines.length===1)?0:ui.max;ui.follow=false}
  ui.scroll=Math.min(ui.max,ui.scroll)
  if(ui.max>0)box(x+width-6,start+vh*ui.scroll/(ui.max+vh),4,vh*vh/(ui.max+vh),mint)
  area=null
@@ -314,7 +387,7 @@ export function display(ui,c,W,H,time){
    })
   }
  }
- toast(top+48)
+ toast(start)
 }
 export function attachServices(ui){
  ui.about=()=>{
