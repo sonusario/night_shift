@@ -57,7 +57,7 @@ export function terminal(g,net){
   const short=id=>g.reg.get('client',id).short
   const list=net.list().sort((a,b)=>(a.born+a.ttl)-(b.born+b.ttl))
   const a=list.find(x=>x.id===sel)||list[0]
-  const alerts=list.map(x=>({id:x.id,title:x.title,client:short(x.client),type:x.type,left:Math.max(0,Math.ceil(x.born+x.ttl-s.t)),urgent:x.born+x.ttl-s.t<x.ttl*.3,tag:x.tag,line:'open '+x.id}))
+  const alerts=list.map(x=>({id:x.id,title:x.title,client:short(x.client),type:x.type,left:Math.max(0,Math.ceil(x.born+x.ttl-s.t)),fraction:(x.born+x.ttl-s.t)/x.ttl,urgent:x.born+x.ttl-s.t<x.ttl*.3,tag:x.tag,line:'open '+x.id}))
   let detail=null
   if(a){
    detail={id:a.id,title:a.title,client:g.reg.get('client',a.client).name,type:a.type,lines:a.lines,revealed:a.revealed.map(t=>[t,a.hidden[t]])}

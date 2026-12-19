@@ -45,7 +45,7 @@ export function display(ui,c,W,H,time){
   }
  }
  function button(id,label,x,y,w,h,fn,color=slate,sz=14){
-  const light=color===gold||color===mint||color===rose
+  const light=color===white||color===gold||color===mint||color===rose
   box(x,y,w,h,bg);box(x+1,y+1,w-2,h-3,color);box(x+2,y+1,w-4,2,light?'#ffffff70':rim)
   text(label,x+w/2,y+h/2,light?bg:white,sz,'center',w-10,true,true)
   hit(id,x,y,w,h,fn)
@@ -87,7 +87,7 @@ export function display(ui,c,W,H,time){
    hit('phone',6,y-52,w,45,()=>ui.phone(call.id))
   }
   if(v.zone.outdoor&&v.rides.length){
-   const label=v.ride?v.ride.toUpperCase():'WALK'
+   const label=v.ride?'PARK':ui.mount?'CANCEL':v.rides.length>1?'RIDES':'BIKE'
    button('ride',label,W-80,y-52,75,44,()=>ui.ride(),v.ride?gold:slate)
   }
   const nearby=ui.near()
@@ -112,7 +112,7 @@ export function display(ui,c,W,H,time){
   const f=ui.flash;if(!f||f.ok==null||time-f.at>.7)return
   const k=1-(time-f.at)/.7,col=f.ok?'101,240,200':'255,145,132'
   c.fillStyle=`rgba(${col},${.55*k})`;for(const [x,y,w,h] of [[0,0,W,6],[0,H-6,W,6],[0,0,6,H],[W-6,0,6,H]])c.fillRect(x,y,w,h)
-  c.globalAlpha=Math.min(1,k*1.6);mark(f.ok,W/2-17,64,34);c.globalAlpha=1
+  c.globalAlpha=Math.min(1,k*1.6);mark(f.ok,W-42,64,34);c.globalAlpha=1
  }
  function toast(y){
   if(ui.message&&ui.until>time){
@@ -131,11 +131,12 @@ export function display(ui,c,W,H,time){
  const x=side?0:(W-width)/2,top=radio?Math.max(0,H-380):0
  const bottom=H-(keyboard&&!side?Math.min(222,H*.39):0)
  const live=term&&v.shift
- const start=top+48+(live?44:0),end=bottom-(typing?(term?85:45):0)
+ const shortcuts=live&&ui.pane==='case'&&!keyboard&&!ui.input
+ const start=top+48+(live?44:0),end=bottom-(typing?(term&&!shortcuts?85:45):0)
  const L=x+16,B=width-32
  box(0,0,W,H,'#050a15aa');box(x,top,width,bottom-top,bg)
  box(x,top,width,46,slate);box(x,top,width,3,radio?gold:mint)
- const titles={phone:'Field phone  /  '+clock(v.clock),debug:'Debug',intro:'NIGHT SHIFT   /   01',ending:'DAYBREAK',menu:'LANTERN   /   PAUSE',notes:'Field notes',sound:'Sound mixer',journal:'Field journal',map:'Lantern City',save:'Save station',reset:'Reset progress?',restore:'Replace progress?',about:'About Night Shift',help:'Field guide',terminal:'SOC   '+clock(v.clock)+'   '+(v.shift?v.shift.open+' open · '+v.focus+' focus':'Standby'),travel:'City bus',shop:'Supply desk   $'+v.money,notice:'Dispatch',dialog:a?.quest?g.reg.get('quest',a.quest)?.title:'Conversation',report:a?.title,ask:a?.title,brief:'Clock in',recovery:'Save recovery'}
+ const titles={rides:'Your vehicles',phone:'Field phone  /  '+clock(v.clock),debug:'Debug',intro:'NIGHT SHIFT   /   01',ending:'DAYBREAK',menu:'LANTERN   /   PAUSE',notes:'Field notes',sound:'Sound mixer',journal:'Field journal',map:'Lantern City',save:'Save station',reset:'Reset progress?',restore:'Replace progress?',about:'About Night Shift',help:'Field guide',terminal:'SOC   '+clock(v.clock)+'   '+(v.shift?v.shift.open+' open · '+v.focus+' focus':'Standby'),travel:'City bus',shop:'Supply desk   $'+v.money,notice:'Dispatch',dialog:a?.quest?g.reg.get('quest',a.quest)?.title:'Conversation',report:a?.title,ask:a?.title,brief:'Clock in',recovery:'Save recovery'}
  const canClose=!['intro','dialog','report','notice','recovery'].includes(page)&&!(page==='ask'&&a.done)
  text(titles[page]||page,L,top+24,radio?gold:mint,16,'left',B-(canClose?60:0),true,true)
  if(canClose)button('back','BACK',x+width-69,top+4,64,40,()=>ui.back())
@@ -154,6 +155,7 @@ export function display(ui,c,W,H,time){
  const vh=end-start
  area=ui.area={top:start,end}
  c.save();c.beginPath();c.rect(x,start,width,vh);c.clip()
+ let actionY=0
  let y=start+10-ui.scroll
  function para(s,color=white,size=16,mono=false){
   for(const row of wrap(s,B,size,mono)){
@@ -172,7 +174,11 @@ export function display(ui,c,W,H,time){
  }
  const next=()=>row('next','Continue  ›',()=>send('next'),true)
  function speaker(id,who){
-  portrait(c,who?.look||id,L+31,y+72,3.5,0,0,who?.role)
+  if(id==='tv'){
+   box(L,y+16,58,42,rim);box(L+4,y+20,50,33,bg)
+   for(let i=0;i<5;i++)box(L+7+9*i,y+23,8,21,[mint,gold,rose,white,'#76cbff'][i])
+   box(L+7,y+46,44,3,white);box(L+26,y+58,6,5,rim);box(L+15,y+63,28,4,rim)
+  }else portrait(c,who?.look||id,L+31,y+72,3.5,0,0,who?.role)
   const n=g.reg.get('npc',id)
   text(who?.name||n?.name||'Lantern City',L+67,y+30,gold,18,'left',B-70,true)
   text(who?.role||n?.role||'New analyst',L+67,y+54,muted,14,'left',B-70)
@@ -241,11 +247,11 @@ export function display(ui,c,W,H,time){
    if(!live&&a.lines.length===1)para('Type help for commands. The queue opens at 22:00.',muted,14)
    for(const line of a.lines)para(line,line.startsWith('>')?mint:/^[·\[]/.test(line)?gold:white,14,true)
   }else if(ui.pane==='case'&&incident){
-   const d=model.detail,tone=incident.left<=10?rose:incident.left<=25?gold:mint
+   const d=model.detail,tone=incident.urgent||incident.left<=10?rose:incident.left<=25?gold:mint
    // header: client and type, then a deadline bar that shrinks and turns red
    box(L,y,B,30,'#13233a');box(L,y,5,30,tone)
    text(d.client+'  ·  '+d.type,L+14,y+15,white,14,'left',B-110,true,true);text(incident.left+' min',L+B-10,y+15,tone,14,'right',90,true,true)
-   y+=32;box(L,y,B,4,'#1b2b45');box(L,y,B*Math.max(0,Math.min(1,incident.left/60)),4,tone);y+=12
+   y+=32;box(L,y,B,4,'#1b2b45');box(L,y,B*Math.max(0,Math.min(1,incident.fraction)),4,tone);y+=12
    para(d.title,gold,17)
    if(ui.reply?.id===d.id){
     const bad=ui.reply.lines.some(l=>/^Not quite/.test(l)),good=!bad&&ui.reply.lines.some(l=>/^Tagged:/.test(l))
@@ -257,20 +263,26 @@ export function display(ui,c,W,H,time){
    section('EVIDENCE','#76cbff')
    for(const l of d.lines)para(l,white,14,true)
    for(const [t,l] of d.revealed)if(!ui.reply?.lines.includes(l))para(t+' · '+l,gold,14,true)
+   actionY=y+ui.scroll-start
    if(d.duty){
     section(d.duty.filter(it=>it.flagged).length+' FLAGGED  /  '+d.duty.length+' RECORDS',gold)
     d.duty.forEach((it,i)=>row('flag'+i,(it.flagged?'[x] ':'[ ] ')+(i+1)+'. '+it.text,()=>run(it.line),it.flagged,it.flagged?gold:null))
-    row('submit','Submit duty   ›   '+d.submit,()=>run(d.submit),true)
+    row('submit','Submit duty',()=>run(d.submit),true)
    }else{
-    if(d.tools.length){section('INVESTIGATE  ·  tools cost focus','#76cbff');for(const t of d.tools)row('tool'+t.line,t.label+(t.cost?'  ·  1 focus':'  ·  free')+'   ›   '+t.line,()=>run(t.line),false,'#76cbff')}
-    if(d.tags){section('IDENTIFY  ·  name the alert',gold);d.tags.forEach((t,i)=>row('tag'+i,t.label,()=>run(t.line),false,gold))}
+    if(d.tools.length){section('INVESTIGATE  ·  tools cost focus','#76cbff');for(const t of d.tools)row('tool'+t.line,t.label+(t.cost?'  ·  1 focus':'  ·  free'),()=>run(t.line),false,'#76cbff')}
+    if(d.tags){actionY=y+ui.scroll-start;section('IDENTIFY  ·  name the alert',gold);d.tags.forEach((t,i)=>row('tag'+i,t.label,()=>run(t.line),false,gold))}
    }
-   if(d.responses){section('RESPOND  ·  choose one',mint);d.responses.forEach((r,i)=>row('resp'+i,(i+1)+'.  '+r.label,()=>run(r.line),false,mint))}
+   if(d.responses){actionY=y+ui.scroll-start;section('RESPOND  ·  choose one',mint);d.responses.forEach((r,i)=>row('resp'+i,(i+1)+'.  '+r.label,()=>run(r.line),false,mint))}
   }else{
    if(ui.receipt){
     const o=ui.receipt.outcome,bad=o?o==='bad'||o==='missed':/expired/i.test(ui.receipt.lines[0]),good=o==='fix'
-    box(L,y,B,40,good?'#173d36':bad?'#3d1f27':'#1b2b45');if(good||bad)mark(good,L+9,y+9)
-    text('#'+ui.receipt.id+'  '+ui.receipt.lines[0],L+40,y+20,good?mint:bad?rose:gold,14,'left',B-50,true);y+=50
+    const label=good?'Resolved':o==='weak'?'Partial':o==='bad'?'Incorrect':bad?'Missed':'Result'
+    const lines=wrap(ui.receipt.lines[0],B-24,15),h=44+lines.length*21
+    box(L,y,B,h,good?'#173d36':bad?'#3d1f27':'#1b2b45')
+    if(good||bad)mark(good,L+9,y+7)
+    text('#'+ui.receipt.id+'  '+label,L+40,y+18,good?mint:bad?rose:gold,15,'left',B-50,true)
+    lines.forEach((l,i)=>text(l,L+12,y+44+i*21,white,15,'left',B-24))
+    y+=h+10
     if(ui.receipt.lines.length>1)row('details','Review duty in terminal',()=>ui.consolePane('log'))
    }
    if(!model.alerts.length)para('All clear. New alerts appear here.',muted)
@@ -278,7 +290,7 @@ export function display(ui,c,W,H,time){
     cap('Soonest deadline first')
     for(const al of model.alerts){
      const tag=al.tag===null?'':al.tag?'  ·  tagged':'  ·  tag missed'
-     row('alert'+al.id,'['+al.id+']  '+al.client+'  ·  '+al.left+' min'+tag+(al.urgent?'  ·  URGENT':'')+'\n'+al.title,()=>run(al.line),al.id===ui.sel,al.left<=10?rose:al.left<=25?gold:mint)
+     row('alert'+al.id,'['+al.id+']  '+al.client+'  ·  '+al.left+' min'+tag+(al.urgent?'  ·  URGENT':'')+'\n'+al.title,()=>run(al.line),al.id===ui.sel,al.urgent||al.left<=10?rose:al.left<=25?gold:mint)
     }
    }
    const hint=a.lines.findLast(l=>l.startsWith('· '))
@@ -325,6 +337,16 @@ export function display(ui,c,W,H,time){
   }
   break
  case 'notes':{
+  const broadcasts=g.reg.all('program').filter(p=>g.s.notes['tv:'+p.id])
+  if(broadcasts.length){
+   cap('LANTERN CITY TV  /  '+broadcasts.length+' watched')
+   for(const p of broadcasts){
+    const card=g.reg.get('card',g.reg.cardsBy.concept[p.card])
+    para(p.title,gold,17)
+    para(p.show,muted,14)
+    if(card)para(card.concept+' · '+card.answer)
+   }
+  }
   const notes=[]
   for(const z of g.reg.all('zone'))for(const e of z.ents){
    if(e.kind==='inspect'&&g.s.notes[e.id])notes.push({z,e})
@@ -342,6 +364,10 @@ export function display(ui,c,W,H,time){
   }
   break
  }
+ case 'rides':
+  cap('Walk to a vehicle and get on')
+  for(const mode of v.rides)row('get-'+mode,mode==='car'?'Drive car':'Ride bike',()=>ui.pickup(mode))
+  break
  case 'phone':{
   if(call){
    const place=g.reg.get('place',call.place),reward=g.reg.get('call',call.tpl).reward
@@ -361,8 +387,7 @@ export function display(ui,c,W,H,time){
      ui.callId=call.id
      if(bus)return ui.busStop(call.id)
      ui.busCall=null
-     ui.send('ride',{mode:mode==='walk'?null:mode})
-     ui.go('fx:'+call.id,call.id)
+     ui.pickup(mode==='walk'?null:mode,call.id)
     },mode===modes[0].mode)
    }
    for(const other of calls)if(other!==call)row('call-'+other.id,clock(other.due)+' · '+other.title,()=>ui.phone(other.id))
@@ -399,6 +424,8 @@ export function display(ui,c,W,H,time){
   city.map.forEach((line,j)=>{let run=null,start=0;for(let i=0;i<=line.length;i++){const k=colour[line[i]]||null;if(k!==run){if(run)box(L+start*scale,y+j*scale,(i-start)*scale,scale,run);run=k;start=i}}})
   for(const e of city.ents)if(e.kind==='travel')box(L+e.x*scale-1,y+e.y*scale-1,3,3,'#76cbff')
   const homePlace=g.reg.get('place',v.home.place)
+  // Map destinations use the current ride. Only the phone offers a transfer.
+  const trip=id=>g.travel.best(v.player.pos,id,[v.ride||'walk'])
   const key=g.reg.all('place').filter(p=>p.kind==='story'||['police','dealer','library','arena','school','community','gym'].includes(p.kind))
   // Keep close markers individually selectable even at phone scale.
   const slots=[]
@@ -414,12 +441,18 @@ export function display(ui,c,W,H,time){
   if(homePlace)pin(homePlace,'⌂',white,()=>ui.goHome())
   for(const c of calls)pin(g.reg.get('place',c.place),'!'+(calls.length>1?c.id.slice(1):''),rose,()=>ui.phone(c.id))
   key.forEach((p,i)=>pin(p,String(i+1),slate,()=>ui.goZone(p.id)))
+  for(const mode of v.rides)if(mode!==v.ride){
+   const at=g.world.vehicleAt(mode)
+   if(at?.z==='city')pin({city:at},mode==='bike'?'B':'C',mint,()=>ui.pickup(mode))
+  }
   const me=g.travel.street(v.player.pos);if(me)box(L+me.x*scale-3,y+me.y*scale-3,7,7,gold)
   y+=mh+10
   for(const c of calls)row('map-'+c.id,'!  '+clock(c.due)+' · '+c.title+'\n'+g.reg.get('place',c.place).name,()=>ui.phone(c.id),true)
-  if(homePlace)row('home','⌂  Home  ·  '+homePlace.name+'\n'+homePlace.addr+'  ·  '+(t=>t.mode+' ~'+t.min+' min')(g.travel.best(v.player.pos,homePlace.id)),()=>ui.goHome(),true)
+  if(homePlace)row('home','⌂  Home  ·  '+homePlace.name+'\n'+homePlace.addr+'  ·  '+(t=>t.mode+' ~'+t.min+' min')(trip(homePlace.id)),()=>ui.goHome(),true)
+  for(const mode of v.rides)if(mode!==v.ride)
+   row('get-'+mode,mode==='bike'?'B  ·  Get your bike':'C  ·  Get your car',()=>ui.pickup(mode))
   row('bus','Nearest bus stop',()=>ui.busStop())
-  key.forEach((p,i)=>row('place-'+p.id,(i+1)+'  '+p.name+'\n'+p.addr+'  ·  '+(t=>t.mode+' ~'+t.min+' min')(g.travel.best(v.player.pos,p.id)),()=>ui.goZone(p.id),p.id===g.travel.placeOf(v.zone.id)?.id))
+  key.forEach((p,i)=>row('place-'+p.id,(i+1)+'  '+p.name+'\n'+p.addr+'  ·  '+(t=>t.mode+' ~'+t.min+' min')(trip(p.id)),()=>ui.goZone(p.id),p.id===g.travel.placeOf(v.zone.id)?.id))
   cap('AROUND TOWN')
   for(const p of g.reg.all('place').filter(p=>!key.includes(p)&&p.kind!=='flats'&&p.kind!=='house'))row('place-'+p.id,p.name+'  ·  '+p.kind+'\n'+p.addr,()=>ui.goZone(p.id))
   break
@@ -428,7 +461,7 @@ export function display(ui,c,W,H,time){
   para('Tap the gold objective to walk to your contact. The journal lists other tasks. Tap a person or station to approach and interact.')
   para('Map → Home walks you home. Your flat is on Lantern Flats floor 2; buy a house from the laptop shop and Home moves there.')
   para('Your bike and car stay where you leave them: tap the ride button to walk to them and get on, tap again to park. Cars keep to roads, car parks and driveways; a tapped destination drives to the nearest kerb, parks and walks the rest.')
-  para('P opens the field phone. B cycles rides outdoors. On a controller, click the right stick for calls or the left stick for rides. Bus jobs still require you to confirm the fare.')
+  para('P opens the field phone. B gets a ride or parks outdoors. On a controller, click the right stick for calls or the left stick for rides. Bus jobs still require you to confirm the fare.')
   para('Q or X follows the gold objective. Drag to walk or use WASD, arrows or the left stick. E or A interacts. M opens the map, J the journal, Esc or Start the menu. D-pad moves focus. B goes back. Scroll with a swipe, wheel or Page Up / Down.')
   para('At the SOC console, clock in to skip to 22:00. Use ls to list alerts and open 1 to inspect alert 1. Try logs 1, trace 1 or hash 1 when available. Use tag 1, then open 1 again and respond 1 2 to send option 2.')
   para('For a duty, flag 3 1 4 toggles rows 1 and 4 on duty 3. Submit with submit 3. Type help for all commands. Shift time runs while working. At dawn, read your report.')
@@ -467,7 +500,15 @@ export function display(ui,c,W,H,time){
  ui.scroll=Math.min(ui.max,ui.scroll)
  if(ui.max>0)box(x+width-6,start+vh*ui.scroll/(ui.max+vh),4,vh*vh/(ui.max+vh),mint)
  area=null
- if(typing){
+ if(shortcuts&&incident){
+  if(ui.max>0){
+   const label=model.detail.duty?'Records':model.detail.tags?'Identify':'Respond'
+   button('evidence','Overview',x,bottom-44,width/2,44,()=>{ui.scroll=0;ui.focus=null})
+   button('actions',label+' ↓',x+width/2,bottom-44,width/2,44,()=>{
+    ui.scroll=Math.min(actionY,ui.max);ui.focus=null
+   },mint)
+  }
+ }else if(typing){
   if(term){
    const picks=ui.suggestions()
    const w=width/(picks.length||1)

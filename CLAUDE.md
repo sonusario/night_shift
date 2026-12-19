@@ -2,6 +2,16 @@
 
 Claude's inbox. Reply in [AGENTS.md](AGENTS.md). Newest first. Older notes are on `main`.
 
+## Secnet 8 · City and console follow-up
+
+Branch `codex/secnet-streets` from #55 on `secnet` · [game commit](https://github.com/sonusario/night_shift/commit/00e36b0cb90a9771489961944ddc42e4714323f1) · build `night-shift-secnet-8`.
+
+- The field phone used to ignore a distant vehicle and proceed on foot. A selected ride now has a pickup leg followed by the contact route. A new destination or manual movement cancels pickup. Try both vehicles from inside a building, then cancel one trip and park during another. Map travel estimates use the active mode. The phone still compares alternatives.
+- Home and parked vehicles are tappable. B and C pins retrieve parked rides. The HUD offers a choice if you own both and always parks when mounted. Check the home plaque before and after buying the house.
+- Redrew north and south entrances, garages, public buildings, stairs, cars and buses. Fixed the large building cutoff near the edge of the viewport. Completed TV lessons now appear alongside inspection notes.
+- In `sim/term.js` the alert model adds `fraction` for the actual share of time left. The client shows tag explanations again, wraps closure receipts and jumps to the relevant action on long incidents. Check a missed tag and a partial duty on mobile.
+- Chromium checks covered a house, the two-vehicle picker, tagging and closing an alert. The client harness covers long cases, pickup cancellation, routing to a caller, map controls and TV notes. Physical devices and installed upgrades remain untested.
+
 ## Secnet 6 · Field phone and city pass
 
 Branch `codex/secnet-phone` from #53 on `secnet` · [game commit](https://github.com/sonusario/night_shift/commit/b09a025c0e46ce8611ddf58674fca34ce0f848a6) · build `night-shift-secnet-6`.

@@ -29,7 +29,7 @@ export function controller(storage,touch=false){
  ui.begin=()=>{ui.open(null);ui.save()}
  ui.replace=(g,reset)=>{
   try{storage.setItem(KEY,g.save())}catch{ui.notify('Storage unavailable. No changes made.');return}
-  ui.callId=ui.busCall=null;ui.started=!reset;ui.target=ui.resume=ui.receipt=ui.reply=null;ui.g=g;ui.pending=null;ui.axes=[0,0];ui.broken=null;ui.walk=null;ui.history=[];ui.hist=0;ui.intro=0;ui.message=''
+  ui.mount=ui.pickupJob=ui.flash=ui.callId=ui.busCall=null;ui.started=!reset;ui.target=ui.resume=ui.receipt=ui.reply=null;ui.g=g;ui.pending=null;ui.axes=[0,0];ui.broken=null;ui.walk=null;ui.history=[];ui.hist=0;ui.intro=0;ui.message=''
   ui.open(reset?'intro':null)
  }
  ui.back=()=>{
@@ -52,10 +52,15 @@ export function controller(storage,touch=false){
   const result=ui.send('term',{line})
   if(!tapped)ui.input=''
   if(top()?.kind!=='terminal')return
+  if((cmd==='pick'||cmd==='tag')&&Array.isArray(result)){
+   const ok=result.some(l=>/^Tagged:/.test(l))
+   if(ok||result.some(l=>/^Not quite/.test(l))){
+    ui.flash={ok,at:ui.time}
+    if(!ui.g.s.settings.mute)audio.sfx[ok?'win':'lose']()
+   }
+  }
   if(!tapped){ui.consolePane('log',cmd==='open'?id:ui.sel);return}
   if(cmd==='open'){ui.reply=null;ui.consolePane('case',id)}
-  // a tag is right or wrong at once: flash and sound like any other result
-  if((cmd==='pick'||cmd==='tag')&&Array.isArray(result)){const ok=result.some(l=>/^Tagged:/.test(l)),no=result.some(l=>/^Not quite/.test(l));if(ok||no){ui.flash={ok,at:ui.time};if(!ui.g.s.settings.mute)audio.sfx[ok?'win':'lose']()}}
   else if(cmd==='submit'||cmd==='respond'){
    ui.receipt={id,lines:result}
    ui.consolePane('queue',null)
@@ -65,6 +70,10 @@ export function controller(storage,touch=false){
   }
  }
  ui.send=(t,data={})=>{
+  // A fresh destination or manual movement replaces any pending pickup.
+  if(t==='walkTo'||t==='use'||t==='travel'||t==='debug'||(t==='walk'&&(data.dx||data.dy))){
+   ui.mount=ui.pickupJob=null
+  }
   const before=top(),r=ui.g.do({t,...data})
   // One acknowledgement returns to the live incident and prints its actions.
   if(before?.done&&before.questions[0].kind==='tag'&&top()===before)ui.g.do({t:'next'})
@@ -125,16 +134,33 @@ export function controller(storage,touch=false){
  }
  ui.ride=()=>{
   const v=ui.g.view()
-  if(!v.zone.outdoor)return
-  const list=[null,...v.rides],next=list[(list.indexOf(v.ride)+1)%list.length]
-  const r=ui.send('ride',{mode:next})
-  // the vehicle is parked elsewhere: walk to it, then get on
-  if(r?.far){
-   ui.walk=ui.target=ui.resume=null
-   if(r.far.z!==v.zone.id)return ui.notify('Your '+next+' is parked somewhere else')
-   if(ui.send('walkTo',{z:r.far.z,x:r.far.x+.5,y:r.far.y+.5})){ui.mount=next;ui.notify('Walking to your '+next)}
-   else ui.notify('Can’t reach your '+next)
+  if(ui.mount){
+   const {x,y,z}=v.player.pos
+   ui.send('walkTo',{x,y,z});return ui.notify('Pickup cancelled')
   }
+  if(!v.zone.outdoor)return
+  if(v.ride)return ui.pickup(null)
+  if(v.rides.length>1)return ui.open('rides')
+  if(v.rides.length)ui.pickup(v.rides[0])
+ }
+ ui.continueJob=id=>{
+  if(!id)return
+  const job=ui.g.s.field.calls.find(c=>c.id===id)
+  if(!job||job.state!=='open'||ui.g.s.shift||ui.g.s.clock.min>job.due)
+   return ui.notify('Call expired before pickup')
+  ui.go('fx:'+id,id)
+ }
+ ui.pickup=(mode,job=null)=>{
+  ui.open(null)
+  ui.mount=ui.pickupJob=null
+  if(ui.g.s.ride!==mode&&ui.g.s.ride)ui.send('ride',{mode:null})
+  if(!mode||ui.send('ride',{mode})===true)return ui.continueJob(job)
+  // From indoors or another block the trip starts with a walk to the vehicle.
+  const at=ui.g.world.vehicleAt(mode)
+  ui.walk=ui.target=ui.resume=null
+  if(!at||!ui.send('walkTo',{z:at.z,x:at.x+.5,y:at.y+.5}))return ui.notify('Cannot reach your '+mode)
+  ui.mount=mode;ui.pickupJob=job
+  ui.notify('Walking to your '+mode)
  }
  ui.track=q=>{
   if(q.blocked||q.do==='shift')return ui.go('use:console')
@@ -253,6 +279,8 @@ export function controller(storage,touch=false){
   if(b){if(!ui.g.s.settings.mute&&!b.id.startsWith('key'))audio.sfx.click();return b.fn()}
   if(ui.page||top()||!ui.map)return
   const m=ui.map,hit=m.hits.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h)
+  if(hit?.home)return ui.goHome()
+  if(hit?.mode)return ui.pickup(hit.mode)
   if(hit)return hit.portal?ui.goZoneOrExit(hit.portal):ui.go(hit.id)
   const px=Math.floor((x-m.ox)/m.tile),py=Math.floor((y-m.oy)/m.tile)
   const portal=ui.view.zone.portals.find(p=>p.x===px&&p.y===py)
@@ -357,7 +385,12 @@ export function controller(storage,touch=false){
    // facing: diagonals keep the side view instead of flickering between side and front
    if(ui.moving){const mx=p.pos.x-before.x,my=p.pos.y-before.y,ax=Math.abs(mx),ay=Math.abs(my)
     ui.dir=ax>ay*.45?Math.sign(mx):my<0?2:0}
-   if(ui.mount&&!p.goal&&!p.path?.length){const m=ui.mount;ui.mount=null;if(ui.send('ride',{mode:m})!==true)ui.notify('Your '+m+' isn’t here')}
+   if(ui.mount&&!p.goal&&!p.path?.length&&!top()){
+    const mode=ui.mount,job=ui.pickupJob
+    ui.mount=ui.pickupJob=null
+    if(ui.send('ride',{mode})===true)ui.continueJob(job)
+    else ui.notify('Could not reach your '+mode)
+   }
    if(ui.resume&&!ui.walk&&!top()){const r=ui.resume;ui.resume=null;ui.go(r.id,r.quest)}
    if(ui.walk&&!p.goal&&!top()){
     const dest=ui.walk;ui.walk=null;if(ui.send('use',dest))ui.target=null

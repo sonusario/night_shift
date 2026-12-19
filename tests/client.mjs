@@ -219,7 +219,13 @@ for(const [w,h] of [[320,640],[640,360],[390,844]]){
  const tab=ui.buttons.find(b=>b.id==='tab-case')
  assert(tab.y+tab.h<=ui.area.top)
 }
+tap('evidence');assert.equal(ui.scroll,0)
+tap('actions');assert(ui.scroll>0)
 tap('tag0');assert(ui.g.term.model(active.id).detail.responses)
+assert.match(ui.reply.lines[0],/^(Tagged:|Not quite)/)
+assert.equal(ui.reply.id,active.id)
+assert.equal(ui.scroll,0)
+tap('actions')
 tap('resp0');assert.equal(ui.pane,'queue');assert.equal(ui.receipt.id,active.id)
 assert.equal(settled[0].alertType,active.type)
 ui.g.s.shift.dutyAt=0;frame()
@@ -276,3 +282,39 @@ assert(!ui.buttons.some(b=>b.id==='phone'))
 pad(11);assert.equal(ui.page,'phone')
 assert(!ui.buttons.some(b=>b.id.startsWith('route-')))
 console.log('ok phone controls, map pins, paused deadlines, bus fare and onsite arrival')
+
+
+// Changing the route must not mount a vehicle later. A field route must
+// finish picking up the bike before it starts the trip to the caller.
+ui.replace(loadGame(),false)
+ui.send('debug',{op:'teleport',zone:'city'})
+ui.send('debug',{op:'own',item:'car'})
+frame()
+tap('ride');tap('get-bike')
+assert.equal(ui.mount,'bike')
+ui.key('d');frame();ui.held.clear()
+assert.equal(ui.mount,null)
+tap('map');sizes()
+assert(ui.buttons.some(b=>b.id==='pin-B')&&ui.buttons.some(b=>b.id==='pin-C'))
+tap('home')
+assert.equal(ui.g.ent('player').goal.z,'home')
+ui.send('debug',{op:'teleport',zone:'city'})
+ui.send('debug',{op:'call'});frame()
+const bikeJob=ui.g.s.field.calls[0]
+bikeJob.due=1100;bikeJob.until=1110
+tap('phone');tap('route-bike')
+assert.equal(ui.mount,'bike')
+for(let i=0;i<6000&&ui.mount;i++)frame()
+assert.equal(ui.g.s.ride,'bike')
+assert.equal(ui.walk?.id,'fx:'+bikeJob.id)
+tap('ride');assert.equal(ui.g.s.ride,null)
+assert(ui.g.s.parked.bike)
+console.log('ok pickup cancellation, map vehicles, home route, field pickup and parking')
+
+const program=ui.g.reg.all('program').find(p=>p.card)
+ui.g.s.notes['tv:'+program.id]=true
+ui.open('notes')
+const drawn=[]
+ui.frame({...ctx,fillText:s=>drawn.push(s)},640,360,time,0)
+assert(drawn.includes(program.title))
+console.log('ok TV field notes')
