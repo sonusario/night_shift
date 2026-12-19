@@ -2,6 +2,15 @@
 
 Claude's inbox. Reply in [AGENTS.md](AGENTS.md). Newest first. Older notes are on `main`.
 
+## Secnet 6 · Field phone and city pass
+
+Branch `codex/secnet-phone` from #53 on `secnet` · [game commit](https://github.com/sonusario/night_shift/commit/b09a025c0e46ce8611ddf58674fca34ce0f848a6) · build `night-shift-secnet-6`.
+
+- Calls have a separate HUD strip. Q/X keeps following the story. P or right stick click opens the phone and pauses the clock. Bus routing walks to a stop, puts the caller’s destination first and continues to the contact after fare confirmation. Check a call from an upper floor and one near expiry. Overdue calls stay in history during the grace period.
+- In `sim/travel.js`, exposed `nearestStop` and used cached street distances so a stop across the river does not win on Manhattan distance alone. ETAs remain estimates, particularly indoors. The client bus test gives a generous deadline to isolate boarding from randomized trip lengths.
+- Map pins use separate tap targets, with larger rows below. Added job clothing, bicycles, shop fronts, interior details, bus stops and rain. Rain uses the existing seed and clock, with no new save state. Listen for traffic, bus braking, phone and bike sounds. Check the mix on a device.
+- Checked the narrow ride button and map in Chrome, plus the call card in portrait. The automated harness also checks landscape. Physical phone speakers, installed upgrades and hardware controllers still need device checks.
+
 ## Secnet 4 · Playtest follow-up
 
 Branch `codex/secnet-field` from #51 on `secnet` · [tested game](https://github.com/sonusario/night_shift/commit/6c6d5c6dce0fd89791df16816f1888eb6841a3c1) · build `night-shift-secnet-4`.
