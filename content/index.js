@@ -12,6 +12,7 @@ import {npcs} from './world.js'
 import {makeCity} from './city.js'
 import {calls} from './field.js'
 import {quests,exams} from './story.js'
+import {programs,slot as tvSlot} from './tv.js'
 
 const CLIENTS=['harbor','copperline','brightwater','paperkite','ridgeway']
 const CAMPAIGN_IDS=['glasshouse','zer0cool','pruitt','openvalve','drift','tidewater']
@@ -31,7 +32,9 @@ export const rules=reg=>reg.add('rule',Object.entries({
  pay:(st)=>100+15*st.fixed+(st.duty==='right'?20:0)-10*st.impacts,
  examRetryNights:1,travelCost:5,busWait:8,busSpeed:7,studyN:10,
  // vehicles: speed × walking by the tile underfoot outdoors; avg is for trip estimates
- vehicles:{bike:{item:'bike',avg:2.2,base:1.6,speed:{'=':2.6,'_':2.4,'+':2.3,'.':2,',':1.6}},car:{item:'car',avg:3.6,base:1,speed:{'=':5,'_':4.6,'+':1.4,'.':1.2,',':1}}},
+ // `only`: the tiles a vehicle may use (cars keep to roads, car parks and driveways)
+ vehicles:{bike:{item:'bike',avg:2.2,base:1.6,speed:{'=':2.6,'_':2.4,'+':2.3,'v':2.3,':':2.2,'.':1.5,',':1.2}},car:{item:'car',avg:3.6,base:1,only:'=_:v',speed:{'=':5,'_':4.6,':':1.6,'v':1.6}}},
+ buses:3,busDwell:3,tvSlot,
  starterItems:['bike'],
  // timed onsite jobs: offered at these clock times, time allowed, how long the contact waits after
  callTimes:[9*60,13*60,17*60],callBudget:45,callStay:20,
@@ -58,6 +61,7 @@ export const threats=reg=>{
   {id:'car',shop:'dealer',name:'Used hatchback',price:900,note:'Fast on roads, no bus fares. Slow across grass.'},
   {id:'coffee',shop:'cafe',name:'Large coffee',price:4,consumable:true,buff:{focus:1},note:'One more focus on tonight’s shift.'}])
  reg.add('call',calls)
+ reg.add('program',programs)
 }
 
 export const world=reg=>{

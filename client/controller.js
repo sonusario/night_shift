@@ -1,6 +1,7 @@
 import {display,attachServices} from './display.js'
 import {loadGame,KEY} from './system.js'
 import * as audio from './audio.js'
+import {seasonOf} from './art.js'
 
 export function controller(storage,touch=false){
  let saved,game,broken
@@ -11,6 +12,10 @@ export function controller(storage,touch=false){
  const top=()=>ui.g.stack.at(-1)
  const typing=()=>!ui.page&&(top()?.kind==='terminal'||(top()?.kind==='ask'&&!top().feedback&&!top().done&&top().questions[top().i].mode==='typed'))
  ui.notify=(message,tone='#ffd27c')=>{ui.message=message;ui.tone=tone;ui.until=ui.time+2.6}
+ // A clear win or loss: green tick or red cross, a frame flash and a matching sound.
+ ui.outcome=(ok,message)=>{ui.flash={ok,at:ui.time};if(message)ui.notify((ok?'✓  ':'✕  ')+message,ok?'#65f0c8':'#ff9184')}
+ // the real calendar picks decorations; ?season=winter|halloween|spring|none overrides
+ ui.season=(()=>{const q=typeof location!=='undefined'&&new URLSearchParams(location.search).get('season');return q?q==='none'?null:q:seasonOf()})()
  ui.resetView=()=>{
   ui.focus=null;ui.scroll=ui.max=0;ui.area=null;ui.buttons=[];ui.selected.clear();ui.input='';ui.symbols=false
   ui.stick=null;ui.held.clear();ui.follow=top()?.kind==='terminal'
@@ -49,6 +54,8 @@ export function controller(storage,touch=false){
   if(top()?.kind!=='terminal')return
   if(!tapped){ui.consolePane('log',cmd==='open'?id:ui.sel);return}
   if(cmd==='open'){ui.reply=null;ui.consolePane('case',id)}
+  // a tag is right or wrong at once: flash and sound like any other result
+  if((cmd==='pick'||cmd==='tag')&&Array.isArray(result)){const ok=result.some(l=>/^Tagged:/.test(l)),no=result.some(l=>/^Not quite/.test(l));if(ok||no){ui.flash={ok,at:ui.time};if(!ui.g.s.settings.mute)audio.sfx[ok?'win':'lose']()}}
   else if(cmd==='submit'||cmd==='respond'){
    ui.receipt={id,lines:result}
    ui.consolePane('queue',null)
@@ -98,6 +105,8 @@ export function controller(storage,touch=false){
   ui.open(null);ui.walk=ui.target=ui.resume=null
   ui.send('walkTo',{z:id,x:door.tx+.5,y:door.ty+.5})
  }
+ // home follows the housing you have: the flat, or your house once bought
+ ui.goHome=()=>ui.goZone(ui.g.home().zone)
  ui.phone=id=>{
   ui.callId=id
   ui.open('phone')
@@ -118,7 +127,14 @@ export function controller(storage,touch=false){
   const v=ui.g.view()
   if(!v.zone.outdoor)return
   const list=[null,...v.rides],next=list[(list.indexOf(v.ride)+1)%list.length]
-  ui.send('ride',{mode:next})
+  const r=ui.send('ride',{mode:next})
+  // the vehicle is parked elsewhere: walk to it, then get on
+  if(r?.far){
+   ui.walk=ui.target=ui.resume=null
+   if(r.far.z!==v.zone.id)return ui.notify('Your '+next+' is parked somewhere else')
+   if(ui.send('walkTo',{z:r.far.z,x:r.far.x+.5,y:r.far.y+.5})){ui.mount=next;ui.notify('Walking to your '+next)}
+   else ui.notify('Can’t reach your '+next)
+  }
  }
  ui.track=q=>{
   if(q.blocked||q.do==='shift')return ui.go('use:console')
@@ -264,19 +280,21 @@ export function controller(storage,touch=false){
    audio.event(e,{muted:ui.g.s.settings.mute,exam:top()?.exam})
    switch(e.type){
    case 'alert':if(top()?.kind!=='terminal')ui.notify('['+e.id+'] '+e.title);break
-   case 'impact':ui.notify('Impact at '+e.client+'  ·  trust fell','#ff9184');break
-   case 'beat':ui.notify('Campaign stopped  ·  '+e.camp,'#65f0c8');break
-   case 'questDone':ui.notify('Complete  /  '+ui.g.reg.get('quest',e.quest).title,'#65f0c8');break
+   case 'impact':ui.outcome(false,'Impact at '+e.client+'  ·  trust fell');break
+   case 'beat':ui.outcome(true,'Campaign stopped  ·  '+e.camp);break
+   case 'questDone':ui.outcome(true,'Complete  /  '+ui.g.reg.get('quest',e.quest).title);break
    case 'stepFailed':
-    if(ui.g.reg.get('quest',e.quest)?.steps[e.step]?.do!=='exam')ui.notify('Try again with your contact')
+    if(ui.g.reg.get('quest',e.quest)?.steps[e.step]?.do!=='exam')ui.outcome(false,'Try again with your contact')
     break
-   case 'examDone':ui.notify('Score '+e.score+(e.pass?'  ·  Passed':'  ·  Retry after shift'));break
+   case 'examDone':ui.outcome(e.pass,'Score '+e.score+(e.pass?'  ·  Passed':'  ·  Retry after shift'));break
    case 'ending':ui.open('ending');ui.save();break
    case 'shiftStart':
     ui.receipt=ui.reply=null;ui.consolePane('queue',null)
     if(!top())ui.notify('Shift live  ·  use the SOC console')
     break
    case 'settled':
+    ui.flash={ok:e.outcome==='fix'?true:e.outcome==='weak'?null:false,at:ui.time}
+    if(ui.receipt&&String(ui.receipt.id)===String(e.id))ui.receipt.outcome=e.outcome
     if(e.id===ui.sel&&ui.pane==='case'&&e.outcome==='missed'){
      ui.receipt={id:e.id,lines:['Time expired. Review the next alert.']}
      ui.consolePane('queue',null)
@@ -306,14 +324,18 @@ export function controller(storage,touch=false){
     break
    case 'signedIn':ui.notify('Visitor badge issued','#65f0c8');break
    case 'fieldNote':ui.notify(e.ok?'Field note added  ·  +1 rep':'Field note added','#65f0c8');break
-   case 'bought':ui.notify('Purchase complete');break
+   case 'bought':ui.outcome(true,'Purchase complete');break
    case 'call':ui.callId=e.id;break
-   case 'callDone':ui.notify(e.ok?'Job done  ·  $'+(e.reward?.money||0):'Job finished  ·  no fee this time',e.ok?'#65f0c8':'#ff9184');break
-   case 'callMissed':ui.notify(e.late?'Too late for that job':'A timed job expired','#ff9184');break
-   case 'traced':ui.notify('Source located  ·  '+e.place,'#65f0c8');break
-   case 'seized':ui.notify(e.caught?'Machine seized  ·  attacker caught':'Machine seized','#65f0c8');break
-   case 'seizeFailed':ui.notify('Evidence would not hold up  ·  try again','#ff9184');break
-   case 'warrant':ui.notify('Warrant granted until tomorrow night','#65f0c8');break
+   case 'callDone':ui.outcome(e.ok,e.ok?'Job done  ·  $'+(e.reward?.money||0):'Job finished  ·  no fee this time');break
+   case 'callMissed':ui.outcome(false,e.late?'Too late for that job':'A timed job expired');break
+   case 'traced':ui.outcome(true,'Source located  ·  '+e.place);break
+   case 'seized':ui.outcome(true,e.caught?'Machine seized  ·  attacker caught':'Machine seized');break
+   case 'seizeFailed':ui.outcome(false,'Evidence would not hold up  ·  try again');break
+   case 'warrant':ui.outcome(true,'Warrant granted until tomorrow night');break
+   case 'answered':ui.flash={ok:e.ok,at:ui.time};break
+   case 'buyFailed':ui.outcome(false,'Not quite  ·  nothing charged');break
+   case 'offroad':ui.notify('Cars stay on roads, car parks and driveways. Tap the ride button to park.');break
+   case 'ride':if(e.parked)ui.notify((e.parked==='bike'?'Bike':'Car')+' parked here');break
    case 'rode':ui.notify('Bus  ·  '+e.min+' min');break
    }
   }
@@ -332,7 +354,10 @@ export function controller(storage,touch=false){
    }
    ui.g.step(dt)
    ui.moving=before.x!==p.pos.x||before.y!==p.pos.y
-   if(ui.moving)ui.dir=Math.abs(before.x-p.pos.x)>Math.abs(before.y-p.pos.y)?Math.sign(p.pos.x-before.x):p.pos.y<before.y?2:0
+   // facing: diagonals keep the side view instead of flickering between side and front
+   if(ui.moving){const mx=p.pos.x-before.x,my=p.pos.y-before.y,ax=Math.abs(mx),ay=Math.abs(my)
+    ui.dir=ax>ay*.45?Math.sign(mx):my<0?2:0}
+   if(ui.mount&&!p.goal&&!p.path?.length){const m=ui.mount;ui.mount=null;if(ui.send('ride',{mode:m})!==true)ui.notify('Your '+m+' isn’t here')}
    if(ui.resume&&!ui.walk&&!top()){const r=ui.resume;ui.resume=null;ui.go(r.id,r.quest)}
    if(ui.walk&&!p.goal&&!top()){
     const dest=ui.walk;ui.walk=null;if(ui.send('use',dest))ui.target=null
@@ -345,6 +370,7 @@ export function controller(storage,touch=false){
   // Repeatable showers across the city, independent of the simulation RNG.
   v.rain=v.zone.outdoor&&(Number(ui.g.s.seed)%5+v.night+Math.floor(v.clock/150))%5===0
   for(const e of v.ents)if(e.cit)e.role=ui.g.reg.get('cit',e.cit)?.role
+  v.season=ui.season;v.zoneName=id=>ui.g.reg.get('zone',id)?.name
   audio.frame(ui.view,{dt,moving:ui.moving&&!ui.page,settings:ui.g.s.settings,activity:top()})
   display(ui,ctx,W,H,time)
  }

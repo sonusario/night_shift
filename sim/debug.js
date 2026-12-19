@@ -24,10 +24,11 @@ export function debug(g,{N,Q,sync,people,W,T}){
   time({min}){if(s.shift)return false;s.clock.min=Math.max(0,Math.min(reg.rule('shiftStart')-1,min));people.update(true);return true},
   money({add}){s.money=Math.max(0,s.money+add);return true},
   shift({start}){if(start&&!s.shift){s.clock.min=reg.rule('shiftStart');N.start();return true}if(!start&&s.shift){N.end();return true}return false},
-  own({item}){if(!s.owned.includes(item))s.owned.push(item);return true},
+  own({item}){if(!s.owned.includes(item)){s.owned.push(item);g.emit('bought',{id:'item:'+item})}return true},
   teleport({zone}){
    const z=W.zone(zone),p=g.ent('player'),door=reg.get('zone','city').portals.find(d=>d.to===zone),at=door?{x:door.tx,y:door.ty}:z.portals[0]?{x:z.portals[0].tx,y:z.portals[0].ty}:null
    if(!at)return false
+   if(s.ride)W.park('player',p)
    if(zone==='city'){const pl=reg.get('place','lantern');p.pos={z:'city',x:pl.city.x+.5,y:pl.city.y+.5}}
    else p.pos={z:zone,x:at.x+.5,y:at.y+.5}
    delete p.path;delete p.goal;delete p.walk;g.emit('entered',{id:'player',zone:p.pos.z,from:'debug'});return true

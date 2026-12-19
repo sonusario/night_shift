@@ -200,7 +200,7 @@ export const PEOPLE={
 }
 
 // ---- plans → zones and NPCs (content/city.js places them in the generated city) ----------
-export const PROPS={k:'desk',r:'rack',b:'books',p:'plant',m:'med',v:'vault',t:'tank',s:'sofa',T:'table',c:'console',n:'screen',x:'box',l:'lamp',B:'bed',a:'laptop',F:'fence',o:'bollard',K:'locker',g:'generator',u:'ups',q:'counter',C:'car',P:'pc',Y:'shelf',W:'bench',R:'cell'}
+export const PROPS={k:'desk',r:'rack',b:'books',p:'plant',m:'med',v:'vault',t:'tank',s:'sofa',T:'table',c:'console',n:'screen',x:'box',l:'lamp',B:'bed',a:'laptop',F:'fence',o:'bollard',K:'locker',g:'generator',u:'ups',q:'counter',C:'car',P:'pc',Y:'shelf',W:'bench',R:'cell',M:'treadmill',J:'weights',V:'tv',N:'board'}
 export function build(f){
  const rows=f.plan.map(r=>[...r]),w=rows[0].length,props=[],locks=[],marks={},doors={D:[],E:[],S:[],U:[],H:[]}
  let li=0

@@ -99,6 +99,10 @@ Then Claude reviews against this list and the owner plays.
 
 sonus played secnet-2: no back button at study desks, no audio, console too much on mobile and from night 1, buildings made no sense, physical security missing, walking through NPCs. Claude's PR covers all of it, including first versions in Codex's files (see AGENTS.md). `client/audio.js` is procedural WebAudio (ambience per place, day/night music that follows the queue, event and input effects, NPC voice blips); no files, no licences.
 
+## City life pass (secnet-7)
+
+sonus played secnet-6: hidden stairs, home hard to find, SOC console layout, unclear success/failure, diagonal visuals, pixel look, shortest-not-fastest paths, nobody drives, bumped people stay displaced, houses like flats, no parking/racks/front walks, no seasonal decor, no books or TV, few communal places. Covered in one pass: houses with garages (mostly locked, one for sale becomes the player's house and the new home target), schools, gyms, a community centre and an arena; parking lots, bike racks, driveways and front walks; A* over per-mode tile costs (cars only on `=_:v`); parked vehicles you walk back to; driving citizens and looping buses (`sim/traffic.js`); TV programs in `content/tv.js`; seasonal decor from the real date; dithered shading; a Home pin and row on the map; a tick/cross outcome flash with matching sounds.
+
 ## Open
 
 - Balance (gaps, TTLs, pay, prices) is first-guess policy in `content/index.js`. Tune from play.

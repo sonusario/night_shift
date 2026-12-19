@@ -7,6 +7,9 @@
 //
 // Citizens are not saved: their position is a function of the seed and the
 // clock, so a reload puts everyone where their day says they should be.
+// Drivers (`car`) walk to their car, drive, park near where they are going and
+// walk in; their parked cars are entities 'car:<id>'. Someone the player has
+// bumped out of their spot goes back to it once the player has moved on.
 // Entity id 'cit:<id>'; they walk the same world (portals, locks they hold keys
 // for) using the shared movement system.
 
@@ -19,11 +22,11 @@ export function people(g,W){
  function target(c){const h=hour();for(const sl of c.slots||[])if(inSlot(sl,h)&&holds(sl.when))return sl.at;return c.home}
  const key=t=>t.zone+':'+t.x+':'+t.y
  function spawn(){
-  for(const id in g.s.e)if(id.startsWith('cit:'))delete g.s.e[id]
+  for(const id in g.s.e)if(id.startsWith('cit:')||id.startsWith('car:'))delete g.s.e[id]
   for(const c of reg.all('cit')){
    if(gone(c))continue
    const t=target(c)
-   g.s.e['cit:'+c.id]={pos:{z:t.zone,x:t.x+.5,y:t.y+.5},body:{r:.28},cit:c.id,name:c.name,look:c.look,use:{kind:'chat',ref:c.id},speed:c.speed||.7,bike:!!c.bike,aim:key(t)}
+   g.s.e['cit:'+c.id]={pos:{z:t.zone,x:t.x+.5,y:t.y+.5},body:{r:.28},cit:c.id,name:c.name,look:c.look,use:{kind:'chat',ref:c.id},speed:c.speed||.7,bike:!!c.bike,car:!!c.car,carColor:c.carColor,aim:key(t),spot:{z:t.zone,x:t.x+.5,y:t.y+.5}}
   }
  }
  let last=null
@@ -36,10 +39,22 @@ export function people(g,W){
    if(gone(c)){g.kill(id);continue}
    const t=target(c),k=key(t)
    if(e.aim===k)continue
-   e.aim=k;e.goal={z:t.zone,x:t.x+.5,y:t.y+.5};W.plan(id)
+   e.aim=k;e.spot={z:t.zone,x:t.x+.5,y:t.y+.5};e.goal={...e.spot};W.plan(id)
   }
  }
- g.system('people',()=>{if(!g.stack.length)update()})
+ // back to their spot once the player is a few steps away
+ let settle=0
+ function resettle(dt){
+  if((settle-=dt)>0)return;settle=.5
+  const P=g.ent('player').pos
+  for(const [id,e] of g.q('cit','pos')){
+   if(e.goal||e.path?.length||!e.spot||e.spot.z!==e.pos.z)continue
+   if(Math.hypot(e.pos.x-e.spot.x,e.pos.y-e.spot.y)<.2)continue
+   if(P.z===e.pos.z&&Math.hypot(P.x-e.pos.x,P.y-e.pos.y)<2.5)continue
+   e.goal={...e.spot};W.plan(id)
+  }
+ }
+ g.system('people',dt=>{if(!g.stack.length){update();resettle(dt)}})
  // What a citizen says depends on what their day looks like right now.
  function talk(id){
   const c=reg.get('cit',id),h=hour(),t=target(c),at=t===c.home?'home':(c.slots.find(sl=>sl.at===t&&inSlot(sl,h))?.when?'out':t.zone===c.slots[0]?.at.zone&&c.work?'work':'out')

@@ -27,7 +27,7 @@ console.log('ok world connectivity, solid props, story coverage and offline mani
 
 const noop=()=>{}
 const ctx={fillRect:noop,fillText:noop,strokeRect:noop,beginPath:noop,rect:noop,clip:noop,save:noop,restore:noop,translate:noop,scale:noop,
- measureText:s=>({width:s.length*8}),createRadialGradient:()=>({addColorStop:noop})}
+ measureText:s=>({width:s.length*8}),createRadialGradient:()=>({addColorStop:noop}),moveTo:noop,lineTo:noop,stroke:noop,arc:noop,fill:noop}
 const files=new Map(),store={getItem:key=>files.get(key),setItem:(k,v)=>files.set(k,v)}
 const ui=controller(store,true)
 let time=0
@@ -253,7 +253,8 @@ for(const [w,h] of [[320,568],[640,360],[390,844]]){
  assert(phone.x+phone.w<=ride.x&&ride.y+ride.h<=button('use').y)
  assert(button('objective')&&ride.h>=44&&phone.h>=44)
 }
-tap('ride');assert.equal(ui.g.s.ride,'bike')
+// the bike is parked at home: the ride button walks you to it, then you get on
+tap('ride');assert.equal(ui.mount,'bike');for(let i=0;i<6000&&ui.mount;i++)frame();assert.equal(ui.g.s.ride,'bike')
 pad(10);assert.equal(ui.g.s.ride,null)
 tap('map');sizes()
 const pins=ui.buttons.filter(b=>b.id.startsWith('pin-'))

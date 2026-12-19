@@ -1,7 +1,7 @@
 import {createGame,importLegacy} from '../sim/game.js'
 import {packs} from '../content/index.js'
 
-export const KEY='secnet.v1',BUILD='night-shift-secnet-6'
+export const KEY='secnet.v1',BUILD='night-shift-secnet-7'
 export const repo='https://github.com/sonusario/night_shift'
 export const hub='https://sonusario.github.io/'
 export function loadGame(text){
