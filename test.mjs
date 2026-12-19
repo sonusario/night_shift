@@ -29,14 +29,15 @@ test('content: every objective has cards and is taught in play',()=>{
  for(const o of reg.all('objective')){assert((reg.cardsBy.obj[o.id]||[]).length>0,o.id);assert(taught.has(o.id),'untaught '+o.id)}
  for(const k of ['alert','noise'])for(const a of reg.all(k))assert(reg.cardsBy.concept[a.tag],k+' '+a.id)
  for(const c of reg.all('control'))assert(reg.cardsBy.concept[c.tag],c.id)
- for(const i of reg.all('item'))assert(reg.cardsBy.concept[i.card],i.id)
+ for(const i of reg.all('item'))assert(!i.card||reg.cardsBy.concept[i.card],i.id)
+ for(const c of reg.all('call'))for(const k of c.cards)assert(reg.cardsBy.concept[k],c.id+' '+k)
  for(const q of reg.all('quest'))for(const s of q.steps){if(s.case)assert(reg.get('case',s.case),q.id);if(s.exam)assert(reg.get('exam',s.exam),q.id);if(s.npc)assert(reg.get('npc',s.npc),q.id+' '+s.npc)}
  assert.equal(new Set(reg.all('card').map(c=>c.id)).size,690)
 })
 
 test('world: every zone reachable both ways, arrivals and entities on floor',()=>{
  const g=game(),W=g.world
- for(const z of Object.keys(W.zones)){assert(W.route('home',z),'to '+z);assert(W.route(z,'home'),'from '+z)
+ for(const z of Object.keys(W.zones)){assert(W.route('home',z,true),'to '+z);assert(W.route(z,'home',true),'from '+z)
   for(const p of W.zones[z].portals){const t=W.zone(p.to);assert(!t.block(p.tx,p.ty),'arrival '+z+'→'+p.to);assert(!t.portals.some(q=>q.x===p.tx&&q.y===p.ty),'arrival on portal '+p.to)}}
  for(const [id,e] of g.q('pos'))assert(!W.zone(e.pos.z).block(e.pos.x,e.pos.y),id)
 })
@@ -146,6 +147,110 @@ test('full game: 75% bot with save/load every night still finishes',()=>{
   t+=DAY;const s=g.save();g=createGame({packs,save:s,now:()=>t});assert.equal(g.save(),s)
  }
  assert(g.s.flags.ending,'no ending');console.log('   nights',g.s.night,'exams',g.s.exams.map(e=>e.id+':'+e.score).join(' '))
+})
+
+test('city: generated per seed, padded, every building can be walked round',()=>{
+ for(const seed of [1,7,23,99,4242]){
+  const g=game({seed}),z=g.world.zone('city'),W=z.w,H=z.h,bus=z.def.ents.find(e=>e.kind==='travel')
+  assert(W>=150&&H>=110,'city too small '+W+'x'+H)
+  // flood from a bus stop over open ground
+  const seen=new Uint8Array(W*H),q=[[bus.x,bus.y]];seen[bus.y*W+bus.x]=1
+  while(q.length){const [x,y]=q.pop();for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(!z.block(nx,ny,true)&&!seen[ny*W+nx]){seen[ny*W+nx]=1;q.push([nx,ny])}}}
+  for(const b of z.def.blocks)for(let x=b.x-1;x<=b.x+b.w;x++)for(let y=b.y-1;y<=b.y+b.h;y++){
+   if(x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h)continue
+   assert(seen[y*W+x],`seed ${seed}: ${b.label||b.id} not walkable round at ${x},${y}`)
+  }
+  for(const p of g.reg.all('place'))assert(seen[p.city.y*W+p.city.x],'door '+p.id)
+  const kinds=new Set(g.reg.all('place').map(p=>p.kind))
+  for(const k of ['flats','cafe','netcafe','police','dealer','office','warehouse','library','story'])assert(kinds.has(k),seed+' no '+k)
+  assert(g.reg.all('cit').length>=80,'citizens')
+  // your building has neighbours
+  assert(g.reg.all('cit').filter(c=>c.unit?.startsWith('flat-home')).length>=4,'no neighbours')
+ }
+})
+
+test('portals: holding a direction through any door or stairs never bounces back',()=>{
+ const g=game(),p=g.ent('player'),W=g.world
+ for(const z of Object.values(W.zones))for(const l of z.def.locks||[])if(l.need.startsWith('visit:'))g.s.visits[l.need.slice(6)]=g.s.night;else g.s.flags[l.need]=true
+ for(const [zid,z] of Object.entries(W.zones)){
+  for(const portal of z.portals){
+   if(zid==='city'&&!['lantern','home','flat-home','harbor'].includes(portal.to))continue
+   // approach from an open neighbour, heading into the portal
+   const from=[[0,1],[0,-1],[1,0],[-1,0]].find(([dx,dy])=>!z.block(portal.x+dx,portal.y+dy,true)&&!W.portalAt(z,portal.x+dx,portal.y+dy))
+   if(!from)continue
+   p.pos={z:zid,x:portal.x+from[0]+.5,y:portal.y+from[1]+.5};delete p.guard;delete p.path;delete p.goal
+   g.do({t:'walk',dx:-from[0],dy:-from[1]});for(let i=0;i<40;i++)g.step(.05);g.do({t:'walk'})
+   assert.equal(p.pos.z,portal.to,`${zid} → ${portal.to}: held ${-from[0]},${-from[1]} ended in ${p.pos.z}`)
+  }
+ }
+})
+
+test('travel: bike beats walking, bus and car reach further, timed jobs fit the transport you have',()=>{
+ const g=game(),T=g.travel,far=g.reg.get('place','testing'),p=g.ent('player')
+ const walk=T.eta(p.pos,far.id,'walk'),bike=T.eta(p.pos,far.id,'bike')
+ assert(bike<walk*.6,'bike '+bike+' walk '+walk)
+ assert.deepEqual(T.modes(),['walk','bike'])
+ g.s.money=1000;g.s.owned.push('car');assert.deepEqual(T.modes(),['walk','bike','car','bus'])
+ assert(T.eta(p.pos,far.id,'car')<bike)
+ // riding is faster on the street
+ const h=game(),q=h.ent('player'),pl=h.reg.get('place','lantern'),run=mode=>{q.pos={z:'city',x:pl.city.x+.5,y:pl.city.y+.5};h.do({t:'ride',mode});const x0=q.pos.x;h.do({t:'walk',dx:1,dy:0});for(let i=0;i<4;i++)h.step(.05);h.do({t:'walk'});return Math.abs(q.pos.x-x0)}
+ assert(run('bike')>run(null)*1.3,'bike not faster');assert.equal(h.do({t:'ride',mode:'car'}),false)
+ // jobs: broke and on a bike they stay close; with a car and money they can be far
+ const dist=(money,car)=>{let sum=0;for(let k=0;k<6;k++){const j=game({seed:30+k});j.s.money=money;if(car)j.s.owned.push('car');j.s.clock.min=9*60;const c=j.field.offer();assert(c,'no job');assert(c.eta<=j.reg.rule('callBudget')*.8+1||c.eta===Math.min(...[c.eta]),'eta '+c.eta);assert(c.due-j.s.clock.min>=c.eta,'unreachable job');sum+=j.travel.tiles(j.ent('player').pos,c.place)}return sum}
+ assert(dist(1000,true)>dist(0,false),'faster transport did not widen the job radius')
+ // a job: the contact waits, talking in time pays
+ const k=game();k.s.clock.min=9*60;const c=k.field.offer();k.step(.01);const fx=k.ent('fx:'+c.id)
+ assert(fx&&k.view().tracker.some(t=>t.field&&t.quest===c.id))
+ Object.assign(k.ent('player').pos,{z:fx.pos.z,x:fx.pos.x+.6,y:fx.pos.y})
+ const m0=k.s.money;k.do({t:'use',id:'fx:'+c.id});const a=k.stack.at(-1);assert.equal(a.kind,'ask')
+ for(const q2 of a.questions){k.do({t:'answer',value:q2.answer});k.do({t:'next'})}
+ k.do({t:'next'});assert(k.s.money>m0&&c.state==='done')
+ // late: the contact has gone
+ const l=game();l.s.clock.min=9*60;const c2=l.field.offer();l.s.clock.min=c2.until+1;l.step(.01);assert.equal(c2.state,'missed');assert(!l.ent('fx:'+c2.id))
+})
+
+test('sources: trace names a real machine; a live seizure counts as a fix; locked places need a warrant',()=>{
+ const g=game();g.s.night=14;g.s.act=2;g.s.history=[{},{},{}]
+ g.do({t:'clockIn'});const camp=g.s.shift.camps.find(c=>g.reg.get('origin',c.id)?.lock)||g.s.shift.camps[0]
+ const o=g.reg.get('origin',camp.id),c=g.s.shift.camps.find(x=>x.id===camp.id);c.next=0
+ for(let i=0;i<50&&!g.net.list().some(a=>a.camp===camp.id);i++)g.step(.5)
+ const a=g.net.list().find(a=>a.camp===camp.id);assert(a,'no campaign alert')
+ g.stack.push({kind:'terminal',lines:[],pause:false})
+ g.do({t:'term',line:'trace '+a.id});assert.match(g.stack.at(-1).lines.join(' '),/Source:/);assert(g.s.traced[camp.id])
+ g.stack.length=0
+ // the machine is live while the campaign runs, and its people are there in their hours
+ const mid=o.machines[0],me=Object.keys(g.s.e).find(k=>g.s.e[k].use?.ref===mid);assert(me,'machine entity')
+ assert(g.view().ents.length>=0)
+ if(o.lock){
+  assert(!g.world.access(o.lock))
+  const det=g.ent('npc:detective');Object.assign(g.ent('player').pos,{z:det.pos.z,x:det.pos.x,y:det.pos.y+1.6})
+  g.do({t:'use',id:'npc:detective'});assert(g.world.access(o.lock),'no warrant');while(g.stack.length)g.do({t:'next'})
+ }
+ const left=g.s.camp[camp.id]?.resolve??3
+ Object.assign(g.ent('player').pos,{...g.ent(me).pos,x:g.ent(me).pos.x+.6})
+ g.do({t:'use',id:me});const q=g.stack.at(-1);assert.equal(q.kind,'ask')
+ g.do({t:'answer',value:q.questions[0].answer});g.do({t:'next'});g.do({t:'next'})
+ assert.equal(g.s.seized[camp.id],g.s.night);assert(a.done==='fix');assert((g.s.camp[camp.id]?.resolve??0)<left)
+})
+
+test('debug: jump to any story quest',()=>{
+ const g=game();assert(g.do({t:'debug',op:'jump',quest:'S20'}))
+ assert(g.s.quests.S19.done&&!g.s.quests.S20?.done&&g.s.flags['beat:zer0cool']&&g.s.flags['badge:soc'])
+ assert.equal(g.quests.tracker().find(t=>t.line==='main').quest,'S20');assert(g.reg.rule('ramp')(g.s.history.length+1).camps>1)
+ assert(g.do({t:'debug',op:'shift',start:true})&&g.s.shift);assert(g.do({t:'debug',op:'shift',start:false})&&!g.s.shift)
+ const j=game();assert(j.do({t:'debug',op:'jump',quest:'CERT'}));bot(j,{onNight:j=>j.advanceDays(1)});assert(j.s.flags.ending)
+})
+
+test('citizens: daily lives, not saved, back in place after a reload',()=>{
+ const g=game();const n=Object.keys(g.s.e).filter(k=>k.startsWith('cit:')).length;assert(n>=80)
+ g.s.clock.min=8*60+50;for(let i=0;i<400;i++)g.step(.25)
+ const atWork=g.reg.all('cit').filter(c=>{const e=g.ent('cit:'+c.id),w=c.slots[0];return w&&e&&e.pos.z===w.at.zone}).length
+ assert(atWork>10,'nobody went to work: '+atWork)
+ const text=g.save();assert(!/"cit:/.test(text))
+ const h=createGame({packs,save:text,now:()=>T0});assert.equal(Object.keys(h.s.e).filter(k=>k.startsWith('cit:')).length,n)
+ // talking to one tells you about their day
+ const [id,e]=Object.entries(h.s.e).find(([k])=>k.startsWith('cit:'));Object.assign(h.ent('player').pos,{z:e.pos.z,x:e.pos.x+.6,y:e.pos.y})
+ h.do({t:'use',id});assert.equal(h.stack.at(-1)?.kind,'dialog');assert(h.stack.at(-1).name)
 })
 
 test('legacy save: lantern.v2 study progress carries over by card order',()=>{

@@ -16,7 +16,7 @@ for(const q of g.reg.all('quest').filter(q=>q.line!=='side')){
 }
 for(const n of g.reg.all('npc'))assert(n.idle[0])
 for(const z of g.reg.all('zone')){
- const start=z.id==='city'?{x:19,y:11}:z.portals[0]
+ const bus=z.ents.find(e=>e.kind==='travel'),start=z.id==='city'?{x:bus.x,y:bus.y}:z.portals[0]
  // locked doors count as open here: reachability, not access
  const route=(x,y)=>g.world.path(z.id,start.x+.5,start.y+.5,x+.5,y+.5,true)
  for(const p of z.portals)assert(route(p.x,p.y),p.to)
@@ -42,8 +42,8 @@ const tap=id=>{
 const pad=i=>{ui.pad(Array.from({length:16},(_,n)=>({pressed:n===i})),[]);frame();ui.pad([],[]);frame()}
 const activity=()=>ui.g.stack.at(-1)
 function arrive(){
- for(let i=0;i<900&&ui.walk;i++)frame()
- assert(!ui.walk,'route stalled')
+ for(let i=0;i<6000&&ui.walk;i++)frame()
+ assert(!ui.walk,'route stalled '+JSON.stringify(ui.walk)+' '+JSON.stringify(ui.g.ent('player')).slice(0,400))
 }
 sizes();tap('begin');pad(0);assert.equal(ui.page,null)
 assert(files.has(KEY))
@@ -83,12 +83,15 @@ pad(2);arrive();pad(0);assert(ui.g.s.quests.S01.done)
 console.log('ok touch, keyboard and gamepad from introduction through S01, tagging and dawn')
 
 for(const zone of ui.g.reg.all('zone')){
- const door=zone.portals[0]
- ui.g.ent('player').pos=zone.outdoor?{z:'city',x:18.5,y:10.5}:{z:zone.id,x:door.x+.5,y:door.y-1.5}
+ // stand where a door into this zone puts you
+ const way=ui.g.reg.all('zone').flatMap(z=>z.portals).find(p=>p.to===zone.id)
+ if(way)ui.g.ent('player').pos={z:zone.id,x:way.tx+.5,y:way.ty+.5}
  sizes()
 }
+{const home=ui.g.reg.all('zone').flatMap(z=>z.portals).find(p=>p.to==='home');ui.g.ent('player').pos={z:'home',x:home.tx+.5,y:home.ty+.5}}
+const evlog=[];ui.g.on('*',e=>{if(!['log','alert','settled'].includes(e.type))evlog.push(e.type+(e.id?':'+e.id:'')+(e.zone?'>'+e.zone:''));if(evlog.length>30)evlog.shift()})
 for(const id of ['use:laptop','use:controls','use:bus','use:home-desk']){
- ui.go(id);arrive();sizes();assert(activity(),id)
+ ui.go(id);arrive();sizes();assert(activity(),id+' '+evlog.join(',')+' '+ui.message+' '+JSON.stringify(ui.g.ent('player').pos)+' '+JSON.stringify(ui.g.ent(id)?.pos))
  if(id==='use:home-desk'){
   const question=activity().questions[0];question.mode='typed';sizes()
   tap('keya');assert.equal(ui.input,'a');tap('keyDel')
@@ -122,8 +125,8 @@ for(let i=0;i<6000&&!run.view.ending;i++){
  const a=run.view.activity
  if(!a){
   if(run.g.ent('player').goal){
-   for(let j=0;j<1000&&run.g.ent('player').goal;j++)run.g.step(.1)
-   assert(!run.g.ent('player').goal,'quest path stalled')
+   for(let j=0;j<5000&&run.g.ent('player').goal;j++)run.g.step(.1)
+   assert(!run.g.ent('player').goal,'quest path stalled '+JSON.stringify(run.g.ent('player'))+' '+JSON.stringify(run.view.tracker[0]))
   }else run.key('q')
  }else if(a.kind==='terminal'){
   if(!run.view.shift)run.buttons.find(b=>b.id==='start').fn()

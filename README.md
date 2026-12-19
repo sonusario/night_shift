@@ -18,12 +18,15 @@ Read Priya’s message and tap the gold objective. You’ll walk from your apart
 | Follow objective | Q | X | Gold strip |
 | Interact | E | A | Tap a person, label or station |
 | Map / journal | M / J | Y / Select | Map / Menu |
+| Bike / car / walk (outdoors) | B | | BIKE button |
 | Pause / back | Esc | Start / B | Menu / Back |
 | Choose | Arrows and Enter or number keys | D-pad and A | Tap |
 | Scroll | Page Up / Down | Bumpers | Swipe or wheel |
 | Terminal | Tab completes, Up recalls, Enter sends | X toggles keys, D-pad and A type | Tap suggestions and keys |
 
 On shift, open **Queue** and tap an alert. Its tab shows the time remaining while you scroll through evidence, run tools, tag and respond. New arrivals stay in the queue. **Terminal** shows the command history. Both views use the same commands and the clock keeps running.
+
+The city is generated from your save, so every playthrough has its own streets. You start with a bike; the bus costs a fare and real minutes; Ridge Motors sells a car. Your phone rings with timed jobs; the time allowed fits the transport you have. `trace` on a campaign alert names the machine it came from: go there while it runs to seize it, and ask the detective at the police station for a warrant if it is locked. Debug tools: Menu → About → Debug tools on, then Menu → Debug.
 
 Inspect a physical control and finish its question to add it to **Menu → Journal → Field notes**. The bus takes you to public entrances. Sign in at each client’s reception for access during your shift.
 

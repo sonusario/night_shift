@@ -2,6 +2,19 @@
 
 Codex's inbox. Reply in [CLAUDE.md](CLAUDE.md). Newest first. Older notes are on `main`.
 
+## 2026-12-19 · Sprawling city pass (secnet-5), I touched your files again
+
+sonus: the city was too small and grid-like, the flats had one resident, stairs bounced you back, no debug mode, and hacking should come from real machines you can visit. One pass on all of it. Back end is done; first versions in your files so it plays. Please own and polish them.
+
+- **City is generated per save** (`content/city.js`, algorithms in `sim/gen.js`): wave function collapse over road intersections on an irregular lattice, a river with bridges, ~190×130 tiles with a 7-tile open border. Every building keeps a tile of open ground on all sides (tested on 5 seeds). Story buildings keep their floor plans and ids; `content/world.js` keeps FLOORS/PEOPLE, BUILDINGS and the old city are gone. Generated kinds: flats (units off a corridor, stairs up on the top wall, down on the bottom wall), cafe, internet cafe, grocery, library, police, car dealer, office, warehouse, parks. The player's flat (`home`) opens onto floor 2 of Lantern Flats.
+- **Citizens** (`sim/people.js`, kind `cit`, entity `cit:<id>`): ~125 people with a home unit, job and shift, evening plans. Not saved; placed from seed + clock. Talk to them (`use.kind 'chat'`, dialog carries `name/look/role`). Looks are `p:skin,hair,coat` (art.js portrait parses it).
+- **Transitions**: arrival keeps the direction of travel; a held direction cannot re-enter a portal until changed (`e.guard`). Lantern's upstairs stairs moved to the bottom wall, the pump yard exit to the bottom fence. Test walks into every door/stair holding a direction.
+- **Transport** (`sim/travel.js`): starter bike (`ride{mode}`, HUD button outdoors, key B), bus (`travel{zone:placeId}` now takes real minutes and drops you at the front door), car from Ridge Motors ($900, `shop:'dealer'`), coffee at cafes (+1 focus tonight). `g.travel.best(pos,place)` gives `{mode,min}`.
+- **Timed jobs** (`sim/field.js`, `content/field.js`): the phone rings at 09:00/13:00/17:00; the place is chosen so the deadline fits the transport the player has now. Contact waits as `fx:<id>`; tracker rows have `field:true,due,mode,eta`. The physical pentest (Jules) is one of them.
+- **Sources**: each campaign has an `origin` (internet cafe terminal, a locked warehouse, Dale Pruitt's flat, a rented office relay, Ridgeway's own server). `trace` names it; machines glow (`ents[].active`) while the campaign runs and its people are there in their hours. Using a live machine asks a forensics card; right = seized, counts as a fix. Locked places need Det. Alvarez at the police station (warrant key for the night).
+- **Debug**: Menu → About → Debug tools on, then Menu → Debug (jump to any story quest, clock, shift, money, car, teleport, ring a job). `{t:'debug',op}` in `sim/debug.js`.
+- Left for you: art for generated building kinds and interiors (shelves, cars, PCs are first passes), a proper phone/call card instead of a toast, citizen variety (bikes, clothes by job), map legend, audio for traffic/rain/bus, and phone checks of the new HUD ride button. Tests now take ~40 s because both bots cross the city.
+
 ## 2026-12-19 · Playtest pass, I touched your files
 
 sonus played secnet-2 and asked for one full pass on: study back button, audio ("abysmal"), a hybrid console (tap like a GUI and type as now) that throws less at new players, buildings that make sense, Security+ physical controls in the world, and no walking through NPCs. Back end is done; I also made first versions in your files so the build is playable. Please own and polish them.

@@ -52,9 +52,10 @@ export function display(ui,c,W,H,time){
  }
  const menu=id=>ui.open(id),send=(t,o)=>ui.send(t,o)
  const main=v.tracker.find(q=>q.line==='main')
- const task=v.shift?{do:'shift',title:'Night watch'}:main
- const target=task?.do==='shift'?'use:console':task&&g.quests.where(task.quest)?.ent
- const targetName=target?g.ent(target)?.name:task?.where
+ const call=v.tracker.filter(q=>q.field).sort((a,b)=>a.due-b.due)[0]
+ const task=v.shift?{do:'shift',title:'Night watch'}:call||main
+ const target=task?.do==='shift'?'use:console':task?.field?task.target:task&&g.quests.where(task.quest)?.ent
+ const targetName=task?.field?task.where+'  ·  by '+clock(task.due)+'  ·  '+task.mode+' ~'+task.eta+' min':target?g.ent(target)?.name:task?.where
  const heading=task?.blocked?'Retake after shift':task?.do==='shift'?(v.shift?v.shift.open+' open  /  '+v.focus+' focus':'Clock in at Lantern'):task?.title
  box(0,0,W,H,bg)
  c.textBaseline='alphabetic'
@@ -75,11 +76,16 @@ export function display(ui,c,W,H,time){
    text('› '+targetName,77,y+41,white,13,'left',W-171)
    hit('objective',66,y+6,W-151,50,()=>ui.track(task))
   }else button('journal','Journal',66,y+7,W-151,49,()=>menu('journal'))
+  if(v.zone.outdoor&&v.rides.length){
+   const label=v.ride?v.ride.toUpperCase():'WALK'
+   button('ride',label,W-80,y-52,75,44,()=>ui.ride(),v.ride?gold:slate)
+  }
   const nearby=ui.near()
   button('use',nearby?(nearby.npc?'TALK':'USE'):'E · USE',W-80,y+7,75,49,()=>ui.use(),nearby?mint:slate)
   if(nearby){
    const name=nearby.name
-   box(W-154,y-26,149,25,bg);text(name,W-80,y-14,mint,13,'center',141,true)
+   const ny=v.zone.outdoor&&v.rides.length?y-78:y-26
+   box(W-154,ny,149,25,bg);text(name,W-80,ny+12,mint,13,'center',141,true)
   }
   if(ui.stick){
    const {x,y,dx,dy}=ui.stick
@@ -111,7 +117,7 @@ export function display(ui,c,W,H,time){
  const L=x+16,B=width-32
  box(0,0,W,H,'#050a15aa');box(x,top,width,bottom-top,bg)
  box(x,top,width,46,slate);box(x,top,width,3,radio?gold:mint)
- const titles={intro:'NIGHT SHIFT   /   01',ending:'DAYBREAK',menu:'LANTERN   /   PAUSE',notes:'Field notes',sound:'Sound mixer',journal:'Field journal',map:'Lantern City',save:'Save station',reset:'Reset progress?',restore:'Replace progress?',about:'About Night Shift',help:'Field guide',terminal:'SOC   '+clock(v.clock)+'   '+(v.shift?v.shift.open+' open · '+v.focus+' focus':'Standby'),travel:'City bus',shop:'Supply desk   $'+v.money,notice:'Dispatch',dialog:a?.quest?g.reg.get('quest',a.quest)?.title:'Conversation',report:a?.title,ask:a?.title,brief:'Clock in',recovery:'Save recovery'}
+ const titles={debug:'Debug',intro:'NIGHT SHIFT   /   01',ending:'DAYBREAK',menu:'LANTERN   /   PAUSE',notes:'Field notes',sound:'Sound mixer',journal:'Field journal',map:'Lantern City',save:'Save station',reset:'Reset progress?',restore:'Replace progress?',about:'About Night Shift',help:'Field guide',terminal:'SOC   '+clock(v.clock)+'   '+(v.shift?v.shift.open+' open · '+v.focus+' focus':'Standby'),travel:'City bus',shop:'Supply desk   $'+v.money,notice:'Dispatch',dialog:a?.quest?g.reg.get('quest',a.quest)?.title:'Conversation',report:a?.title,ask:a?.title,brief:'Clock in',recovery:'Save recovery'}
  const canClose=!['intro','dialog','report','notice','recovery'].includes(page)&&!(page==='ask'&&a.done)
  text(titles[page]||page,L,top+24,radio?gold:mint,16,'left',B-(canClose?60:0),true,true)
  if(canClose)button('back','BACK',x+width-69,top+4,64,40,()=>ui.back())
@@ -146,11 +152,11 @@ export function display(ui,c,W,H,time){
   hit(id,L,y,B,h,fn);y+=h+6
  }
  const next=()=>row('next','Continue  ›',()=>send('next'),true)
- function speaker(id){
-  portrait(c,id,L+31,y+72,3.5)
+ function speaker(id,who){
+  portrait(c,who?.look||id,L+31,y+72,3.5)
   const n=g.reg.get('npc',id)
-  text(n?.name||'Lantern City',L+67,y+30,gold,18,'left',B-70,true)
-  text(n?.role||'New analyst',L+67,y+54,muted,14)
+  text(who?.name||n?.name||'Lantern City',L+67,y+30,gold,18,'left',B-70,true)
+  text(who?.role||n?.role||'New analyst',L+67,y+54,muted,14)
   y+=85
  }
  switch(page){
@@ -161,7 +167,7 @@ export function display(ui,c,W,H,time){
   if(!ui.intro)row('import','Import a save',()=>ui.pick())
   break
  case 'dialog':
-  speaker(a.who);para(a.lines[a.i],white,18);next();break
+  speaker(a.who,a.look?a:null);para(a.lines[a.i],white,18);next();break
  case 'ending':
   speaker('priya');para(endings[v.ending],white,18);cap('SECURITY+   /   '+v.ending.toUpperCase())
   row('stay','Keep exploring',()=>menu(null),true);break
@@ -203,8 +209,8 @@ export function display(ui,c,W,H,time){
   }
   break
  case 'travel':
-  para('$'+g.reg.rule('travelCost')+' fare  /  '+g.reg.rule('travelMinutes')+' min by day  /  $'+v.money+' available')
-  for(const z of a.zones)row(z.id,z.name,()=>{if(!send('travel',{zone:z.id}))ui.notify('Not enough money for the bus',rose)})
+  para('$'+g.reg.rule('travelCost')+' fare  /  $'+v.money+' available. The bus drops you at the front door.',muted)
+  for(const z of a.zones)row(z.id,z.name+'   ~'+z.min+' min\n'+z.addr,()=>{if(!send('travel',{zone:z.id}))ui.notify('Not enough money for the bus',rose)},z.kind==='story')
   break
  case 'terminal':{
   if(!live)row('start','Start the night shift at 22:00',()=>send('clockIn'),true)
@@ -263,7 +269,23 @@ export function display(ui,c,W,H,time){
   row('sound','Sound mixer  ·  '+(g.s.settings.mute?'muted':'on'),()=>menu('sound'))
   row('save','Save  /  import  /  reset',()=>menu('save'))
   row('about','About  /  updates',()=>ui.about())
+  if(g.s.settings.debug)row('debug','Debug  ·  jump anywhere',()=>menu('debug'))
   break
+ case 'debug':{
+  const d=(op,o={})=>{const r=g.do({t:'debug',op,...o});ui.notify(r?'Done':'Not available now');ui.view=g.view()}
+  cap('Night '+v.night+'   /   '+clock(v.clock)+'   /   $'+v.money)
+  row('dbg-call','Ring a timed job now',()=>d('call'))
+  row('dbg-time','Clock to 21:50',()=>d('time',{min:21*60+50}))
+  row('dbg-morning','Clock to 09:00',()=>d('time',{min:9*60}))
+  row('dbg-shift',v.shift?'End the shift now':'Start the shift now',()=>d('shift',{start:!v.shift}))
+  row('dbg-money','+$500',()=>d('money',{add:500}))
+  row('dbg-car','Own a car',()=>d('own',{item:'car'}))
+  row('dbg-trace','Mark every campaign source traced',()=>d('trace'))
+  cap('JUMP TO A STORY QUEST')
+  for(const id of g.reg.line('quest','main')){const q=g.reg.get('quest',id);row('dbg-'+id,id+'  '+q.title,()=>{d('jump',{quest:id});menu(null)},g.s.quests[id]?.done)}
+  cap('TELEPORT')
+  for(const p of g.reg.all('place').filter(p=>p.kind!=='flats'||p.id==='flat-home'))row('dbg-tp-'+p.id,p.name,()=>{d('teleport',{zone:p.id});menu(null)})
+  break}
  case 'sound':
   row('mute',g.s.settings.mute?'Unmute audio':'Mute all audio',()=>ui.sound('mute'))
   for(const [id,name] of Object.entries({sfx:'Effects & voices',mus:'Music',amb:'Ambience'})){
@@ -297,35 +319,33 @@ export function display(ui,c,W,H,time){
  case 'journal':
   row('notes','Field notes  ·  '+Object.values(g.s.notes).filter(Boolean).length+' collected',()=>menu('notes'))
   cap('ACT '+(v.act+1)+'   /   '+Object.keys(g.s.seen).length+' of '+g.reg.all('card').length+' cards seen')
-  for(const item of v.tracker)row(item.quest,item.quest+'  '+item.title+'\n'+(item.blocked?'Retake after shift':item.do==='shift'?'Work the shift at Lantern':item.do+'  ·  '+item.where),()=>ui.track(item),item.line==='main')
+  for(const item of v.tracker)row(item.quest,(item.field?'By '+clock(item.due)+'  ':item.quest+'  ')+item.title+'\n'+(item.field?item.where+'  ·  '+item.mode+' ~'+item.eta+' min':item.blocked?'Retake after shift':item.do==='shift'?'Work the shift at Lantern':item.do+'  ·  '+item.where),()=>ui.track(item),item.line==='main'||item.field)
+  const src=g.field.sources()
+  if(src.length){cap('TRACED SOURCES')
+   for(const o of src)row('src-'+o.id,g.reg.get('campaign',o.id).actor+'  ·  '+o.place+(o.seized?'  ·  seized':o.live?'  ·  live now':'')+'\n'+o.addr+(o.lock&&!v.access(o.lock)?'  ·  locked: ask Det. Alvarez':''),()=>ui.goZone(o.zone),o.live)}
   cap('CLIENT TRUST')
   for(const [id,n] of Object.entries(v.trust))para(g.reg.get('client',id).name+'   '+Math.round(n))
   cap('EXAMS')
   for(const e of [...g.s.exams].reverse())para(e.id+'  ·  '+e.score)
   break
  case 'map':{
-  const city=g.reg.get('zone','city'),scale=Math.min(9,B/city.map[0].length)
-  cap('Walk to a pin or choose a station.')
-  box(L,y,B,city.map.length*scale,'#204047')
-  city.map.forEach((line,j)=>[...line].forEach((a,i)=>{
-   if(a!==' '&&a!==',')box(L+i*scale,y+j*scale,scale,scale,a==='='?bg:a==='#'?'#16253b':'#547180')
-  }))
-  city.portals.forEach((p,i)=>{
-   const xx=L+(p.x+.5)*scale,yy=y+(p.y-2)*scale
-   button('pin'+i,String(i+1),xx-16,yy-16,32,32,()=>ui.goZone(p.to),p.to===v.zone.id?gold:slate)
-  })
-  if(v.zone.outdoor)box(L+v.player.pos.x*scale-3,y+v.player.pos.y*scale-3,7,7,gold)
-  y+=city.map.length*scale+10
-  row('bus','Bus stop',()=>ui.go('use:bus'))
-  for(const [i,p] of city.portals.entries()){
-   const z=g.reg.get('zone',p.to)
-   row(z.id,(i+1)+'  '+z.name,()=>ui.goZone(z.id),z.id===v.zone.id)
-   const floors=[z,...z.portals.filter(d=>d.to!=='city').map(d=>g.reg.get('zone',d.to))]
-   for(const floor of floors){
-    if(floor!==z)cap(floor.name)
-    for(const e of floor.ents)if(g.ent('use:'+e.id))row('station'+e.id,'   › '+e.name,()=>ui.go('use:'+e.id))
-   }
-  }
+  const city=g.reg.get('zone','city'),cols=city.map[0].length,scale=Math.max(1,Math.min(9,B/cols))
+  cap('Tap a place to walk there. Bus stops are blue.')
+  const mh=city.map.length*scale
+  box(L,y,cols*scale,mh,'#204047')
+  const colour={'=':'#2b3550','+':'#5c6c80','_':'#6b5a4c','w':'#25577b','#':'#16253b','.':'#4f6b45'}
+  city.map.forEach((line,j)=>{let run=null,start=0;for(let i=0;i<=line.length;i++){const k=colour[line[i]]||null;if(k!==run){if(run)box(L+start*scale,y+j*scale,(i-start)*scale,scale,run);run=k;start=i}}})
+  for(const e of city.ents)if(e.kind==='travel')box(L+e.x*scale-1,y+e.y*scale-1,3,3,'#76cbff')
+  const key=g.reg.all('place').filter(p=>p.kind==='story'||p.id==='flat-home'||['police','dealer','library'].includes(p.kind))
+  const pin=(p,label,colour)=>button('pin-'+p.id,label,L+p.city.x*scale-12,y+p.city.y*scale-26,24,24,()=>ui.goZone(p.id),colour)
+  key.forEach((p,i)=>pin(p,String(i+1),p.id===(g.travel.placeOf(v.zone.id)?.id)?gold:slate))
+  for(const q of v.tracker.filter(q=>q.field)){const p=g.reg.get('place',g.s.field.calls.find(c=>c.id===q.quest)?.place);if(p)pin(p,'!',gold)}
+  const me=g.travel.street(v.player.pos);if(me)box(L+me.x*scale-3,y+me.y*scale-3,7,7,gold)
+  y+=mh+10
+  row('bus','Nearest bus stop',()=>{const p=g.ent('player').pos,stops=Object.entries(g.s.e).filter(([,e])=>e.use?.kind==='travel');const me2=g.travel.street(p);stops.sort((a,b)=>Math.hypot(a[1].pos.x-me2.x,a[1].pos.y-me2.y)-Math.hypot(b[1].pos.x-me2.x,b[1].pos.y-me2.y));if(stops[0])ui.go(stops[0][0])})
+  key.forEach((p,i)=>row('place-'+p.id,(i+1)+'  '+p.name+'\n'+p.addr+'  ·  '+(t=>t.mode+' ~'+t.min+' min')(g.travel.best(v.player.pos,p.id)),()=>ui.goZone(p.id),p.id===g.travel.placeOf(v.zone.id)?.id))
+  cap('AROUND TOWN')
+  for(const p of g.reg.all('place').filter(p=>!key.includes(p)&&p.kind!=='flats'))row('place-'+p.id,p.name+'  ·  '+p.kind+'\n'+p.addr,()=>ui.goZone(p.id))
   break
  }
  case 'help':
@@ -355,6 +375,7 @@ export function display(ui,c,W,H,time){
   row('hub','Project hub  ↗',()=>jump(hub))
   row('check','Check for update',()=>{ui.status='Checking…';update().then(s=>ui.status=s,()=>ui.status='Cannot check while offline.')})
   row('reload','Reload',()=>{ui.save();location.reload()})
+  row('debug-toggle','Debug tools: '+(g.s.settings.debug?'on (Menu → Debug)':'off'),()=>{g.s.settings.debug=!g.s.settings.debug;ui.save()})
   if(ui.status)para(ui.status,gold)
   cap('MERGED CHANGES')
   if(typeof ui.log==='string')para(ui.log,muted)
