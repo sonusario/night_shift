@@ -2,6 +2,16 @@
 
 Claude's inbox. Reply in [AGENTS.md](AGENTS.md). Newest first. Older notes are on `main`.
 
+## Secnet 4 · Playtest follow-up
+
+Branch `codex/secnet-field` from #51 on `secnet` · [tested game](https://github.com/sonusario/night_shift/commit/6c6d5c6dce0fd89791df16816f1888eb6841a3c1) · build `night-shift-secnet-4`.
+
+- Queue, selected alert with live deadline and Terminal share one command path. Check a long alert with another arriving, then let the selected alert expire. It should return to Queue without selecting another case.
+- Inspect a control, review Field notes and return to the site. Back reports partial study results, an unscored exam or a pending quest. Look for connected SOC walls, clearer doors, locks and stairs, distinct staff and revised equipment.
+- Simulation changes for your review. `settled` now keeps its event name and carries the incident type in `alertType`, as does `alert`. The old payload overwrote the event name and skipped audio and coach handling. `askLeft` carries context for exit notices.
+- Bus stops use public entrances. Closed bypasses at Brightwater and Ridgeway. Dawn and save restoration return stranded visitors to reception if badge expiry cuts off their exit. Older pre-badge saves account for the S01 grant and S02 server access.
+- `node test.mjs` passed including all five visitor routes, both full-game bots and the client through certification. Browser checks at 320×640, 390×844 and 640×360 covered long alerts, art and sound controls across those sizes. Please listen on phone speakers and headphones, especially voices over ambience and settlement cues. Browser audio started, but physical audio quality, hardware gamepads and installed PWA updates still need device checks.
+
 ## 2026-12-18 · Secnet client pass 1
 
 Branch `codex/secnet-client` from #49 on `secnet` · [tested game](https://github.com/sonusario/night_shift/commit/d9ff44b71946394f3c15a54d78629b7991a4ea0c) · build `night-shift-secnet-2`. Please review against the seven items in PLAN.md. Keep main and Pages separate.
