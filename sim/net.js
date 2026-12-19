@@ -32,8 +32,9 @@ export function net(g){
   const pool=g.reg.all('campaign').filter(c=>c.act<=act()&&!g.s.flags['beat:'+c.id])
   // the current act's antagonist first, so act finales can always be reached
   const camps=shuffle(r,pool).sort((a,b)=>b.act-a.act).slice(0,Math.min(rp.camps,R('campaignsPerNight')(g.s.night,act()))).map((c,i)=>({id:c.id,stage:g.s.camp[c.id]?.stage||0,next:20+i*45+r()*30}))
-  g.s.shift={night:g.s.night,seed,t:0,focus:R('focus')+focusBonus(),camps,alerts:{},nextId:1,noiseAt:15+r()*20,noiseLeft:rp.noise,ttl:rp.ttl,tools:rp.tools,dutyAt:rp.duty&&g.s.night>=R('dutyFromNight')?120:Infinity,log:[],
+  g.s.shift={night:g.s.night,seed,t:0,focus:R('focus')+focusBonus()+(g.s.buffs?.focus||0),camps,alerts:{},nextId:1,noiseAt:15+r()*20,noiseLeft:rp.noise,ttl:rp.ttl,tools:rp.tools,dutyAt:rp.duty&&g.s.night>=R('dutyFromNight')?120:Infinity,log:[],
    stats:{fixed:0,weak:0,bad:0,missed:0,impacts:0,tags:0,tagsRight:0,duty:null,noise:0}}
+  if(g.s.buffs)g.s.buffs.focus=0
   g.emit('shiftStart',{night:g.s.night,campaigns:camps.map(c=>c.id)})
  }
  const focusBonus=()=>g.s.owned.reduce((a,id)=>a+(g.reg.get('item',id)?.focus||0),0)
@@ -51,7 +52,9 @@ export function net(g){
  const order=(key,t)=>[['fix',...t.fix],['weak',...t.weak],['bad',...t.bad]].sort((a,b)=>hash(key,a[1])-hash(key,b[1]))
  function spawnStage(c){
   const def=g.reg.get('campaign',c.id),key=def.stages[c.stage],{tpl,text}=render(key,'alert')
-  const a=push({type:'attack',key,camp:c.id,stage:c.stage,client:def.client,title:tpl.title,card:cardOf(tpl.tag),ttl:R('alertTTL')(g.s.night),lines:text.lines,hidden:text.hidden,responses:order(key,text)})
+  // the traffic comes from somewhere real in the city (content kind 'origin'); trace names it
+  const o=g.reg.get('origin',c.id),hidden=o?{...text.hidden,trace:(text.hidden.trace?text.hidden.trace+'. ':'')+'Source: '+o.text}:text.hidden
+  const a=push({type:'attack',key,camp:c.id,stage:c.stage,client:def.client,title:tpl.title,card:cardOf(tpl.tag),ttl:R('alertTTL')(g.s.night),lines:text.lines,hidden,responses:order(key,text),origin:o?.id})
   if(owned('siem'))a.revealed.push(Object.keys(tpl.hidden)[0])
  }
  function spawnNoise(){
@@ -136,7 +139,21 @@ export function net(g){
    const a=live(id),s=sh();if(s.tools&&!s.tools.includes(tool))throw new UserError(`${tool} is not on your console yet. It unlocks on a later shift.`)
    if(!a.hidden?.[tool])throw new UserError(`${tool} finds nothing on ${id}.`)
    if(!a.revealed.includes(tool)){if(a.free!==tool&&!(tool==='hash'&&owned('edr'))){if(s.focus<=0)throw new UserError('No focus left tonight.');s.focus--}a.revealed.push(tool)}
+   g.emit('tool',{id,tool})
    return [a.hidden[tool]]
+  },
+  // a source machine seized in the field: counts as a fix on that campaign tonight
+  seize(camp,caught=0){
+   const s=sh(),c=s?.camps.find(x=>x.id===camp);if(!c)return false
+   const def=g.reg.get('campaign',camp)
+   s.stats.fixed++;c.stage=Math.max(0,c.stage-1);c.next=s.t+gap(c)
+   const left=(g.s.camp[camp]?.resolve??def.resolve??R('campaignResolve'))-1-(caught?1:0)
+   g.s.camp[camp]={...g.s.camp[camp],resolve:left}
+   g.s.trust[def.client]=Math.min(100,g.s.trust[def.client]+R('fixTrust'));g.s.rep+=R('fixRep')+(caught?2:0)
+   for(const a of Object.values(s.alerts))if(a.camp===camp&&!a.done){a.done='fix';g.emit('settled',{id:a.id,outcome:'fix',alertType:a.type})}
+   note(`Seized ${def.actor}’s machine${caught?' and caught them at it':''}.`,'good',def.client)
+   if(left<=0){g.s.flags['beat:'+camp]=true;s.camps=s.camps.filter(x=>x!==c);note(`${def.actor} is beaten.`,'good',def.client);g.emit('beat',{camp})}
+   return true
   },
   // typed tags grade Easy when right; a picked choice (pick) grades Good
   tag(id,text,picked=false){

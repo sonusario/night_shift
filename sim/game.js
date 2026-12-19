@@ -13,20 +13,32 @@ import {net} from './net.js'
 import {terminal,label} from './term.js'
 import {quests} from './quests.js'
 import {grade,question,pickCards,review,mastery,correct} from './learn.js'
+import {people} from './people.js'
+import {travel} from './travel.js'
+import {field} from './field.js'
+import {debug} from './debug.js'
 
 export const SAVE_VERSION=3
 
 export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=()=>Date.now()}={}){
  const reg=registry();for(const p of packs)p(reg);reg.freeze()
  const s=save?load(save):fresh(seed,reg)
+ // Generators (kind 'gen') build content from the save seed: the city, its
+ // people and buildings. Same seed, same city.
+ for(const gen of reg.all('gen')){const out=gen.make(s.seed);for(const [kind,list] of Object.entries(out))if(Array.isArray(list))reg.add(kind,list,'gen:'+gen.id)}
+ if(reg.all('gen').length)reg.freeze()
  // JSON encodes the disabled duty timer (Infinity) as null.
  if(s.shift?.dutyAt===null)s.shift.dutyAt=Infinity
- for(const [k,v] of Object.entries({visits:{},notes:{},coach:{}}))s[k]??=v
+ for(const [k,v] of Object.entries({visits:{},notes:{},coach:{},keys:{},traced:{},seized:{},buffs:{}}))s[k]??=v
+ // the starter bike (older saves get it too)
+ for(const i of reg.rule('starterItems'))if(!s.owned.includes(i))s.owned.push(i)
  const g=engine(s);g.reg=reg;g.now=now;g.stack=[]
  const top=()=>g.stack.at(-1)
  g.paused=()=>g.stack.some(a=>a.pause)
  sync(g)
- const W=world(g),N=net(g),T=terminal(g,N)
+ const W=world(g),N=net(g),T=terminal(g,N),P=people(g,W),TR=travel(g,W)
+ g.travel=TR
+ P.spawn()
  // An expired day badge must not strand the player behind a staff gate.
  function checkExit(){
   const p=g.ent('player'),pos=p.pos,z=W.zone(pos.z)
@@ -43,11 +55,12 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
 
  // --- activities -----------------------------------------------------------
  const ui={
-  dialog({who,lines,choices,onDone,quest}){push({kind:'dialog',pause:true,who,name:reg.get('npc',who)?.name||who,lines,i:0,choices,quest,onDone})},
+  dialog({who,lines,choices,onDone,quest,name,look,role}){push({kind:'dialog',pause:true,who,name:name||reg.get('npc',who)?.name||who,look,role:role||reg.get('npc',who)?.role,lines,i:0,choices,quest,onDone})},
   ask({title,who,questions,pass=.67,exam=false,quest,onDone,pause=true,partial=false}){push({kind:'ask',pause,title,who,questions,i:0,results:[],feedback:null,pass,exam,quest,done:false,partial,leavable:true,onDone})},
   notice(text){push({kind:'notice',pause:true,text})}
  }
  const Q=quests(g,ui)
+ const F=field(g,ui,W,T,N);g.field=F
  function openTerminal(){const t=top()?.kind==='terminal'?top():push({kind:'terminal',pause:false,lines:['Lantern SOC · type help'],input:''});t.lines.push(...pending.splice(0));return t}
  // First-time guidance, once per save, written into the console (and as an event for toasts).
  const pending=[]
@@ -93,13 +106,21 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
   const kind=ev.kind
   if(kind==='console')openTerminal()
   else if(kind==='study')study()
-  else if(kind==='shop')push({kind:'shop',pause:true,ref:ev.ref,items:shopItems(ev.ref)})
+  else if(kind==='shop')push({kind:'shop',pause:true,ref:ev.shop||ev.ref,items:shopItems(ev.shop||ev.ref)})
+  else if(kind==='chat'){const t=P.talk(ev.ref);ui.dialog({who:'cit',...t})}
+  else if(kind==='call')F.meet(ev.ref)
+  else if(kind==='machine')F.machine(ev.ref)
   else if(kind==='bed')sleep()
   else if(kind==='inspect')inspect(ev.ref)
   else if(kind==='visitor')signIn(ev.ref)
-  else if(kind==='travel')push({kind:'travel',pause:true,zones:reg.all('zone').filter(z=>z.portals.some(p=>p.to==='city')).map(z=>({id:z.id,name:z.name}))})
+  else if(kind==='travel')push({kind:'travel',pause:true,zones:busList()})
  })
- g.on('idleTalk',ev=>{const n=reg.get('npc',ev.npc);ui.dialog({who:ev.npc,lines:n.idle||[`${n.name} is busy.`]})})
+ // The bus goes to every public place, client site and your own building.
+ function busList(){
+  const p=g.ent('player')
+  return reg.all('place').filter(pl=>pl.kind!=='flats'||pl.id==='flat-home').map(pl=>({id:pl.id,name:pl.name,kind:pl.kind,addr:pl.addr,min:Math.ceil(TR.eta(p.pos,pl.id,'bus'))})).sort((a,b)=>(b.kind==='story')-(a.kind==='story')||a.min-b.min)
+ }
+ g.on('idleTalk',ev=>{if(ev.npc==='detective'&&F.detective())return;const n=reg.get('npc',ev.npc);ui.dialog({who:ev.npc,lines:n.idle||[`${n.name} is busy.`]})})
  // Physical controls in the world. First look asks the control's card (a field
  // note, +1 rep); afterwards it just describes what the player is looking at.
  function inspect(ref){
@@ -129,13 +150,16 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  }
  const shopItems=ref=>ref==='controls'
   ?reg.all('control').map(c=>({id:'control:'+c.id,name:c.name,price:c.cost*reg.rule('controlPrice'),owned:s.controls.includes(c.id),note:c.effect,card:reg.cardsBy.concept[c.tag]}))
-  :reg.all('item').map(i=>({id:'item:'+i.id,name:i.name,price:i.price,owned:s.owned.includes(i.id),note:i.note,needs:i.needs||[],card:reg.cardsBy.concept[i.card]}))
+  :reg.all('item').filter(i=>(i.shop||'laptop')===ref).map(i=>({id:'item:'+i.id,name:i.name,price:i.price,owned:!i.consumable&&s.owned.includes(i.id),note:i.note,needs:i.needs||[],card:i.card?reg.cardsBy.concept[i.card]:null}))
  function buy(id){
   const [type,key]=id.split(':'),list=type==='control'?s.controls:s.owned,def=reg.get(type,key)
   const price=type==='control'?def.cost*reg.rule('controlPrice'):def.price,card=reg.cardsBy.concept[type==='control'?def.tag:def.card]
-  if(list.includes(key))return 'owned'
+  if(list.includes(key)&&!def.consumable)return 'owned'
   if((def.needs||[]).some(n=>!s.owned.includes(n)))return 'needs'
   if(s.money<price)return 'money'
+  const refresh=()=>{const sh=g.stack.find(a=>a.kind==='shop');if(sh)sh.items=shopItems(sh.ref)}
+  // no card to answer: a plain purchase (coffee, a car)
+  if(!card){s.money-=price;if(def.consumable)for(const [k,v] of Object.entries(def.buff||{}))s.buffs[k]=(s.buffs[k]||0)+v;else list.push(key);g.emit('bought',{id});refresh();return 'bought'}
   ui.ask({title:'Set up: '+(def.name),questions:[question(g,card,'choice')],pass:1,onDone:r=>{
    if(r.ratio>=1){s.money-=price;list.push(key);g.emit('bought',{id})}else g.emit('buyFailed',{id})
    const sh=g.stack.find(a=>a.kind==='shop');if(sh)sh.items=shopItems(sh.ref)
@@ -195,17 +219,11 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  })
  g.handle('buy',({id})=>buy(id))
  g.handle('travel',({zone})=>{
+  if(!reg.get('place',zone)||s.money<reg.rule('travelCost'))return false
   if(top()?.kind==='travel')pop()
-  const z=reg.get('zone',zone),cost=reg.rule('travelCost')
-  const arrival=reg.get('zone','city').portals.find(p=>p.to===zone)
-  if(!z?.portals.some(p=>p.to==='city')||!arrival||s.money<cost)return false
-  s.money-=cost
-  if(!s.shift){
-   s.clock.min+=reg.rule('travelMinutes')
-   if(s.clock.min>=reg.rule('shiftStart'))startShift()
-  }
-  const p=g.ent('player');p.pos={z:zone,x:arrival.tx+.5,y:arrival.ty+.5};delete p.path;delete p.goal;delete p.walk
-  g.emit('entered',{id:'player',zone,from:'travel'});return true
+  const min=TR.ride(zone)
+  if(!s.shift&&s.clock.min>=reg.rule('shiftStart'))startShift()
+  return min
  })
  g.handle('sleep',()=>sleep())
  g.handle('clockIn',()=>{if(!s.shift&&s.clock.min<reg.rule('shiftStart')){startShift();return true}return false})
@@ -214,13 +232,15 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  g.view=()=>{
   const p=g.ent('player'),z=p.pos.z
   return {zone:reg.get('zone',z),player:{id:'player',...p},
-   ents:Object.entries(s.e).filter(([,e])=>e.pos?.z===z).map(([id,e])=>({id,...e})),
+   ents:Object.entries(s.e).filter(([,e])=>e.pos?.z===z).map(([id,e])=>{const d=e.use?.kind==='machine'&&entDef(e.use.ref);return {id,...e,active:d?.camp?F.live(d.camp):undefined}}),
    clock:s.clock.min,night:s.night,act:s.act,money:s.money,rep:s.rep,trust:s.trust,focus:s.shift?.focus??null,
    shift:s.shift?{t:s.shift.t,open:N.list().length}:null,
-   activity:top()||null,tracker:Q.tracker(),nearest:W.nearest(z,p.pos.x,p.pos.y),ending:s.flags.ending||null,access:need=>W.access(need)}
+   activity:top()||null,tracker:[...Q.tracker(),...F.tracker()],ride:s.ride||null,rides:Object.entries(reg.rule('vehicles')).filter(([,v])=>s.owned.includes(v.item)).map(([k])=>k),nearest:W.nearest(z,p.pos.x,p.pos.y),ending:s.flags.ending||null,access:need=>W.access(need)}
  }
- g.save=()=>JSON.stringify(s)
- Object.assign(g,{ui,world:W,net:N,term:T,quests:Q,mastery:o=>mastery(g,o)})
+ // citizens and waiting people are rebuilt from the seed and clock, so they are not saved
+ g.save=()=>{const e={};for(const id in s.e)if(!/^(cit|fx):/.test(id))e[id]=s.e[id];return JSON.stringify({...s,e})}
+ Object.assign(g,{ui,world:W,net:N,term:T,quests:Q,people:P,mastery:o=>mastery(g,o)})
+ debug(g,{N,Q,sync,people:P,W,T})
  for(const t of ['flag','questDone'])g.on(t,()=>sync(g))
  Q.syncAct()
  g.flush()
@@ -231,7 +251,7 @@ function fresh(seed,reg){
  const start=reg.rule('start')
  return {v:SAVE_VERSION,seed,nextId:0,e:{player:{pos:{...start,x:start.x+.5,y:start.y+.5},body:{r:.3},name:'You',look:'player'}},
   clock:{min:reg.rule('dayStart')},night:1,act:0,money:0,rep:0,trust:Object.fromEntries(reg.all('client').map(c=>[c.id,70])),
-  seen:{},quests:{},flags:{},camp:{},visits:{},notes:{},coach:{},controls:[],owned:[],exams:[],examTries:{},history:[],shift:null,settings:{}}
+  seen:{},quests:{},flags:{},camp:{},visits:{},notes:{},coach:{},keys:{},traced:{},seized:{},buffs:{},controls:[],owned:[],ride:null,exams:[],examTries:{},history:[],shift:null,settings:{}}
 }
 export function load(text){
  const s=typeof text==='string'?JSON.parse(text):text
@@ -246,7 +266,7 @@ export function load(text){
 export const holds=(s,r)=>!r||((r.flags||[]).every(f=>s.flags[f])&&(r.quests||[]).every(q=>s.quests[q]?.done))
 function sync(g){
  const want={},s=g.s
- for(const z of g.reg.all('zone'))for(const e of z.ents||[])if(holds(s,e.requires))want['use:'+e.id]={pos:{z:z.id,x:e.x+.5,y:e.y+.5},use:{kind:e.kind,ref:e.id},name:e.name,look:e.look||e.kind}
+ for(const z of g.reg.all('zone'))for(const e of z.ents||[])if(holds(s,e.requires))want['use:'+e.id]={pos:{z:z.id,x:e.x+.5,y:e.y+.5},use:{kind:e.kind,ref:e.id,...(e.shop?{shop:e.shop}:{})},name:e.name,look:e.look||e.kind}
  for(const n of g.reg.all('npc')){
   const at=[n,...(n.moves||[]).filter(m=>holds(s,m))].at(-1)
   want['npc:'+n.id]={pos:{z:at.zone,x:at.x+.5,y:at.y+.5},npc:n.id,use:{kind:'talk',ref:n.id},name:n.name,look:n.look||n.id}

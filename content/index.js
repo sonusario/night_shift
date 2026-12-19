@@ -8,7 +8,9 @@ import {objectives,acts,scenes} from './syllabus.js'
 import * as T from './threats.js'
 import {makeDuty,gradeDuty,DUTIES} from './duties.js'
 import {items as homeItems} from './home-items.js'
-import {zones,npcs} from './world.js'
+import {npcs} from './world.js'
+import {makeCity} from './city.js'
+import {calls} from './field.js'
 import {quests,exams} from './story.js'
 
 const CLIENTS=['harbor','copperline','brightwater','paperkite','ridgeway']
@@ -27,7 +29,12 @@ export const rules=reg=>reg.add('rule',Object.entries({
  ramp:n=>{const r=[[0,2,2,false,['logs']],[1,3,1.5,false,['logs','trace']],[1,5,1.25,true,['logs','trace','hash']]][n-1]||[9,99,1,true,['logs','trace','hash']];return {camps:r[0],noise:r[1],ttl:r[2],duty:r[3],tools:r[4]}},
  directorBoost:3,twinShare:w=>.25+.3*(1-w),dutyFromNight:3,dutyTTL:150,
  pay:(st)=>100+15*st.fixed+(st.duty==='right'?20:0)-10*st.impacts,
- examRetryNights:1,travelCost:5,travelMinutes:20,studyN:10,
+ examRetryNights:1,travelCost:5,busWait:8,busSpeed:7,studyN:10,
+ // vehicles: speed × walking by the tile underfoot outdoors; avg is for trip estimates
+ vehicles:{bike:{item:'bike',avg:2.2,base:1.6,speed:{'=':2.6,'_':2.4,'+':2.3,'.':2,',':1.6}},car:{item:'car',avg:3.6,base:1,speed:{'=':5,'_':4.6,'+':1.4,'.':1.2,',':1}}},
+ starterItems:['bike'],
+ // timed onsite jobs: offered at these clock times, time allowed, how long the contact waits after
+ callTimes:[9*60,13*60,17*60],callBudget:45,callStay:20,
  ending:s=>{const t=Object.values(s.trust),avg=t.reduce((a,b)=>a+b,0)/t.length;return avg>=70?'trusted':avg>=40?'kept':'thin'}
 }).map(([id,value])=>({id,value})))
 
@@ -46,11 +53,17 @@ export const threats=reg=>{
  reg.add('control',T.controls)
  reg.add('duty',DUTIES.map(id=>({id,make:seed=>makeDuty(id,seed),grade:gradeDuty})))
  reg.add('item',homeItems.map(i=>({...i,focus:i.id==='lab'?1:0})))
+ reg.add('item',[
+  {id:'bike',shop:'dealer',name:'Bicycle',price:80,note:'Your starter ride. Twice as fast as walking on the road.'},
+  {id:'car',shop:'dealer',name:'Used hatchback',price:900,note:'Fast on roads, no bus fares. Slow across grass.'},
+  {id:'coffee',shop:'cafe',name:'Large coffee',price:4,consumable:true,buff:{focus:1},note:'One more focus on tonight’s shift.'}])
+ reg.add('call',calls)
 }
 
 export const world=reg=>{
- reg.add('zone',zones())
  reg.add('npc',npcs())
+ // the city, its buildings and people come from the save seed (content/city.js)
+ reg.add('gen',[{id:'city',make:makeCity}])
 }
 
 export const story=reg=>{

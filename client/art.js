@@ -12,7 +12,7 @@ const cast={
  mei:['#e4a077','#2b233c','#c771c8'],gloria:['#915340','#b2acb0','#8b80e0'],proctor:['#efb27a','#884c32','#7298aa']
 }
 export function portrait(c,id,x,y,k,dir=0,walk=0){
- const [skin,hair,coat]=cast[id]||cast.player
+ const [skin,hair,coat]=typeof id==='string'&&id.startsWith('p:')?id.slice(2).split(','):cast[id]||cast.player
  c.save();c.translate(x,y);c.scale(k,k)
  const r=(x,y,w,h,a)=>{c.fillStyle=a;c.fillRect(x,y,w,h)}
  r(-6,-2,12,2,'#0b13287a')
@@ -43,7 +43,8 @@ export function portrait(c,id,x,y,k,dir=0,walk=0){
 }
 export function scene(c,v,W,H,t,moving,dir,target){
  const z=v.zone,p=v.player.pos,out=z.outdoor,cols=z.map[0].length,rows=z.map.length
- const tile=Math.max(26,Math.min(68,Math.round(Math.min(W/10,H/8,W>800?H/12:60))))
+ // outdoors zooms out: the city is big and you want to see the next street
+ const tile=out?Math.max(22,Math.min(36,Math.round(Math.min(W/16,H/12)))):Math.max(26,Math.min(68,Math.round(Math.min(W/10,H/8,W>800?H/12:60))))
  const k=tile/16,view=H-114
  function camera(size,n,at){return Math.round(size>=n*tile?(size-n*tile)/2:Math.max(size-n*tile,Math.min(0,size/2-at*tile)))}
  const ox=camera(W,cols,p.x),oy=56+camera(view,rows,p.y)
@@ -100,15 +101,23 @@ export function scene(c,v,W,H,t,moving,dir,target){
   if('ESLd'.includes(a)||(!out&&a==='D'))return passage(x,y,a)
   const n=(x*39+y*17+x*y)%11
   if(out){
-   if(z.id==='city'&&a==='#'&&x>=20&&x<=22){
-    rect(0,0,16.1,16.1,'#25577b');rect((n+Math.floor(t*2))%10,4+n,6,1,'#4794ae')
-    if(x!==21)rect(x===20?0:14,0,2,16,'#142d4a')
+   if(a==='w'){
+    rect(0,0,16.1,16.1,'#25577b');rect((n+Math.floor(t*2))%10,4+n%8,6,1,'#4794ae')
+    if(z.map[y][x-1]!=='w'&&z.map[y][x-1]!=='_')rect(0,0,2,16,'#142d4a')
+    if(z.map[y][x+1]!=='w'&&z.map[y][x+1]!=='_')rect(14,0,2,16,'#142d4a')
+   }else if(a==='_'){
+    const edge=z.map[y-1]?.[x]==='w'?0:z.map[y+1]?.[x]==='w'?14:-1
+    rect(0,0,16.1,16.1,'#6b5a4c');for(let i=0;i<16;i+=4)rect(i,0,1,16,'#5a4a3f')
+    if(edge>=0)rect(0,edge,16,2,'#c9b48f')
    }else if(a==='='){
-    rect(0,0,16.1,16.1,'#374361');if(x===5||x===27)for(let i=0;i<16;i+=4)rect(1,i,14,2,'#a3b0b0')
-    else if(y===13&&x%2)rect(2,15,12,1,gold)
-   }else if(a==='+'||a==='~'){
+    rect(0,0,16.1,16.1,'#374361')
+    const h=z.map[y-1]?.[x]==='='&&z.map[y+1]?.[x]==='=',v=z.map[y]?.[x-1]==='='&&z.map[y]?.[x+1]==='='
+    if(v&&!h&&z.map[y-1]?.[x]!=='='&&x%2)rect(2,15,12,1,gold)
+    else if(h&&!v&&z.map[y]?.[x-1]!=='='&&y%2)rect(15,2,1,12,gold)
+   }else if(a==='+'){
     rect(0,0,16.1,16.1,'#72809a');rect(0,0,15,15,'#8696a7');rect(1,1,14,1,'#98a9b7')
-    if(a==='~'&&(y===10||y===25))rect(0,1,16,2,ink)
+   }else if(a==='.'){
+    rect(0,0,16.1,16.1,'#6f8a5a');rect(n,6,3,1,'#8aa86a');if(n===4)rect(9,10,2,2,'#e7c36a')
    }else{
     rect(0,0,16.1,16.1,a==='#'?'#1d4148':'#397069')
     rect(n,4,2,2,'#569174');rect(n+3,3,1,2,'#569174');if(n===2)rect(8,9,2,2,gold)
@@ -132,7 +141,7 @@ export function scene(c,v,W,H,t,moving,dir,target){
   }
  }
  function building(b){
-  const [title,color,light]=paint[b.id]
+  const [title,color,light]=b.paint||paint[b.id]||['','#4a5670',snow]
   rect(-2,2,116,96,'#07132855');box(0,-4,112,100,color)
   box(2,-4,108,27,'#303d5a');rect(5,0,102,2,light)
   for(const j of [6,70,85]){box(j,6,13,10,'#647797');rect(j+2,9,9,2,ink)}
@@ -146,11 +155,15 @@ export function scene(c,v,W,H,t,moving,dir,target){
   box(45,66,22,30,'#16324a');rect(48,69,16,26,light);rect(49,72,14,23,'#203449');rect(59,82,2,2,gold)
   c.restore()
   box(-1,48,114,17,ink);rect(1,63,110,2,light)
-  c.textAlign='center';c.font='bold 10px monospace';c.fillStyle=light;c.fillText(title,56,59)
+  c.textAlign='center';c.font='bold 10px monospace';c.fillStyle=light;c.fillText(b.label||title,56,59,104)
   glow(56+shift,92,18,light+'55')
  }
- function prop(a){
+ function bike(){rect(1,12,5,1,ink);rect(10,12,5,1,ink);for(const cx of [3,13]){rect(cx-3,9,6,6,ink);rect(cx-2,10,4,4,'#45516b')}rect(4,9,9,1,red);rect(8,7,1,3,red)}
+ function prop(a,live){
   rect(0,10,16,5,'#0e192c66')
+  if(a==='pc'){box(1,-2,14,10,'#26314a');rect(3,0,10,6,live?mint:'#1b2a44');if(live){for(let i=0;i<3;i++)rect(4,1+i*2,(i*5+Math.floor(t*6))%8+2,1,ink);glow(8,3,14,'#66f6ca55')}rect(6,8,4,3,ink);rect(3,11,10,2,'#4a5670');return}
+  if(a==='shelf'){box(0,-10,16,24,'#7a6a52');for(let j=-8;j<10;j+=6){rect(2,j,12,4,ink);for(let i=3;i<14;i+=3)rect(i,j+1,2,3,[red,gold,mint,sky][(i+j+20)%4])}return}
+  if(a==='bench'){rect(1,4,14,3,'#8a5a3c');rect(1,8,14,2,'#6d4630');rect(2,10,2,4,ink);rect(12,10,2,4,ink);return}
   if(a==='lamp'||a==='stop'){
    rect(7,-11,3,24,ink);box(3,-15,11,11,a==='stop'?sky:gold)
    if(a==='lamp')glow(8,-10,20,'#ffe3927f')
@@ -216,17 +229,24 @@ export function scene(c,v,W,H,t,moving,dir,target){
    }
   }
  }
- for(let y=0;y<rows;y++)for(let x=0;x<cols;x++)local(x,y,()=>tileArt(x,y,z.map[y][x]))
+ const x0=Math.max(0,Math.floor(-ox/tile)-1),x1=Math.min(cols-1,Math.ceil((W-ox)/tile)+1),y0=Math.max(0,Math.floor(-oy/tile)-1),y1=Math.min(rows-1,Math.ceil((H-oy)/tile)+1)
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)local(x,y,()=>tileArt(x,y,z.map[y][x]))
+ const seen=(x,y,m=10)=>x>=x0-m&&x<=x1+m&&y>=y0-m&&y<=y1+m
  const xy=pos=>[Math.round(ox+pos.x*tile),Math.round(oy+pos.y*tile)]
  for(const [x,y] of v.player.path||[]){const [u,l]=xy({x,y});rect(u-2,l-2,5,5,gold)}
  const layers=[]
- for(const b of z.blocks||[])layers.push([b.y+(b.h||6),()=>local(b.x,b.y,()=>{c.scale((b.w||7)/7,(b.h||6)/6.25);building(b)})])
- for(const a of z.props||[])layers.push([a.y+.85,()=>local(a.x,a.y,()=>prop(a.kind))])
- const DEVICES=new Set(['camera','reader','sensor','lamp','clipboard','coffee','fence','bollard','ups','generator','locker'])
- for(const e of v.ents)if(e.use&&!e.npc&&DEVICES.has(e.look))layers.push([e.pos.y-.15,()=>local(e.pos.x-.5,e.pos.y-.5,()=>prop(e.look))])
- for(const e of v.ents)if(!e.use||e.npc){
-  const [x,y]=xy(e.pos)
-  layers.push([e.pos.y,()=>portrait(c,e.npc||e.look,x,y+tile*.33,k,e.use?0:dir,!e.use&&moving?(Math.floor(t*9)%2?1:-1):0)])
+ for(const b of z.blocks||[])if(seen(b.x+b.w/2,b.y+b.h/2,12))layers.push([b.y+(b.h||6),()=>local(b.x,b.y,()=>{c.scale((b.w||7)/7,(b.h||6)/6.25);building(b)})])
+ for(const a of z.props||[])if(seen(a.x,a.y,2))layers.push([a.y+.85,()=>local(a.x,a.y,()=>prop(a.kind))])
+ const DEVICES=new Set(['camera','reader','sensor','lamp','clipboard','coffee','fence','bollard','ups','generator','locker','pc'])
+ for(const e of v.ents)if(e.use&&!e.npc&&DEVICES.has(e.look))layers.push([e.pos.y-.15,()=>local(e.pos.x-.5,e.pos.y-.5,()=>prop(e.look,e.active))])
+ const riding=out&&v.ride
+ for(const e of v.ents)if(!e.use||e.npc||e.cit||e.temp){
+  const [x,y]=xy(e.pos),me=!e.use,walking=me?moving:!!(e.path&&e.path.length)
+  layers.push([e.pos.y,()=>{
+   if(me&&riding==='car'){local(e.pos.x-.5,e.pos.y-.4,()=>prop('car'));return}
+   if((me&&riding==='bike')||(e.bike&&walking&&out))local(e.pos.x-.5,e.pos.y-.5,()=>bike())
+   portrait(c,e.npc||e.look,x,y+tile*.33,k,me?dir:0,walking?(Math.floor(t*9)%2?1:-1):0)
+  }])
  }
  layers.sort((a,b)=>a[0]-b[0]).forEach(a=>a[1]())
  if(dark)rect(0,0,W,H,out?'#07123670':'#07123632')
@@ -244,8 +264,9 @@ export function scene(c,v,W,H,t,moving,dir,target){
  }
 
  for(const e of v.ents)if(e.use){
+  if(e.cit&&e.id!==v.nearest)continue
   const [x,y]=xy(e.pos),main=e.id===target
-  const name=e.npc?e.name.split(' ')[0]:e.name
+  const name=e.npc||e.cit||e.temp?e.name.split(' ')[0]:e.name
   const Y=y-tile*(e.npc?1.18:e.use.kind==='inspect'||e.use.kind==='visitor'?1.36:1.98)
   c.font='bold 12px monospace';c.textAlign='center'
   const w=c.measureText(name).width+14

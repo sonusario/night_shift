@@ -27,7 +27,9 @@ Either may touch the other's files to fix a bug; say so in the handoff.
 
 ## The game (as built in sim/)
 
-- **Open world.** Zones are tile maps joined by doors. Lantern City connects home, the Lantern office, five client sites and the testing center. Walk (held direction or click/tap to walk, routed across zones), or take the bus (`travel`, costs money and time).
+- **Open world.** Zones are tile maps joined by doors. Lantern City is generated from the save seed (`content/city.js`, WFC road network, river, ~190×130 tiles, open border, every building walkable round): flats with neighbours' units, shops, offices, police, a car dealer, internet cafes, libraries, warehouses, parks, plus the fixed story buildings. ~125 citizens live, work shifts and go out (`sim/people.js`, not saved). Walk, ride the starter bike, take the bus (fare, real minutes) or buy a car (`sim/travel.js`).
+- **Field work.** Timed onsite jobs ring during the day, placed so the deadline fits the transport the player has now (`sim/field.js`, `content/field.js`). Campaign traffic comes from real machines (`origin`): trace names them, a live machine can be seized (a fix), locked places need a warrant from the detective.
+- **Debug.** Menu → About → Debug tools, then Menu → Debug: jump to any story quest, set time, money, shift, teleport.
 - **Day.** 06:00–22:00. Main quest steps, daily client requests, side tickets, studying, shopping. Activities pause the clock.
 - **Night shift.** 22:00 starts the shift wherever the player is; the SOC console is where the work happens. Campaigns walk Recon → Impact against clients; noise (with twins) and a duty fill the queue. All work is in the analyst terminal: `ls open logs trace hash tag respond flag submit clients controls deploy status`. Tag first (typed, or choices), then respond. Pressure rules from v13 kept: fix pushes back, partial holds, bad/missed advances, impact costs trust and reputation. Three fixes beat a campaign.
 - **Story spine.** 40 main quests (legacy S01–S40) plus four act reviews, the certification exam and an ending. Each main quest: talk to the contact, solve the case (PBQ), answer three cards in context, work that night's shift, debrief with Priya. Act finales need that act's campaign beaten (S06 zer0cool, S15 drift, S24 Glasshouse, S33 Pruitt, S40 Tidewater).
@@ -45,7 +47,7 @@ g.do({t:'walk',dx,dy}); g.step(dt); const v=g.view(); for(const ev of g.drain())
 localStorage.setItem('secnet.v1',g.save())   // when g.stack is empty
 ```
 
-**Commands** `walk{dx,dy}` `walkTo{z?,x,y}` `use{id?}` `next` `answer{value}` `term{line}` `close` `buy{id}` `travel{zone}` `sleep` `clockIn`. Terminal also takes `pick <id> <n>` (tag with the n-th choice; typed tags grade higher). Helpers: `g.term.model(sel)` (tap-first console: `{clock,focus,alerts[{id,title,client,type,left,urgent,tag,line}],detail{lines,revealed,tools[],tags[]|responses[],duty?,submit?},quick[]}`, every button is `{label,line}` to send through `term`), `g.term.complete(prefix)`, `g.world.path/route`, `g.quests.where(questId)` for markers, `g.mastery(obj)`.
+**Commands** `walk{dx,dy}` `walkTo{z?,x,y}` `use{id?}` `next` `answer{value}` `term{line}` `close` `buy{id}` `travel{zone}` (a place id) `ride{mode}` `sleep` `clockIn` `debug{op,…}`. Terminal also takes `pick <id> <n>` (tag with the n-th choice; typed tags grade higher). Helpers: `g.term.model(sel)` (tap-first console: `{clock,focus,alerts[{id,title,client,type,left,urgent,tag,line}],detail{lines,revealed,tools[],tags[]|responses[],duty?,submit?},quick[]}`, every button is `{label,line}` to send through `term`), `g.term.complete(prefix)`, `g.world.path/route`, `g.quests.where(questId)` for markers, `g.mastery(obj)`.
 
 **View** `zone` (def + map rows) · `ents` in zone (`pos, name, look, npc?, use?`) · `player` · `clock` (minutes) · `night act money rep trust focus shift` · `activity` (top of stack) · `tracker` (open quests, main first, `{title, do, where, blocked}`) · `nearest` usable · `ending` · `access(need)` (true if the player may pass a lock).
 
@@ -61,7 +63,7 @@ localStorage.setItem('secnet.v1',g.save())   // when g.stack is empty
 | travel | `zones[{id,name}]` | `travel`, `close` |
 | notice | `text` | `next` |
 
-**Events** `entered arrived blocked use alert settled log impact beat shiftStart shiftEnd reviewed answered step stepFailed questDone act flag examDone bought buyFailed studied slept ending activity idleTalk denied{lock} granted signedIn{client} fieldNote{id,ok} askLeft{quest} coach{key}`.
+**Events** `call callDone callMissed traced seized seizeFailed warrant rode ride tool` `entered arrived blocked use alert settled log impact beat shiftStart shiftEnd reviewed answered step stepFailed questDone act flag examDone bought buyFailed studied slept ending activity idleTalk denied{lock} granted signedIn{client} fieldNote{id,ok} askLeft{quest} coach{key}`.
 
 **Physical world** Zone `locks:[{x,y,need,label,card}]` are door tiles, solid until `access(need)`: a flag (`badge:lantern`, `badge:soc`, `badge:server`, granted by S01/S02) or `visit:<client>` (signed the visitor log tonight). NPCs are solid. Use kinds `inspect` (first look asks the control's card, +1 rep, then a note) and `visitor` (day badge). Zone ents and NPC spots take `requires:{quests,flags}`; NPCs take `moves:[{requires,to}]`. Floor plans are ASCII in `content/world.js` (legend at the top). First shifts ramp by shifts worked (rule `ramp`: campaigns, noise, TTL, duty, unlocked tools) and the console coaches once per new thing (`s.coach`).
 
@@ -73,7 +75,9 @@ localStorage.setItem('secnet.v1',g.save())   // when g.stack is empty
 - **Threat:** add an `alert` (tag must be a card concept) and a `campaign` with five stage ids, `client`, `act`. Noise: `noise` with optional `twin`.
 - **Physical control:** add a prop letter or a marker with `look(id,name,card concept,note,{requires})` to a floor plan.
 - **New mechanic:** a step kind (`grant{flags}` exists) in `sim/quests.js`, a terminal command via `reg.add('cmd',[{id,use,does,run}])`, a system via `g.system()`.
-- **Zone:** `{id,name,map:[rows],portals:[{x,y,to,tx,ty}],ents:[{id,kind,x,y,name}]}`; `#` solid, `D` door. Tests prove every zone is reachable both ways.
+- **Zone:** a floor plan in `content/world.js` FLOORS (story) or a generator in `content/city.js`. Portal letters: `D` street, `S` stairs (bottom wall), `U` stairs up (top wall), `E` exit, `H` your flat. Tests prove every zone is reachable both ways and no portal bounces a held direction.
+- **Timed job:** add `{id,title,place:[kinds],who,text,cards,reward}` to `content/field.js`.
+- **Campaign source:** `origin` entries come from `content/city.js` (place, machines, people, optional lock).
 
 `node test.mjs` checks all of this, including a bot that plays the whole game through commands only.
 

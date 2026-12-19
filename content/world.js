@@ -9,17 +9,6 @@
 // cameras, fencing, bollards, lighting and sensors. Some arrive only after a quest shows the need
 // (`requires`). Ids of zones, NPCs and stations are the contract with quests and saves.
 
-export const BUILDINGS=[
- // id, name, kind, client, city footprint [x,y,w,h]
- ['home','Your apartment','home',null,[2,5,6,5]],
- ['lantern','Lantern Security','office',null,[10,2,9,8]],
- ['harbor','Harbor Street Clinic','site','harbor',[24,3,8,7]],
- ['copperline','Copperline Credit Union','site','copperline',[34,4,7,6]],
- ['brightwater','Brightwater Municipal Water','site','brightwater',[1,16,9,7]],
- ['paperkite','Paperkite','site','paperkite',[11,17,8,6]],
- ['ridgeway','Ridgeway County Records','site','ridgeway',[24,16,8,7]],
- ['testing','Testing center','exam',null,[34,17,6,5]]
-]
 
 const badge={lantern:{need:'badge:lantern',label:'Lantern staff badge',card:'Access badge'},
  soc:{need:'badge:soc',label:'SOC vestibule',card:'Access control vestibule'},
@@ -29,7 +18,7 @@ const look=(id,name,card,note,extra={})=>({ent:{id,kind:'inspect',name,card,note
 const reception=(c,id)=>({ent:{id,kind:'visitor',name:'Visitor log',client:c,look:'clipboard'}})
 
 export const FLOORS=[
- {id:'home',name:'Your apartment',kind:'home',plan:[
+ {id:'home',name:'Your flat',kind:'home',out:'flat',plan:[
   '##############',
   '#B.l#b..k.p..#',
   '#0..#...1....#',
@@ -74,9 +63,9 @@ export const FLOORS=[
   '##########L#####d#####',
   '##########4#####.#####',
   '##########L#####.#####',
-  '#..S......5..........#',
+  '#.........5..........#',
   '#p.......x........T..#',
-  '######################'],
+  '###S##################'],
   locks:[badge.server,badge.soc,badge.soc],
   at:{0:{ent:{id:'console',kind:'console',name:'SOC console'}},1:{ent:{id:'office-desk',kind:'study',name:'Study desk'}},2:{ent:{id:'controls',kind:'shop',name:'Procurement'}},
    3:look('server-sensor','Floor sensor','Sensors: pressure','Pressure mats inside the server room door raise an alarm if anyone stands there after hours.',{look:'sensor'}),
@@ -134,7 +123,7 @@ export const FLOORS=[
  // The pump station yard (S10 "Fences and Floodlights"): fence and bollards from the start; lighting
  // and motion sensors arrive once the floor-plan review is done.
  {id:'brightwater-yard',name:'Pump station yard',kind:'site',client:'brightwater',outdoor:true,exit:'brightwater',plan:[
-  'FFFFFFFFFFEFFFFFFFFFF',
+  'FFFFFFFFFFFFFFFFFFFFF',
   'F...................F',
   'F..tt.......1....tt.F',
   'F..tt............tt.F',
@@ -143,7 +132,7 @@ export const FLOORS=[
   'F...................F',
   'F.o.o.o.o.o.o.o.o.o.F',
   'F.........5.........F',
-  'FFFFFFFFFFFFFFFFFFFFF'],
+  'FFFFFFFFFFEFFFFFFFFFF'],
   at:{1:look('yard-fence','Perimeter fence','Fencing','Three metres of mesh with an anti-climb top. It deters, delays and channels everyone to the gate.',{look:'fence'}),
    2:look('yard-lights','Floodlights','Lighting','Motion-triggered floodlights over the pumps.',{look:'lamp',requires:{quests:['S10']}}),
    3:look('yard-ir','Infrared sensor','Sensors: infrared','Passive infrared heads see body heat crossing the yard at night.',{look:'sensor',requires:{quests:['S10']}}),
@@ -210,10 +199,10 @@ export const PEOPLE={
  proctor:{name:'Proctor',role:'Testing center'}
 }
 
-// ---- generator: plans → zones, NPCs, city -----------------------------------------------
-const PROPS={k:'desk',r:'rack',b:'books',p:'plant',m:'med',v:'vault',t:'tank',s:'sofa',T:'table',c:'console',n:'screen',x:'box',l:'lamp',B:'bed',a:'laptop',F:'fence',o:'bollard',K:'locker',g:'generator',u:'ups',q:'counter'}
-function build(f){
- const rows=f.plan.map(r=>[...r]),w=rows[0].length,props=[],locks=[],marks={},doors={D:[],E:[],S:[]}
+// ---- plans → zones and NPCs (content/city.js places them in the generated city) ----------
+export const PROPS={k:'desk',r:'rack',b:'books',p:'plant',m:'med',v:'vault',t:'tank',s:'sofa',T:'table',c:'console',n:'screen',x:'box',l:'lamp',B:'bed',a:'laptop',F:'fence',o:'bollard',K:'locker',g:'generator',u:'ups',q:'counter',C:'car',P:'pc',Y:'shelf',W:'bench',R:'cell'}
+export function build(f){
+ const rows=f.plan.map(r=>[...r]),w=rows[0].length,props=[],locks=[],marks={},doors={D:[],E:[],S:[],U:[],H:[]}
  let li=0
  rows.forEach((r,y)=>{if(r.length!==w)throw Error(`${f.id} row ${y} is ${r.length} wide, expected ${w}`)
   r.forEach((ch,x)=>{
@@ -225,41 +214,13 @@ function build(f){
  if(li!==(f.locks||[]).length)throw Error(`${f.id}: ${li} L tiles, ${(f.locks||[]).length} locks`)
  const map=rows.map(r=>r.join(''))
  // arrival: the first open neighbour of a door that is not itself a door
- const arrive=({x,y})=>{for(const [dx,dy] of [[0,-1],[0,1],[1,0],[-1,0]]){const c=map[y+dy]?.[x+dx];if(c&&!'#DESL'.includes(c))return {x:x+dx,y:y+dy}}throw Error(f.id+' door without floor')}
+ const arrive=({x,y})=>{for(const [dx,dy] of [[0,-1],[0,1],[1,0],[-1,0]]){const c=map[y+dy]?.[x+dx];if(c&&!'#DESLUH'.includes(c))return {x:x+dx,y:y+dy}}throw Error(f.id+' door without floor')}
  return {f,map,props,locks,marks,doors,arrive}
 }
 
-export function zones(){
- const built=Object.fromEntries(FLOORS.map(f=>[f.id,build(f)]))
- const city=cityZone(),out=[city]
- for(const {f,map,props,locks,marks,doors,arrive} of Object.values(built)){
-  const portals=[]
-  for(const d of doors.D){const [x,y,w,h]=BUILDINGS.find(b=>b[0]===f.id)[4],door={x:x+Math.floor(w/2),y:y+h-1},a=arrive(d);portals.push({x:d.x,y:d.y,to:'city',tx:door.x,ty:door.y+1});city.portals.push({x:door.x,y:door.y,to:f.id,tx:a.x,ty:a.y})}
-  for(const d of doors.E){const o=built[f.exit],a=o.arrive(o.doors.E[0]);portals.push({x:d.x,y:d.y,to:f.exit,tx:a.x,ty:a.y})}
-  for(const d of doors.S){const o=built[f.stairs],a=o.arrive(o.doors.S[0]);portals.push({x:d.x,y:d.y,to:f.stairs,tx:a.x,ty:a.y})}
-  const ents=Object.entries(f.at||{}).filter(([,v])=>v.ent).map(([k,v])=>({...v.ent,x:marks[k].x,y:marks[k].y}))
-  out.push({id:f.id,name:f.name,kind:f.kind,client:f.client,outdoor:!!f.outdoor,map,props,locks,portals,ents,solid:'#'})
- }
- return out
-}
 export function npcs(){
  const where={}
  for(const f of FLOORS){const {marks}=build(f);for(const [k,v] of Object.entries(f.at||{}))if(v.npc)where[v.npc]={zone:f.id,x:marks[k].x,y:marks[k].y}}
  return Object.entries(PEOPLE).map(([id,p])=>({id,...p,...where[id],moves:p.moves?.map(m=>({flags:m.flags,...where[m.at]}))}))
 }
 
-// The city: river at x 20–22 with two bridges, a road at y 13–14, pavements; buildings by footprint.
-function cityZone(){
- const W=43,H=28,m=Array.from({length:H},(_,y)=>Array.from({length:W},(_,x)=>!x||!y||x===W-1||y===H-1?'#':','))
- for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
-  const river=x>=20&&x<=22
-  m[y][x]=river&&!(y>=10&&y<=15||y>=23&&y<=25)?'#':y===13||y===14?'=':river?'~':y===10||y===11||y>=23?'+':','
- }
- const blocks=[]
- for(const [id,,,,[x,y,w,h]] of BUILDINGS){blocks.push({id,x,y,w,h});for(let j=0;j<h;j++)for(let i=0;i<w;i++)m[y+j][x+i]='#';m[y+h-1][x+Math.floor(w/2)]='D'}
- const props=[]
- for(const s of 'tree 1 3,tree 9 3,tree 33 2,tree 41 9,tree 1 24,tree 10 24,tree 41 23,tree 32 24,lamp 3 11,lamp 17 11,lamp 25 11,lamp 38 11,lamp 8 24,lamp 18 24,lamp 28 24,lamp 40 24,stop 19 12,car 7 12,car 29 15,car 14 15,tree 26 1,tree 19 1,tree 12 25,tree 31 25'.split(',')){
-  const [kind,x,y]=s.split(' ');if(m[y][x]==='#'||m[y][x]==='D')throw Error('city prop on a building: '+s);m[y][x]='#';props.push({kind,x:+x,y:+y})
- }
- return {id:'city',name:'Lantern City',map:m.map(r=>r.join('')),outdoor:true,portals:[],props,blocks,solid:'#',ents:[{id:'bus',kind:'travel',x:19,y:11,name:'Bus stop'}]}
-}

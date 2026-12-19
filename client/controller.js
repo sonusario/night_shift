@@ -98,9 +98,13 @@ export function controller(storage,touch=false){
   ui.open(null);ui.walk=ui.target=ui.resume=null
   ui.send('walkTo',{z:id,x:door.tx+.5,y:door.ty+.5})
  }
+ ui.ride=()=>{
+  const v=ui.g.view(),list=[null,...v.rides],next=list[(list.indexOf(v.ride)+1)%list.length]
+  ui.send('ride',{mode:next})
+ }
  ui.track=q=>{
   if(q.blocked||q.do==='shift')return ui.go('use:console')
-  const dest=ui.g.quests.where(q.quest)
+  const dest=q.field?ui.g.field.where(q.quest):ui.g.quests.where(q.quest)
   if(dest?.ent)ui.go(dest.ent,q.quest)
   else if(dest?.zone)ui.goZone(dest.zone)
  }
@@ -192,6 +196,7 @@ export function controller(storage,touch=false){
    if(k==='m')ui.open('map')
    else if(k==='j')ui.open('journal')
    else if(k==='q')ui.buttons.find(b=>b.id==='objective')?.fn()
+   else if(k==='b')ui.ride()
    else if(['e','enter',' '].includes(k))ui.use()
    else ui.held.add(k)
    return
@@ -283,6 +288,14 @@ export function controller(storage,touch=false){
    case 'signedIn':ui.notify('Visitor badge issued','#65f0c8');break
    case 'fieldNote':ui.notify(e.ok?'Field note added  ·  +1 rep':'Field note added','#65f0c8');break
    case 'bought':ui.notify('Purchase complete');break
+   case 'call':ui.notify('Phone: '+e.title+' · '+e.place+' by '+String(Math.floor(e.due/60)%24).padStart(2,'0')+':'+String(e.due%60).padStart(2,'0'),'#ffd27c');break
+   case 'callDone':ui.notify(e.ok?'Job done  ·  $'+(e.reward?.money||0):'Job finished  ·  no fee this time',e.ok?'#65f0c8':'#ff9184');break
+   case 'callMissed':ui.notify(e.late?'Too late for that job':'A timed job expired','#ff9184');break
+   case 'traced':ui.notify('Source located  ·  '+e.place,'#65f0c8');break
+   case 'seized':ui.notify(e.caught?'Machine seized  ·  attacker caught':'Machine seized','#65f0c8');break
+   case 'seizeFailed':ui.notify('Evidence would not hold up  ·  try again','#ff9184');break
+   case 'warrant':ui.notify('Warrant granted until tomorrow night','#65f0c8');break
+   case 'rode':ui.notify('Bus  ·  '+e.min+' min');break
    }
   }
  }
