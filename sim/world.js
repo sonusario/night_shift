@@ -18,13 +18,21 @@
 // changes or is released.
 //
 // Vehicles: s.ride ('bike','car' or null) multiplies the player's speed on
-// outdoor zones by the tile under them (policy: rule 'vehicles').
+// outdoor zones by the tile under them (policy: rule 'vehicles'). A vehicle
+// you are not riding is parked somewhere real (s.parked[mode] = {z,x,y}); you
+// mount it by walking up to it. A vehicle with `only` (the car) keeps to those
+// tiles: a click-to-walk drives to the nearest of them, parks, and walks on.
+//
+// Paths are the fastest, not the shortest: Dijkstra over tile costs for the
+// mover's mode (walkers prefer pavements, bikes roads, cars stay on roads),
+// then string-pulled so diagonal travel is a straight line, not a staircase.
 
 export function world(g){
  const {reg}=g,zones={}
  const access=need=>{
   if(!need)return true
   if(need.startsWith('visit:'))return g.s.visits?.[need.slice(6)]===g.s.night
+  if(need.startsWith('owned:'))return g.s.owned.includes(need.slice(6))
   const k=g.s.keys?.[need]
   return !!g.s.flags[need]||k===true||(typeof k==='number'&&k>=g.s.night)
  }
@@ -38,39 +46,86 @@ export function world(g){
  }
  for(const z of reg.all('zone'))addZone(z)
  const zone=id=>{const z=zones[id];if(!z)throw Error('Unknown zone '+id);return z}
- const hits=(z,x,y,r)=>z.block(x-r,y-r)||z.block(x+r,y-r)||z.block(x-r,y+r)||z.block(x+r,y+r)
+ const hitsAny=(z,x,y,r)=>z.block(x-r,y-r)||z.block(x+r,y-r)||z.block(x-r,y+r)||z.block(x+r,y+r)
  // Story people are solid: the player walks round them, and a walk that ends at one stops beside them.
  const npcAt=(zid,x,y,rad)=>{for(const [,o] of g.q('npc','pos'))if(o.pos.z===zid&&Math.hypot(o.pos.x-x,o.pos.y-y)<rad)return o}
  const citAt=(zid,x,y,rad)=>{for(const [,o] of g.q('cit','pos'))if(o.pos.z===zid&&Math.hypot(o.pos.x-x,o.pos.y-y)<rad)return o}
  const npcTiles=zid=>{const t=new Set();for(const [,o] of g.q('npc','pos'))if(o.pos.z===zid)t.add(Math.floor(o.pos.y)*zone(zid).w+Math.floor(o.pos.x));return t}
  const portalAt=(z,x,y)=>z.pmap.get(Math.floor(y)*z.w+Math.floor(x))
 
- // BFS on tiles, 8-way without corner cutting. Returns tile centres.
- // Citizen routes (open, no people) are cached: they walk the same legs every day.
- const memo=new Map()
- function path(zid,fx,fy,tx,ty,open=false,people=!open){
+ // Fastest path on tiles, 8-way without corner cutting. Returns tile centres.
+ // mode: null (indoors / uniform), 'walk', or a vehicle id. Citizen routes
+ // (open, no people) are cached: they walk the same legs every day.
+ // Citizen routes are cached across games of the same seed (a reload, the test bots).
+ const memo=MEMO,seedKey=g.s.seed+'|',costs={}
+ const WALK={'+':1,'v':1,':':1.05,'.':1.1,',':1.15,'_':1,'=':1.7,'D':1}
+ function costOf(zid,mode){
+  const key=zid+'|'+mode;if(costs[key])return costs[key]
+  const z=zone(zid),c=new Float32Array(z.w*z.h),v=mode&&mode!=='walk'?vehicles()[mode]:null
+  for(let y=0;y<z.h;y++)for(let x=0;x<z.w;x++){const ch=z.def.map[y][x];c[y*z.w+x]=v?(v.only&&!v.only.includes(ch)?Infinity:1/(v.speed[ch]??v.base??1)):WALK[ch]??1}
+  let min=Infinity;for(const v of c)if(v<min)min=v
+  c.min=min===Infinity?1:min
+  return costs[key]=c
+ }
+ const modeFor=(zid,mode)=>zone(zid).def.outdoor?mode||'walk':null
+ function path(zid,fx,fy,tx,ty,open=false,people=!open,mode=null){
   const z=zone(zid),w=z.w,sx=Math.floor(fx),sy=Math.floor(fy),ex=Math.floor(tx),ey=Math.floor(ty)
   if(z.block(ex,ey,open))return null
-  const mk=!people&&open?zid+'|'+sx+'|'+sy+'|'+ex+'|'+ey:null
+  const md=modeFor(zid,mode),cost=md?costOf(zid,md):null
+  const mk=!people&&open?seedKey+zid+'|'+md+'|'+sx+'|'+sy+'|'+ex+'|'+ey:null
   if(mk&&memo.has(mk)){const p=memo.get(mk);return p&&p.map(q=>[...q])}
-  const ppl=people?npcTiles(zid):new Set(),start=sy*w+sx,end=ey*w+ex
-  const prev=new Int32Array(w*z.h).fill(-1);prev[start]=start
-  const q=new Int32Array(w*z.h);let head=0,tail=0;q[tail++]=start
+  const ppl=people?npcTiles(zid):new Set(),start=sy*w+sx,end=ey*w+ex,N=w*z.h
+  // scratch arrays are kept per zone; a generation stamp marks which entries are this search's
+  const sc=z.scratch||(z.scratch={prev:new Int32Array(N),dist:new Float64Array(N),gen:new Uint32Array(N),n:0}),gen=++sc.n,prev=sc.prev,dist=sc.dist,stamp=sc.gen
+  const seen=n=>stamp[n]===gen,get=n=>seen(n)?dist[n]:Infinity
+  stamp[start]=gen;prev[start]=start;dist[start]=0
+  // A*: octile distance × the cheapest tile is a lower bound on the remaining cost
+  const hmin=cost?cost.min:1,H=n=>{const ax=Math.abs(n%w-ex),ay=Math.abs(Math.floor(n/w)-ey);return hmin*(Math.max(ax,ay)+.4142*Math.min(ax,ay))}
+  const heap=sc.heap||(sc.heap=new Heap(N));heap.size=0;heap.push(start,H(start))
   const free=(x,y)=>!z.block(x,y,open)&&!ppl.has(y*w+x)
-  while(head<tail){
-   const k=q[head++];if(k===end)break
-   const x=k%w,y=(k-x)/w
+  while(heap.size){
+   const k=heap.pop();if(k===end)break
+   const x=k%w,y=(k-x)/w,dk=dist[k]
    for(let d=0;d<8;d++){
     const dx=DX8[d],dy=DY8[d],nx=x+dx,ny=y+dy,n=ny*w+nx
-    if(nx<0||ny<0||nx>=w||ny>=z.h||prev[n]>=0)continue
+    if(nx<0||ny<0||nx>=w||ny>=z.h)continue
     if(n!==end&&(z.pmap.has(n)||ppl.has(n)))continue
     if(z.block(nx,ny,open)||(dx&&dy&&(!free(x+dx,y)||!free(x,y+dy))))continue
-    prev[n]=k;q[tail++]=n
+    if(cost&&dx&&dy&&(cost[y*w+x+dx]===Infinity||cost[(y+dy)*w+x]===Infinity))continue
+    const step=(cost?cost[n]:1)*(dx&&dy?1.4142:1);if(step===Infinity&&n!==end)continue
+    const nd=dk+(step===Infinity?50:step);if(nd>=get(n))continue
+    stamp[n]=gen;dist[n]=nd;prev[n]=k;heap.push(n,nd+H(n))
    }
   }
   let out=null
-  if(prev[end]>=0){out=[];for(let k=end;k!==start;k=prev[k])out.push([k%w+.5,Math.floor(k/w)+.5]);out.reverse();if(out.length)out[out.length-1]=[tx,ty]}
-  if(mk){if(memo.size>4000)memo.clear();memo.set(mk,out&&out.map(q=>[...q]))}
+  if(seen(end)){
+   const tiles=[];for(let k=end;k!==start;k=prev[k])tiles.push(k);tiles.reverse()
+   out=smooth(z,start,tiles,open,ppl,end).map(k=>[k%w+.5,Math.floor(k/w)+.5]);if(out.length)out[out.length-1]=[tx,ty]
+  }
+  if(mk){if(memo.size>20000)memo.clear();memo.set(mk,out&&out.map(q=>[...q]))}
+  return out
+ }
+ // String-pulling: drop a waypoint when the straight line past it stays on the same
+ // kinds of ground the route used and clears walls by a body's width.
+ function smooth(z,start,tiles,open,ppl,end){
+  if(tiles.length<3)return tiles
+  const w=z.w,ch=k=>z.def.map[Math.floor(k/w)][k%w],out=[]
+  const clear=(a,b,kinds)=>{
+   const ax=a%w+.5,ay=Math.floor(a/w)+.5,bx=b%w+.5,by=Math.floor(b/w)+.5,n=Math.ceil(Math.hypot(bx-ax,by-ay)/.25)
+   for(let i=1;i<n;i++){const x=ax+(bx-ax)*i/n,y=ay+(by-ay)*i/n
+    for(const [ox,oy] of [[-.32,-.32],[.32,-.32],[-.32,.32],[.32,.32]]){const tx=Math.floor(x+ox),ty=Math.floor(y+oy),t=ty*w+tx
+     if(z.block(tx,ty,open)||(z.pmap.has(t)&&t!==b)||(ppl.has(t)&&t!==end)||!kinds.has(z.def.map[ty][tx]))return false}}
+   return true
+  }
+  let at=start,i=0
+  while(i<tiles.length){
+   // ground kinds used by the route up to each waypoint, then try the farthest first
+   const sets=[],last=Math.min(tiles.length,i+12);let kinds=new Set([ch(at)])
+   for(let k=i;k<last;k++){kinds=new Set(kinds);kinds.add(ch(tiles[k]));sets.push(kinds);if(z.pmap.has(tiles[k])&&k<tiles.length-1)break}
+   let j=i
+   for(let k=i+sets.length-1;k>i;k--)if(clear(at,tiles[k],sets[k-i])){j=k;break}
+   out.push(tiles[j]);at=tiles[j];i=j+1
+  }
   return out
  }
  // Zone graph route: list of portals to cross to get from a to b.
@@ -84,24 +139,82 @@ export function world(g){
   const out=[];for(let z=b;prev[z];z=prev[z].from)out.unshift(prev[z].p)
   return out
  }
+ const modeOf=(id,e)=>id==='player'?g.s.ride||null:e.driving?'car':e.bike?'bike':null
+ // nearest tile to (x,y) whose ground passes ok(ch), over open ground
+ function nearestTile(zid,x,y,ok,limit=6000){
+  const z=zone(zid),w=z.w,s0=Math.floor(y)*w+Math.floor(x),seen=new Uint8Array(w*z.h),q=[s0];seen[s0]=1
+  for(let i=0;i<q.length&&i<limit;i++){const k=q[i],cx=k%w,cy=(k-cx)/w;if(!z.grid[k]&&ok(z.def.map[cy][cx],cx,cy))return {z:zid,x:cx,y:cy}
+   for(const [dx,dy] of DIR4){const nx=cx+dx,ny=cy+dy,n=ny*w+nx;if(nx<0||ny<0||nx>=w||ny>=z.h||seen[n])continue;seen[n]=1;if(z.grid[n]&&!z.pmap.has(n))continue;q.push(n)}}
+  return null
+ }
+ const ground=(z,x,y)=>z.def.map[Math.floor(y)]?.[Math.floor(x)]
  function plan(id){
   const e=g.ent(id),goal=e.goal;if(!goal)return
-  const open=!!e.cit
+  const open=!!e.cit,z=zone(e.pos.z)
   const target=o=>{const r=goal.z===e.pos.z?[]:route(e.pos.z,goal.z,o);if(!r)return null;const hop=r[0];return {hop,t:hop?[hop.x+.5,hop.y+.5]:[goal.x,goal.y]}}
   const go=target(open)
-  e.path=go&&path(e.pos.z,e.pos.x,e.pos.y,...go.t,open)
+  let mode=modeOf(id,e);delete e.leg
+  if(go&&z.def.outdoor){
+   const only=mode&&vehicles()[mode]?.only
+   if(only&&!only.includes(ground(z,...go.t))){
+    // drive to the road tile nearest where you are going, park there, walk the rest
+    const d=nearestTile(e.pos.z,...go.t,c=>only.includes(c)),far=d&&Math.hypot(d.x+.5-e.pos.x,d.y+.5-e.pos.y)>1.5
+    const dp=far&&only.includes(ground(z,e.pos.x,e.pos.y))&&path(e.pos.z,e.pos.x,e.pos.y,d.x+.5,d.y+.5,open,false,mode)
+    if(dp&&dp.length){e.path=dp;e.leg='park';return}
+    park(id,e);mode=modeOf(id,e)
+   }else if(e.cit&&e.car&&!e.driving&&Math.hypot(go.t[0]-e.pos.x,go.t[1]-e.pos.y)>14){
+    // a driver walks to their car first (where they left it, or the nearest kerb)
+    const carOnly=vehicles().car.only,car=e.carAt?.z===e.pos.z?e.carAt:nearestTile(e.pos.z,e.pos.x,e.pos.y,c=>carOnly.includes(c),800)
+    const wp=car&&path(e.pos.z,e.pos.x,e.pos.y,car.x+.5,car.y+.5,true,false,null)
+    if(wp){e.path=wp;e.leg='drive';if(!wp.length)legDone(id,e);return}
+   }
+  }
+  e.path=go&&path(e.pos.z,e.pos.x,e.pos.y,...go.t,open,!open,mode)
   if(e.path&&!e.path.length){delete e.goal;g.emit('arrived',{id})}
   if(!e.path){
    delete e.goal
-   if(open){e.pos={z:goal.z,x:goal.x,y:goal.y};return} // a citizen who cannot route simply turns up
+   if(open){e.pos={z:goal.z,x:goal.x,y:goal.y};e.driving=false;return} // a citizen who cannot route simply turns up
    // say which door is in the way, if a door is the reason
    const alt=target(true),p=alt&&path(e.pos.z,e.pos.x,e.pos.y,...alt.t,true)
-   const lock=p?p.map(([x,y])=>zone(e.pos.z).lockAt(x,y)).find(l=>l&&!access(l.need))||(alt.hop&&!access(zone(e.pos.z).lockAt(alt.hop.x,alt.hop.y)?.need)&&zone(e.pos.z).lockAt(alt.hop.x,alt.hop.y))||null:null
+   const along=[];if(p){let [ax,ay]=[e.pos.x,e.pos.y];for(const [bx,by] of p){const n=Math.ceil(Math.hypot(bx-ax,by-ay)*4);for(let i=1;i<=n;i++)along.push([ax+(bx-ax)*i/n,ay+(by-ay)*i/n]);ax=bx;ay=by}}
+   const lock=p?along.map(([x,y])=>zone(e.pos.z).lockAt(x,y)).find(l=>l&&!access(l.need))||(alt.hop&&!access(zone(e.pos.z).lockAt(alt.hop.x,alt.hop.y)?.need)&&zone(e.pos.z).lockAt(alt.hop.x,alt.hop.y))||null:null
    g.emit(lock?'denied':'blocked',{id,lock})
   }
  }
+ // end of a vehicle leg: get in (citizens) or park and walk on
+ function legDone(id,e){
+  const leg=e.leg;delete e.leg
+  if(leg==='drive'){e.driving=true;delete e.carAt;delete g.s.e['car:'+e.cit]}
+  else if(leg==='park')park(id,e)
+  plan(id)
+ }
+ // Leave the vehicle you are on where you stand (a bike goes in a nearby rack).
+ function park(id,e){
+  if(e.cit){
+   if(!e.driving)return
+   e.driving=false;e.carAt={z:e.pos.z,x:Math.floor(e.pos.x),y:Math.floor(e.pos.y)}
+   g.s.e['car:'+e.cit]={pos:{z:e.pos.z,x:e.carAt.x+.5,y:e.carAt.y+.5},parked:true,carColor:e.carColor??0}
+   return
+  }
+  const mode=g.s.ride;if(!mode)return
+  let at={z:e.pos.z,x:Math.floor(e.pos.x),y:Math.floor(e.pos.y)}
+  if(mode==='bike'){const rack=(zone(e.pos.z).def.decor||[]).filter(d=>d.kind==='bikerack').sort((a,b)=>Math.hypot(a.x-at.x,a.y-at.y)-Math.hypot(b.x-at.x,b.y-at.y))[0];if(rack&&Math.hypot(rack.x-at.x,rack.y-at.y)<=4)at={z:at.z,x:rack.x,y:rack.y}}
+  g.s.parked[mode]=at;g.s.ride=null
+  g.emit('ride',{mode:null,parked:mode})
+ }
+ // where a vehicle is: parked somewhere, or at home (a new purchase waits at home)
+ const homePlace=()=>g.s.owned.includes('house')&&reg.get('place','myhouse')?'myhouse':'flat-home'
+ function vehicleAt(mode){
+  if(g.s.ride===mode){const p=g.ent('player').pos;return {z:p.z,x:Math.floor(p.x),y:Math.floor(p.y)}}
+  if(g.s.parked?.[mode])return g.s.parked[mode]
+  const pl=reg.get('place',homePlace());if(!pl)return null
+  const only=vehicles()[mode]?.only,z=zone('city')
+  if(!only){const rack=(z.def.decor||[]).filter(d=>d.kind==='bikerack').sort((a,b)=>Math.hypot(a.x-pl.city.x,a.y-pl.city.y)-Math.hypot(b.x-pl.city.x,b.y-pl.city.y))[0];return rack&&Math.hypot(rack.x-pl.city.x,rack.y-pl.city.y)<6?{z:'city',x:rack.x,y:rack.y}:{z:'city',...pl.city}}
+  return nearestTile('city',pl.city.x,pl.city.y,c=>only.includes(c))
+ }
  function enter(id,p){
   const e=g.ent(id),z=zone(p.to)
+  if(id==='player'&&g.s.ride&&!z.def.outdoor){const back=z.portals.find(q=>q.to===p.from);park(id,back?{pos:{z:p.from,x:back.tx+.5,y:back.ty+.5}}:e)}
   let x=p.tx,y=p.ty
   // keep going the way you were going if the far side has room
   const d=e.walk?[Math.sign(e.walk.dx),Math.sign(e.walk.dy)]:null
@@ -119,7 +232,7 @@ export function world(g){
  function speedOf(id,e,z){
   let k=e.speed||1
   if(z.def.outdoor){
-   const ride=id==='player'?g.s.ride:e.bike?'bike':null
+   const ride=modeOf(id,e)
    if(ride){const t=z.def.map[Math.floor(e.pos.y)]?.[Math.floor(e.pos.x)],v=vehicles()[ride];k*=v?.speed[t]??v?.base??1}
   }
   return reg.rule('walkSpeed')*k
@@ -134,30 +247,40 @@ export function world(g){
    if(dx||dy){delete e.goal;delete e.path}
    else if(e.path?.length){
     // a citizen waits a moment for the player instead of walking through them
-    if(e.cit){if(P.pos.z===e.pos.z&&Math.hypot(P.pos.x-e.pos.x,P.pos.y-e.pos.y)<.7){if((e.wait=(e.wait||0)+dt)<1.2)continue}else e.wait=0}
+    if(e.cit){if(P.pos.z===e.pos.z&&Math.hypot(P.pos.x-e.pos.x,P.pos.y-e.pos.y)<(e.driving?1.3:.7)){if((e.wait=(e.wait||0)+dt)<(e.driving?3:1.2))continue}else e.wait=0}
     // a waypoint within this step is reached exactly (no overshoot wobble)
     const [px,py]=e.path[0];dx=px-e.pos.x;dy=py-e.pos.y;const d=Math.hypot(dx,dy)
-    if(!e.cit&&e.path.length===1&&npcAt(e.pos.z,px,py,gap)&&d<=gap+speed*dt){arrive();continue}
+    let cap=Infinity
+    if(!e.cit&&e.path.length===1&&npcAt(e.pos.z,px,py,gap)){if(d<=gap+.05){arrive();continue}cap=d-gap}
     if(d<=speed*dt){e.pos.x=px;e.pos.y=py;e.path.shift()
      const p=portalAt(z,px,py);if(p){enter(id,{...p,from:e.pos.z});continue}
+     if(!e.path.length&&e.leg){legDone(id,e);continue}
      if(!e.path.length&&e.goal&&e.goal.z===e.pos.z)arrive()
      continue}
     if(e.cit){e.pos.x+=dx/d*speed*dt;e.pos.y+=dy/d*speed*dt;continue}
-    dx/=d;dy/=d}
+    dx/=d;dy/=d;e.cap=cap}
    else continue
    const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}
-   const step=speed*dt,r=e.body.r
+   const step=Math.min(speed*dt,e.cap??Infinity),r=e.body.r;delete e.cap
+   // a car keeps to its tiles (roads, car parks, driveways)
+   const only=id==='player'&&g.s.ride&&z.def.outdoor?vehicles()[g.s.ride]?.only:null
+   const hits=only?(z,x,y,r)=>hitsAny(z,x,y,r)||[[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]].some(([a,b])=>!only.includes(ground(z,a,b))):hitsAny
+   if(only&&e.walk&&hits(z,e.pos.x+dx*step*2,e.pos.y+dy*step*2,r)&&!hitsAny(z,e.pos.x+dx*step*2,e.pos.y+dy*step*2,r)&&Math.abs(g.s.clock.min-(e.offroad??-99))>3){e.offroad=g.s.clock.min;g.emit('offroad',{})}
    // axis-separated; a blocked axis slides toward the tile centre so corners don't catch
    const slip=(axis,other,d)=>{const c=Math.floor(e.pos[other])+.5,o=c-e.pos[other];if(Math.abs(o)>.01){const t={...e.pos,[axis]:e.pos[axis]+d*step,[other]:c};if(!hits(z,t.x,t.y,r))e.pos[other]+=Math.sign(o)*Math.min(Math.abs(o),step)}}
    const closer=(o,x,y)=>o&&Math.hypot(o.pos.x-x,o.pos.y-y)<Math.hypot(o.pos.x-e.pos.x,o.pos.y-e.pos.y)?o:null
    // citizens step aside when the player walks into them
-   const nudge=o=>{const vx=o.pos.x-e.pos.x,vy=o.pos.y-e.pos.y,n=Math.hypot(vx,vy)||1;for(const [ux,uy] of [[vx/n,vy/n],[-vy/n,vx/n],[vy/n,-vx/n]]){const nx=o.pos.x+ux*.35,ny=o.pos.y+uy*.35;if(!hits(z,nx,ny,o.body.r)){o.pos.x=nx;o.pos.y=ny;return}}}
+   const nudge=o=>{const vx=o.pos.x-e.pos.x,vy=o.pos.y-e.pos.y,n=Math.hypot(vx,vy)||1;for(const [ux,uy] of [[vx/n,vy/n],[-vy/n,vx/n],[vy/n,-vx/n]]){const nx=o.pos.x+ux*.35,ny=o.pos.y+uy*.35;if(!hitsAny(z,nx,ny,o.body.r)){o.pos.x=nx;o.pos.y=ny;return}}}
    // if a citizen can't step aside (a one-wide stair), squeeze past after a moment
    if(e.ghost>0)e.ghost-=dt
    const person=(x,y)=>{const o=closer(npcAt(e.pos.z,x,y,gap),x,y);if(o)return o;if(e.ghost>0)return null;const c=closer(citAt(e.pos.z,x,y,gap),x,y);if(c){nudge(c);if((e.stuck=(e.stuck||0)+dt)>.8){e.stuck=0;e.ghost=.7}return c}return null}
    let bumped=null
+   // following a route: take the straight diagonal step when it is clear (corners would stop an axis-by-axis move)
+   if(dx&&dy&&!e.walk){const nx=e.pos.x+dx*step,ny=e.pos.y+dy*step;if(!hits(z,nx,ny,r)&&!npcAt(e.pos.z,nx,ny,gap)&&!citAt(e.pos.z,nx,ny,gap)){e.pos.x=nx;e.pos.y=ny;dx=dy=0}}
    if(dx){const nx=e.pos.x+dx*step;if(bumped=person(nx,e.pos.y));else if(hits(z,nx,e.pos.y,r)){if(!dy)slip('x','y',dx)}else e.pos.x=nx}
    if(dy){const ny=e.pos.y+dy*step;if(bumped=bumped||person(e.pos.x,ny));else if(hits(z,e.pos.x,ny,r)){if(!dx)slip('y','x',dy)}else e.pos.y=ny}
+   // stuck behind a story person who stepped into the route: plan round them (at most every 2 s)
+   if(bumped&&!bumped.cit&&e.path?.length&&!e.walk&&e.goal){if((e.stall=(e.stall||0)+dt)>1){e.stall=-1;plan(id)}}else if(e.stall>0)e.stall=0
    // bumping the person you were walking to counts as arriving
    if(bumped&&!bumped.cit&&e.goal?.z===e.pos.z&&e.path?.length===1&&Math.hypot(bumped.pos.x-e.path[0][0],bumped.pos.y-e.path[0][1])<.6)arrive()
    // walking into a locked door says why (once a second); stepping through one beeps
@@ -187,9 +310,32 @@ export function world(g){
   if(best){delete p.path;delete p.goal;delete p.walk;g.emit('use',{id:best,quest,...g.ent(best).use})}
   return best
  })
- // ride: 'bike', 'car' or null (walk). Only vehicles the player owns.
- g.handle('ride',({mode=null})=>{if(mode&&!g.s.owned.includes(vehicles()[mode]?.item))return false;g.s.ride=mode;g.emit('ride',{mode});return true})
- return {zones,zone,path,route,plan,access,portalAt,
+ // ride: 'bike', 'car' or null (get off and park). You mount a vehicle you own by
+ // standing next to it; otherwise the answer says where it is ({far:{z,x,y}}).
+ g.handle('ride',({mode=null})=>{
+  const P=g.ent('player'),z=zone(P.pos.z)
+  if(!mode){park('player',P);return true}
+  if(!g.s.owned.includes(vehicles()[mode]?.item))return false
+  if(g.s.ride===mode)return true
+  if(!z.def.outdoor)return false
+  const at=vehicleAt(mode);if(!at)return false
+  if(at.z!==P.pos.z||Math.hypot(at.x+.5-P.pos.x,at.y+.5-P.pos.y)>reg.rule('reach')+.4)return {far:at}
+  if(g.s.ride)park('player',P)
+  // get in where the vehicle is (a car is on the road, you may be on the pavement)
+  Object.assign(P.pos,{x:at.x+.5,y:at.y+.5});delete P.path;delete P.goal
+  delete g.s.parked[mode];g.s.ride=mode;g.emit('ride',{mode});return true
+ })
+ return {zones,zone,path,route,plan,access,portalAt,park,vehicleAt,homePlace,nearestTile,
   nearest:(z,x,y)=>{let b=null,bd=1e9;for(const [id,e] of g.q('use','pos'))if(e.pos.z===z){const d=Math.hypot(e.pos.x-x,e.pos.y-y);if(d<bd){bd=d;b=id}}return b}}
 }
-const DX8=[1,-1,0,0,1,1,-1,-1],DY8=[0,0,1,-1,1,-1,1,-1]
+const DX8=[1,-1,0,0,1,1,-1,-1],DY8=[0,0,1,-1,1,-1,1,-1],DIR4=[[1,0],[-1,0],[0,1],[0,-1]]
+const MEMO=new Map()
+// binary min-heap of (index, priority) for Dijkstra
+class Heap{
+ constructor(n){this.k=new Int32Array(Math.max(16,n*2));this.p=new Float64Array(Math.max(16,n*2));this.size=0}
+ push(k,p){if(this.size>=this.k.length){const k2=new Int32Array(this.k.length*2),p2=new Float64Array(this.k.length*2);k2.set(this.k);p2.set(this.p);this.k=k2;this.p=p2}
+  let i=this.size++;while(i>0){const j=(i-1)>>1;if(this.p[j]<=p)break;this.k[i]=this.k[j];this.p[i]=this.p[j];i=j}this.k[i]=k;this.p[i]=p}
+ pop(){const top=this.k[0],k=this.k[--this.size],p=this.p[this.size];let i=0
+  for(;;){let c=2*i+1;if(c>=this.size)break;if(c+1<this.size&&this.p[c+1]<this.p[c])c++;if(this.p[c]>=p)break;this.k[i]=this.k[c];this.p[i]=this.p[c];i=c}
+  this.k[i]=k;this.p[i]=p;return top}
+}

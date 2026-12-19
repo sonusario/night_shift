@@ -17,6 +17,7 @@ import {people} from './people.js'
 import {travel} from './travel.js'
 import {field} from './field.js'
 import {debug} from './debug.js'
+import {traffic} from './traffic.js'
 
 export const SAVE_VERSION=3
 
@@ -29,7 +30,7 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  if(reg.all('gen').length)reg.freeze()
  // JSON encodes the disabled duty timer (Infinity) as null.
  if(s.shift?.dutyAt===null)s.shift.dutyAt=Infinity
- for(const [k,v] of Object.entries({visits:{},notes:{},coach:{},keys:{},traced:{},seized:{},buffs:{}}))s[k]??=v
+ for(const [k,v] of Object.entries({visits:{},notes:{},coach:{},keys:{},traced:{},seized:{},buffs:{},parked:{}}))s[k]??=v
  // the starter bike (older saves get it too)
  for(const i of reg.rule('starterItems'))if(!s.owned.includes(i))s.owned.push(i)
  const g=engine(s);g.reg=reg;g.now=now;g.stack=[]
@@ -39,6 +40,9 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  const W=world(g),N=net(g),T=terminal(g,N),P=people(g,W),TR=travel(g,W)
  g.travel=TR
  P.spawn()
+ traffic(g,W).spawn()
+ // home: your flat, or the house once you have bought it
+ g.home=()=>{const place=W.homePlace();return {place,zone:place==='myhouse'?'myhouse':'home'}}
  // An expired day badge must not strand the player behind a staff gate.
  function checkExit(){
   const p=g.ent('player'),pos=p.pos,z=W.zone(pos.z)
@@ -114,11 +118,28 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
   else if(kind==='inspect')inspect(ev.ref)
   else if(kind==='visitor')signIn(ev.ref)
   else if(kind==='travel')push({kind:'travel',pause:true,zones:busList()})
+  else if(kind==='tv')watch()
+ })
+ // Television: what's on now, the same on every set. A program with a card asks it once.
+ const program=()=>{const list=reg.all('program');return list.length?list[Math.floor(s.clock.min/reg.rule('tvSlot'))%list.length]:null}
+ function watch(){
+  const p=program();if(!p)return ui.notice('Nothing on.')
+  ui.dialog({who:'tv',name:p.show,role:p.title,look:'tv',lines:p.lines,onDone:()=>{
+   const card=p.card&&reg.cardsBy.concept[p.card],key='tv:'+p.id
+   if(!card||s.notes[key])return
+   ui.ask({title:p.show,questions:[question(g,card,'choice',p.lines.join(' '))],pass:0,onDone:r=>{s.notes[key]=true;if(r.ratio>=1)s.rep+=1;g.emit('fieldNote',{id:key,ok:r.ratio>=1})}})
+  }})
+ }
+ // a new vehicle waits outside the shop that sold it
+ g.on('bought',ev=>{
+  const mode=Object.entries(reg.rule('vehicles')).find(([,v])=>'item:'+v.item===ev.id)?.[0];if(!mode)return
+  const at=TR.street(g.ent('player').pos),only=reg.rule('vehicles')[mode].only
+  s.parked[mode]=at&&(only?W.nearestTile('city',at.x,at.y,c=>only.includes(c)):{z:'city',x:at.x,y:at.y})||null
  })
  // The bus goes to every public place, client site and your own building.
  function busList(){
   const p=g.ent('player')
-  return reg.all('place').filter(pl=>pl.kind!=='flats'||pl.id==='flat-home').map(pl=>({id:pl.id,name:pl.name,kind:pl.kind,addr:pl.addr,min:Math.ceil(TR.eta(p.pos,pl.id,'bus'))})).sort((a,b)=>(b.kind==='story')-(a.kind==='story')||a.min-b.min)
+  return reg.all('place').filter(pl=>pl.kind!=='flats'&&pl.kind!=='house'||pl.id===W.homePlace()).map(pl=>({id:pl.id,name:pl.name,kind:pl.kind,addr:pl.addr,min:Math.ceil(TR.eta(p.pos,pl.id,'bus'))})).sort((a,b)=>(b.kind==='story')-(a.kind==='story')||a.min-b.min)
  }
  g.on('idleTalk',ev=>{if(ev.npc==='detective'&&F.detective())return;const n=reg.get('npc',ev.npc);ui.dialog({who:ev.npc,lines:n.idle||[`${n.name} is busy.`]})})
  // Physical controls in the world. First look asks the control's card (a field
@@ -235,10 +256,12 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
    ents:Object.entries(s.e).filter(([,e])=>e.pos?.z===z).map(([id,e])=>{const d=e.use?.kind==='machine'&&entDef(e.use.ref);return {id,...e,active:d?.camp?F.live(d.camp):undefined}}),
    clock:s.clock.min,night:s.night,act:s.act,money:s.money,rep:s.rep,trust:s.trust,focus:s.shift?.focus??null,
    shift:s.shift?{t:s.shift.t,open:N.list().length}:null,
-   activity:top()||null,tracker:[...Q.tracker(),...F.tracker()],ride:s.ride||null,rides:Object.entries(reg.rule('vehicles')).filter(([,v])=>s.owned.includes(v.item)).map(([k])=>k),nearest:W.nearest(z,p.pos.x,p.pos.y),ending:s.flags.ending||null,access:need=>W.access(need)}
+   activity:top()||null,tracker:[...Q.tracker(),...F.tracker()],ride:s.ride||null,rides:Object.entries(reg.rule('vehicles')).filter(([,v])=>s.owned.includes(v.item)).map(([k])=>k),
+   parked:Object.entries(reg.rule('vehicles')).filter(([m,v])=>s.owned.includes(v.item)&&s.ride!==m).map(([mode])=>({mode,...W.vehicleAt(mode)})).filter(p=>p.z===z),
+   home:g.home(),owned:s.owned,tv:program(),nearest:W.nearest(z,p.pos.x,p.pos.y),ending:s.flags.ending||null,access:need=>W.access(need)}
  }
  // citizens and waiting people are rebuilt from the seed and clock, so they are not saved
- g.save=()=>{const e={};for(const id in s.e)if(!/^(cit|fx):/.test(id))e[id]=s.e[id];return JSON.stringify({...s,e})}
+ g.save=()=>{const e={};for(const id in s.e)if(!/^(cit|fx|veh|car):/.test(id))e[id]=s.e[id];return JSON.stringify({...s,e})}
  Object.assign(g,{ui,world:W,net:N,term:T,quests:Q,people:P,mastery:o=>mastery(g,o)})
  debug(g,{N,Q,sync,people:P,W,T})
  for(const t of ['flag','questDone'])g.on(t,()=>sync(g))
@@ -251,7 +274,7 @@ function fresh(seed,reg){
  const start=reg.rule('start')
  return {v:SAVE_VERSION,seed,nextId:0,e:{player:{pos:{...start,x:start.x+.5,y:start.y+.5},body:{r:.3},name:'You',look:'player'}},
   clock:{min:reg.rule('dayStart')},night:1,act:0,money:0,rep:0,trust:Object.fromEntries(reg.all('client').map(c=>[c.id,70])),
-  seen:{},quests:{},flags:{},camp:{},visits:{},notes:{},coach:{},keys:{},traced:{},seized:{},buffs:{},controls:[],owned:[],ride:null,exams:[],examTries:{},history:[],shift:null,settings:{}}
+  seen:{},quests:{},flags:{},camp:{},visits:{},notes:{},coach:{},keys:{},traced:{},seized:{},buffs:{},parked:{},controls:[],owned:[],ride:null,exams:[],examTries:{},history:[],shift:null,settings:{}}
 }
 export function load(text){
  const s=typeof text==='string'?JSON.parse(text):text

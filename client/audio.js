@@ -141,7 +141,16 @@ function voice(who){
  const pitch=VOICE[who]??1
  chord([294*pitch,370*pitch],.072,{dur:.19,type:'triangle',vol:.035,attack:.021})
 }
+// Success and failure have one sound each, so they are never confused: success
+// rises through a bright major arpeggio, failure drops a low, buzzy semitone.
+// Bigger moments use the same shape, longer and louder.
+function win(big=1){chord(big>1?[523,659,784,1047,1319]:[659,831,988],.075*big,{dur:.22+.12*big,vol:.075+.02*big,type:'sine'});if(big>1)burst(.4,{f:6500,vol:.03,at:.3})}
+function lose(big=1){
+ tone(233,.26*big,{type:'square',vol:.035+.01*big,bend:.94});tone(220,.34*big,{type:'square',vol:.035+.01*big,at:.16*big,bend:.9})
+ burst(.12,{type:'lowpass',f:260,vol:.16,at:0})
+}
 const fx={
+ win:()=>win(),lose:()=>lose(),
  click:()=>tone(620,.09,{type:'sine',vol:.036,bend:.82}),
  key:()=>burst(.018,{f:4200,vol:.06}),
  step:(out)=>burst(.05,{f:out?500:900,q:1.5,vol:out?.08:.06}),
@@ -149,14 +158,15 @@ const fx={
  granted:()=>chord([660,880],.07,{dur:.12,vol:.08,type:'sine'}),
  denied:()=>tone(130,.35,{type:'triangle',vol:.08}),
  alert:e=>chord(e.alertType==='attack'?[740,554,740]:e.alertType==='duty'?[523,659]:[880,988],.09,{dur:.22,vol:.075,type:'sine'}),
- impact:()=>{tone(220,.8,{type:'triangle',vol:.12,bend:.5});burst(.8,{f:200,type:'lowpass',vol:.25})},
- beat:()=>chord([330,494,659,988],.1,{dur:.6,vol:.1}),
- settled:e=>e.outcome==='fix'?chord([659,880],.06,{dur:.25,vol:.08}):e.outcome==='missed'?tone(220,.4,{type:'triangle',vol:.07,bend:.7}):e.outcome==='bad'?tone(180,.4,{type:'triangle',vol:.07}):tone(440,.2,{vol:.06}),
- answered:e=>e.ok?chord([784,1046],.06,{dur:.25,vol:.08}):tone(196,.3,{type:'triangle',vol:.08,bend:.8}),
- questDone:()=>chord([392,494,587,784],.09,{dur:.7,vol:.09}),
+ impact:()=>{lose(2);burst(.8,{f:200,type:'lowpass',vol:.25,at:.2})},
+ beat:()=>win(2),
+ settled:e=>e.outcome==='fix'?win():e.outcome==='weak'?chord([523,587],.08,{dur:.25,vol:.06,type:'triangle'}):lose(),
+ answered:e=>e.ok?win():lose(),
+ questDone:()=>win(2),
+ callDone:e=>e.ok?win():lose(),callMissed:()=>lose(),seized:()=>win(2),seizeFailed:()=>lose(),traced:()=>win(),warrant:()=>win(),buyFailed:()=>lose(),
  shiftStart:()=>{chord([220,262,330],.15,{dur:1.2,vol:.08,type:'triangle'});burst(1,{f:1500,q:4,vol:.04})},
  shiftEnd:()=>chord([523,659,784,1046],.18,{dur:1.4,vol:.07}),
- bought:()=>{chord([880,1108],.05,{dur:.18,vol:.06,type:'sine'});burst(.08,{f:6000,vol:.05,at:.1})},
+ bought:()=>{win();burst(.08,{f:6000,vol:.05,at:.1})},
  call:()=>chord([523,659,784,523,659,784],.115,{dur:.28,vol:.065}),
  rode:()=>{
   tone(118,.85,{vol:.085,type:'triangle',bend:.58,attack:.12})
@@ -165,12 +175,12 @@ const fx={
  },
  ride:e=>{if(e.mode==='bike')chord([1175,1568],.07,{dur:.32,vol:.04})
   else if(e.mode==='car')tone(75,.55,{vol:.08,type:'triangle',bend:1.65})},
- fieldNote:()=>chord([587,880],.08,{dur:.3,vol:.06}),
+ fieldNote:e=>e.ok?win():chord([587,659],.08,{dur:.3,vol:.05}),
  signedIn:()=>{for(let i=0;i<5;i++)burst(.06,{f:2200+i*200,q:3,vol:.05,at:i*.07})},
  coach:()=>tone(1175,.18,{vol:.05}),
- examDone:e=>e.pass?fx.questDone():tone(196,.6,{type:'triangle',vol:.07}),
+ examDone:e=>e.pass?win(2):lose(2),
  ending:()=>chord([392,494,587,740,784,988],.16,{dur:2,vol:.08}),
- stepFailed:()=>tone(247,.3,{type:'triangle',vol:.06})
+ stepFailed:()=>lose()
 }
 
 // every effect is a no-op until the first gesture unlocks audio
