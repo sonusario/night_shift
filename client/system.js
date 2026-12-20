@@ -1,7 +1,7 @@
 import {createGame,importLegacy} from '../sim/game.js'
 import {packs} from '../content/index.js'
 
-export const KEY='secnet.v1',BUILD='night-shift-secnet-12'
+export const KEY='secnet.v1',BUILD='night-shift-ck-1'
 export const repo='https://github.com/sonusario/night_shift'
 export const hub='https://sonusario.github.io/'
 export function loadGame(text){
@@ -62,10 +62,10 @@ export function pickSave(accept,fail){
  file.click()
 }
 export async function changes(){
- const res=await fetch('https://api.github.com/repos/sonusario/night_shift/pulls?state=closed&base=secnet&sort=updated&direction=desc&per_page=100')
+ const res=await fetch('https://api.github.com/repos/sonusario/night_shift/pulls?state=closed&base=cyberknight&sort=updated&direction=desc&per_page=100')
  if(!res.ok)throw Error('Offline')
  return (await res.json()).filter(p=>p.merged_at).sort((a,b)=>b.merged_at.localeCompare(a.merged_at))
-  .map(p=>({label:p.merged_at.slice(0,10)+'   '+(p.title.match(/secnet-\d+/i)?.[0]||'')+'   #'+p.number,url:repo+'/pull/'+p.number}))
+  .map(p=>({label:p.merged_at.slice(0,10)+'   '+(p.title.match(/(ck|secnet)-\d+/i)?.[0]||'')+'   #'+p.number,url:repo+'/pull/'+p.number}))
 }
 export async function update(){
  const res=await fetch('./sw.js',{cache:'reload'})

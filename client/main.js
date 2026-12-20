@@ -2,9 +2,17 @@ import {bindPointers} from './touch.js'
 import {visibility} from './audio.js'
 import {controller} from './controller.js'
 import {unlock} from './system.js'
+import {createRenderer} from './gl/renderer.js'
 
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false})
+const glCanvas=document.createElement('canvas')
+let renderer=null
+try{renderer=createRenderer(glCanvas)}catch(e){console.error(e)}
 const ui=controller({getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},matchMedia('(pointer:coarse)').matches)
+ui.gl={renderer,glCanvas}
+// ?dev exposes the client for tools/shots.mjs (screenshots and pixel probes)
+if(new URLSearchParams(location.search).has('dev')){window.ui=ui;window.drawNow=t=>{ui.frame(ctx,width,height,t,0);return {width,height,ratio:canvas.width/width}}}
+if(!renderer)ui.notify('3D view unavailable: this browser has no WebGL2')
 let width,height,last
 function size(){
  // the full device ratio (up to 3): a scaled-down canvas would be resampled by the
@@ -40,7 +48,7 @@ addEventListener('keydown',e=>{
 })
 addEventListener('keyup',e=>ui.held.delete(e.key.toLowerCase()))
 const clearPointers=bindPointers(canvas,ui,unlock)
-canvas.addEventListener('wheel',e=>{e.preventDefault();ui.scrollBy(e.deltaY)},{passive:false})
+canvas.addEventListener('wheel',e=>{e.preventDefault();ui.wheel(e.deltaY)},{passive:false})
 canvas.addEventListener('contextmenu',e=>e.preventDefault())
 function frame(ms){
  const dt=last?Math.min(.08,(ms-last)/1000):0

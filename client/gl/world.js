@@ -1,0 +1,173 @@
+// The world view for the 2D client: renders the 3D scene (or, without WebGL,
+// nothing but the HUD-facing maths), draws world labels on the 2D canvas and
+// returns the picker that ui.tap uses. Camera state lives in ui.cam.
+import {rig,yawOf,snapFocus,extent,approach,turn} from './camera.js'
+import {buildZone,WALL,heightOf,walkableFn} from './build.js'
+import {cutBox} from './cut.js'
+import {frameScene} from './scene.js'
+
+const meshes=new Map()
+export function meshFor(z,opts){
+ const key=[z.id,opts.season||'',opts.soldHouse?1:0,opts.homePlace||''].join('|')
+ let m=meshes.get(key)
+ if(!m){m=buildZone(z,opts);m.key=key;meshes.set(key,m);while(meshes.size>6)meshes.delete(meshes.keys().next().value)}
+ return m
+}
+const smooth=(a,b,t)=>a+(b-a)*Math.min(1,Math.max(0,t))
+const step=(e0,e1,x)=>{const t=Math.min(1,Math.max(0,(x-e0)/(e1-e0)));return t*t*(3-2*t)}
+// lighting from the clock: 0 = day, 1 = night
+export function environment(clock,indoor){
+ const m=((clock%1440)+1440)%1440,day=step(360,450,m)*(1-step(1110,1200,m)),dark=1-day
+ const mix=(a,b)=>a.map((v,i)=>v+(b[i]-v)*day)
+ if(indoor)return {day,dark,amb:[.66,.64,.68],sun:[.4,.38,.36],sunDir:[-.38,.86,.34],glow:.55,clear:[.047,.075,.137],vig:.32,lamp:.55}
+ return {day,dark,amb:mix([.2,.24,.42],[.64,.67,.72]),sun:mix([.1,.12,.24],[.72,.66,.56]),sunDir:[-.42,.82,.38],glow:.28+.72*dark,clear:mix([.027,.043,.09],[.1,.14,.22]),vig:.3+.2*dark,lamp:step(.15,.6,dark)}
+}
+// pixels per tile on screen
+export function zoomFor(z,W,H,zoom=1){
+ const base=z.outdoor?Math.max(28,Math.min(44,Math.min(W/11,H/11))):Math.max(28,Math.min(76,Math.min(W/11,H/9.5)))
+ return base*zoom
+}
+export function worldView(ui,c,W,H,time,{renderer=null,glCanvas=null}={}){
+ const v=ui.view,z=v.zone,p=v.player.pos,cam=ui.cam
+ const settings=ui.g.s.settings,gfx=settings.gfx||'pixel'
+ const dpr=typeof devicePixelRatio==='number'?devicePixelRatio:1
+ const scale=gfx==='sharp'?Math.min(2,dpr):gfx==='chunky'?.5:1
+ // yaw eases toward the chosen heading; the focus follows the player
+ const target=yawOf(cam.heading)
+ cam.yaw=cam.yaw==null?target:approach(cam.yaw,target,Math.min(.1,time-(cam.t??time)))
+ const settled=Math.abs(turn(cam.yaw,target))<1e-3
+ cam.t=time
+ const ppt=zoomFor(z,W,H,cam.zoom||1)
+ const cx=W/2,cy=ui.page||v.activity?H/2:56+(H-114)/2
+ const rows=z.map.length,cols=z.map[0].length
+ let want={x:p.x,z:p.y}
+ if(!z.outdoor){
+  const e=extent(0,0,cols,rows,WALL,cam.yaw)
+  if(e.w*ppt<=W-12&&e.h*ppt<=H-118)want={x:cols/2,z:rows/2}
+ }
+ if(cam.zone!==z.id||!cam.focus){cam.focus={...want};cam.zone=z.id}
+ else{const k=1-Math.exp(-9*Math.min(.1,time-(cam.ft??time)));cam.focus={x:smooth(cam.focus.x,want.x,k),z:smooth(cam.focus.z,want.z,k)}}
+ cam.ft=time
+ const focus=settled?snapFocus(cam.focus,cam.yaw,ppt,scale):cam.focus
+ const screen=rig({yaw:cam.yaw,focus,ppt,W,H,cx,cy})
+ const season=v.season||null,home=v.home?.place
+ const mesh=meshFor(z,{season,soldHouse:v.owned?.includes('house'),homePlace:home})
+ const env=environment(v.clock,!z.outdoor)
+ const walk=z.outdoor?null:walkableFn(mesh)
+ const cutter=(fp,H,mode)=>cutBox(fp,H,mode,{x:p.x,z:p.y},screen.fh,screen.r,walk)
+ const sc=frameScene(v,{cutter,time,moving:ui.moving,face:ui.faceYaw??0,target:ui.target3d,focus,skip:ui.debugHide,cull:Math.max(W,H)/ppt*.9+6,dark:env.dark>.5})
+ // draw
+ let drew=false
+ if(renderer&&glCanvas){
+  const rw=Math.max(1,Math.round(W*scale)),rh=Math.max(1,Math.round(H*scale))
+  const rcam=rig({yaw:cam.yaw,focus,ppt:ppt*scale,W:rw,H:rh,cx:cx*scale,cy:cy*scale})
+  const lights=pickLights(mesh.lights,focus,env)
+  drew=renderer.draw({mesh,cam:rcam,w:rw,h:rh,env,lights,inst:{data:sc.inst,count:sc.count},decals:{data:sc.decals,count:sc.decalCount},
+   player:{x:p.x,z:p.y},closed:sc.closed,time,indoor:!z.outdoor,clear:env.clear,outline:.32/420})
+  if(drew){c.imageSmoothingEnabled=false;c.drawImage(glCanvas,0,0,W,H)}
+ }
+ if(!drew){c.fillStyle='#0c1323';c.fillRect(0,0,W,H)}
+ if(v.rain&&z.outdoor){
+  c.fillStyle='#16375330';c.fillRect(0,0,W,H);c.fillStyle='#cdecff88'
+  for(let i=0;i<W*H/3400;i++){const x=Math.round((i*157+W-time*68%W)%W),y=Math.round((i*73+time*315)%H);c.fillRect(x,y,1,4)}
+ }
+ const hits=overlay(ui,c,W,H,screen,mesh,sc)
+ return {cam:screen,mesh,hits,closed:sc.closed,
+  // the tile under a screen point; a building in the way answers with its block
+  tileAt(x,y){
+   const {o,d}=screen.ray(x,y)
+   let best=null,bt=Infinity
+   for(const b of z.blocks||[]){
+    const t=rayBox(o,d,b.x,0,b.y,b.x+b.w,heightOf(b)+(b.kind==='house'?1.3:0),b.y+b.h)
+    if(t!==null&&t<bt){bt=t;best=b}
+   }
+   const g=screen.ground(x,y),tg=(0-o[1])/d[1]
+   if(best&&bt<tg)return {x:Math.floor(g.x),y:Math.floor(g.z),block:best.id}
+   return {x:Math.floor(g.x),y:Math.floor(g.z)}
+  }}
+}
+function pickLights(all,focus,env){
+ if(env.lamp<=.01||!all.length)return new Float32Array(0)
+ const near=all.map(l=>[(l.x-focus.x)**2+(l.z-focus.z)**2,l]).sort((a,b)=>a[0]-b[0]).slice(0,16)
+ const out=new Float32Array(near.length*8)
+ near.forEach(([,l],i)=>out.set([l.x,l.y,l.z,l.r,l.rgb[0],l.rgb[1],l.rgb[2],env.lamp*1.25],i*8))
+ return out
+}
+export function rayBox(o,d,x0,y0,z0,x1,y1,z1){
+ let t0=-Infinity,t1=Infinity
+ for(const [a,b,lo,hi] of [[o[0],d[0],x0,x1],[o[1],d[1],y0,y1],[o[2],d[2],z0,z1]]){
+  if(Math.abs(b)<1e-9){if(a<lo||a>hi)return null;continue}
+  let u=(lo-a)/b,w=(hi-a)/b;if(u>w)[u,w]=[w,u]
+  t0=Math.max(t0,u);t1=Math.min(t1,w);if(t0>t1)return null
+ }
+ return t0
+}
+// Labels drawn over the world, and the tap targets that go with them.
+function overlay(ui,c,W,H,cam,mesh,sc){
+ const v=ui.view,z=v.zone,out=z.outdoor,hits=[],labels=[],ink='#101729',gold='#ffd27c',mint='#65f0c8'
+ const xy=(x,y,h=0)=>{const s=cam.project(x,h,y);return [s[0],s[1]]}
+ const hidden=(x,y)=>(z.rooms||[]).some((r,i)=>(sc.closed>>i&1)&&x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h)
+ const top=ui.page||v.activity?0:52,bottom=ui.page||v.activity?H:H-62
+ const tag=(text,x,y,bg,fg,entry)=>{
+  c.font='bold 12px monospace';c.textAlign='center';c.textBaseline='middle'
+  const w=Math.min(W-8,c.measureText(text).width+14)
+  let u=Math.min(W-w-3,Math.max(3,x-w/2)),l=Math.max(top+2,Math.min(bottom-22,y-20))
+  while(labels.some(b=>u<b.x+b.w&&u+w>b.x&&l<b.y+b.h&&l+20>b.y))l-=22
+  if(l<top)return null
+  c.fillStyle=bg;c.fillRect(u,l,w,20);c.fillStyle=fg;c.fillText(text,u+w/2,l+10,w-10)
+  const b={x:u,y:l,w,h:20,...entry};labels.push(b);return b
+ }
+ // your parked vehicles
+ for(const pv of v.parked||[]){const [x,y]=xy(pv.x+.5,pv.y+.5,.4);hits.push({x:x-22,y:y-30,w:44,h:48,mode:pv.mode})}
+ // interior doors and stairs say where they go
+ const floor=n=>{const m=/floor (\d+)/.exec(n||'');return m?'Floor '+m[1]:'Ground'}
+ if(!(out&&z.id==='city'))for(const portal of z.portals){
+  const ch=z.map[portal.y]?.[portal.x]
+  const name=({'lantern-2':'Up · SOC',lantern:'Down · Lobby','brightwater-yard':'Up · Yard',brightwater:'Down · Plant'})[portal.to]
+   ||(ch==='H'?'Home':ch==='U'?'Up · '+floor(v.zoneName?.(portal.to)):ch==='S'?'Down · '+floor(v.zoneName?.(portal.to)):portal.to==='city'?'Exit':null)
+  if(!name)continue
+  const [x,y]=xy(portal.x+.5,portal.y+.5,2.3)
+  if(x<0||x>W||y<top||y>bottom)continue
+  const b=tag(name,x,y+10,ink,gold,{portal});if(b)hits.push(b)
+ }
+ // where you live
+ const home=out&&(z.blocks||[]).find(b=>b.id===v.home?.place)
+ if(home){
+  const [hx,hy]=xy(home.x+home.w/2,home.y+home.h/2,heightOf(home)+1.6)
+  const mx=Math.max(54,Math.min(W-96,hx)),pad=v.padArea // keep clear of the turn buttons
+  const low=pad&&mx-44<pad.x+pad.s*1.5?pad.y-pad.s*1.5-10:H-146
+  const my=Math.max(88,Math.min(low,hy)),off=mx!==hx||my!==hy
+  c.font='bold 12px monospace';c.textAlign='center';c.textBaseline='middle'
+  const tw=c.measureText('Home').width+16
+  c.fillStyle=gold;c.fillRect(mx-tw/2,my-22,tw,20);c.fillStyle=ink;c.fillText('Home',mx,my-12)
+  if(off){const a=Math.atan2(hy-my,hx-mx),ex=mx+Math.cos(a)*(tw/2+8),ey=my-12+Math.sin(a)*16
+   c.fillStyle=gold;c.beginPath();c.moveTo(ex+Math.cos(a)*8,ey+Math.sin(a)*8);c.lineTo(ex+Math.cos(a+2.3)*7,ey+Math.sin(a+2.3)*7);c.lineTo(ex+Math.cos(a-2.3)*7,ey+Math.sin(a-2.3)*7);c.fill()}
+  hits.unshift({x:mx-tw/2,y:my-30,w:tw,h:38,home:true});labels.push({x:mx-tw/2,y:my-22,w:tw,h:20})
+ }
+ // building signs close to you
+ if(out)for(const l of mesh.labels){
+  if(!l.text||l.text==='Home')continue
+  if(Math.abs(l.x-v.player.pos.x)>14||Math.abs(l.z-v.player.pos.y)>12)continue
+  const [x,y]=xy(l.x,l.z,l.y)
+  if(x<20||x>W-20||y<top+10||y>bottom-10)continue
+  c.font='bold 10px monospace';c.textAlign='center';c.textBaseline='middle'
+  const w=c.measureText(l.text).width+10
+  if(labels.some(b=>x-w/2<b.x+b.w&&x+w/2>b.x&&y-8<b.y+b.h&&y+8>b.y))continue
+  c.fillStyle='#101729d0';c.fillRect(x-w/2,y-8,w,16);c.fillStyle=l.color;c.fillText(l.text,x,y,w)
+  labels.push({x:x-w/2,y:y-8,w,h:16})
+ }
+ // people and things you can use
+ for(const e of v.ents)if(e.use){
+  if(e.cit&&e.id!==v.nearest||hidden(Math.floor(e.pos.x),Math.floor(e.pos.y)))continue
+  const person=e.npc||e.cit||e.temp,[x,y]=xy(e.pos.x,e.pos.y,person?1.45:1.9),main=e.id===ui.target3d
+  const name=person?e.name.split(' ')[0]:e.use.kind==='tv'&&v.tv?'TV · '+v.tv.show:e.name
+  if(x>=0&&x<=W&&y>top&&y<bottom+40){
+   const b=tag(name,x,y+6,main?gold:ink,main?ink:mint,{id:e.id})
+   if(b)hits.unshift(b)
+  }
+  const [bx,by]=xy(e.pos.x,e.pos.y,0),[,ty]=xy(e.pos.x,e.pos.y,person?1.2:1)
+  const s=cam.ppt*.8
+  hits.push({x:bx-s/2,y:ty,w:s,h:Math.max(s,by-ty+s*.3),id:e.id})
+ }
+ return hits
+}

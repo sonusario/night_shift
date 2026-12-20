@@ -1,115 +1,89 @@
-# Night Shift · secnet plan
+# Night Shift · CyberKnight plan
 
-`main` is the archive (lantern-v42, still live on Pages). `secnet` is the rewrite and is permanent. When secnet is ready, sonus decides whether it replaces main.
+Three major branches, each permanent:
 
-## Rule for every pass
+| Branch | What it is |
+| --- | --- |
+| `main` | The archive (lantern-v42, live on Pages). Panel UI, flat queue game. |
+| `secnet` | The canvas rewrite: open city, sim/content/client split, 2D pixel world. |
+| `cyberknight` | This branch. The secnet game in 3D: a 45° camera that turns in eighth turns. |
 
-Each pass ships the whole game, not a step toward it. A later pass exists only because an earlier one missed something; it fixes that and anything else still missing in the same pass. Most important first: a player can start, play every night, learn the whole SY0-701 deck, pass the exam and see an ending.
+sonus decides which one Pages serves. CyberKnight gets one Claude pass (this one) and one Codex follow-up pass. Each pass ships the whole game.
 
-End every Codex pass by saying whether Claude needs another pass before sonus merges and starts playtesting. If so, name the blocker.
+## Lessons carried over
+
+From `main`:
+- A pass that only adds steps toward the game is a pass wasted. Ship the whole loop every time.
+- Coverage is checked by tools, not by reading (`COVERAGE`, card reach). Here: the bot plays all 46 quests through the real client.
+- Same-origin PWA rules: manifest id `/night_shift/`, caches prefixed `night-shift-`, only our own caches deleted, `BUILD` in `sw.js` bumped every release.
+
+From `secnet`:
+- **Mechanism vs policy.** `sim/` never names content; `content/` holds every rule and definition; the client only renders and sends commands. CyberKnight keeps `sim/` and `content/` unchanged, so every mechanic, all Security+ material, saves (`secnet.v1`, format v3) and the 26-test back-end suite carry over as they are.
+- **Content injection stays trivial**: cards, quests, threats, zones and props are added by data. In 3D the same goes for models: `client/gl/models.js` is data.
+- **One canvas.** All UI is drawn in the game. The 3D world renders into an unattached WebGL2 canvas that is copied onto the one visible canvas each frame, so menus, terminal, keyboard and map are the proven 2D code from secnet.
+- **Shimmer** came from resampling (2D: non-integer scales; canvas capped below device ratio). In 3D the camera focus snaps to whole render pixels and the image is upscaled with nearest sampling.
+- **Dithering only on edges**, no full-screen patterns. In 3D: none at all; depth outlines and flat shading carry the look.
+- **Memory budgets** (secnet's 16 MiB sprite LRU): GPU zone data is kept for the last four zones, meshes for the last six.
+- **Touch**: 8-way pad by default, second finger for Use, tap to walk. All of it works in 3D because input is turned by the camera before it reaches the sim.
+- **Audio** (`client/audio.js`, procedural WebAudio) is reused unchanged.
+- **Verification beats inspection**: secnet's client harness already walked the whole game; CyberKnight adds geometry and GPU checks (below).
 
 ## Shape
 
-One canvas. No HTML UI, no DOM widgets, no web-style panels layered over a game. Everything the player sees is drawn in the game's own visual language: dialogs, terminals, menus, keyboards and maps belong to the world.
-
 ```
-sim/      mechanism (Claude). No DOM, no canvas, no content. Node-testable.
-content/  policy and data. Rules, cards, threats, quests, maps.
-client/   presentation (Codex). Canvas renderer, input, audio, story staging.
-```
-
-Mechanism vs policy: `sim/` never names a card, client, quest or number. Every tunable is a `rule` in `content/index.js`. Every definition goes through `sim/registry.js`.
-
-| Owner | Files |
-| --- | --- |
-| Claude (back end: mechanics, Security+ material) | `sim/*`, `content/{index,cards,cases,syllabus,threats,duties,names,home-items}.js`, `test.mjs`, `tests/bot.mjs` |
-| Codex (front end: visuals, story) | `client/*`, `content/world.js` (maps, placement, looks), story text and new story quests in `content/story-*.js`, assets, `sw.js` list |
-
-Either may touch the other's files to fix a bug; say so in the handoff.
-
-## The game (as built in sim/)
-
-- **Open world.** Zones are tile maps joined by doors. Lantern City is generated from the save seed (`content/city.js`, WFC road network, river, ~190×130 tiles, open border, every building walkable round): flats with neighbours' units, shops, offices, police, a car dealer, internet cafes, libraries, warehouses, parks, plus the fixed story buildings. ~125 citizens live, work shifts and go out (`sim/people.js`, not saved). Walk, ride the starter bike, take the bus (fare, real minutes) or buy a car (`sim/travel.js`).
-- **Field work.** Timed onsite jobs ring during the day, placed so the deadline fits the transport the player has now (`sim/field.js`, `content/field.js`). Campaign traffic comes from real machines (`origin`): trace names them, a live machine can be seized (a fix), locked places need a warrant from the detective.
-- **Debug.** Menu → About → Debug tools, then Menu → Debug: jump to any story quest, set time, money, shift, teleport.
-- **Day.** 06:00–22:00. Main quest steps, daily client requests, side tickets, studying, shopping. Activities pause the clock.
-- **Night shift.** 22:00 starts the shift wherever the player is; the SOC console is where the work happens. Campaigns walk Recon → Impact against clients; noise (with twins) and a duty fill the queue. All work is in the analyst terminal: `ls open logs trace hash tag respond flag submit clients controls deploy status`. Tag first (typed, or choices), then respond. Pressure rules from v13 kept: fix pushes back, partial holds, bad/missed advances, impact costs trust and reputation. Three fixes beat a campaign.
-- **Story spine.** 40 main quests (legacy S01–S40) plus four act reviews, the certification exam and an ending. Each main quest: talk to the contact, solve the case (PBQ), answer three cards in context, work that night's shift, debrief with Priya. Act finales need that act's campaign beaten (S06 zer0cool, S15 drift, S24 Glasshouse, S33 Pruitt, S40 Tidewater).
-- **Study.** FSRS-style scheduling on real time. Cards are asked as choice until learned, then typed. Daily requests (one per contact, repeat each day) mix 2 unmet cards + 1 due, which is how the deck gets met. Study desks drill due cards. Noise selection is weighted toward weak objectives. Act reviews (20 q, 700) and the final (90 q, SY0-701 domain weights, 5 PBQs, 750 on a 100–900 linear scale). A failed exam waits one night.
-- **Economy.** Pay per shift, quest and request rewards. Controls (procurement at the office) and home upgrades (laptop at home) are bought by answering their card; a wrong answer costs nothing.
-- **Ending.** `trusted`, `kept` or `thin` from average client trust. Codex writes them.
-
-## Front-end contract
-
-```js
-import {createGame} from './sim/game.js'; import {packs} from './content/index.js'
-const g=createGame({packs,save:localStorage.getItem('secnet.v1')})   // throws on a bad save
-// each frame
-g.do({t:'walk',dx,dy}); g.step(dt); const v=g.view(); for(const ev of g.drain()) react(ev)
-localStorage.setItem('secnet.v1',g.save())   // when g.stack is empty
+sim/        mechanism, unchanged from secnet (Node-testable)
+content/    policy and data, unchanged from secnet
+client/     2D UI, input, audio, save handling (from secnet)
+client/gl/  the 3D world
+  camera.js    45° orthographic camera, 8 headings, projection, picking, input turning, pixel snapping
+  cut.js       the cutaway rule, in JS and GLSL (one file, keep the twins identical)
+  models.js    voxel models as data: props, devices, vehicles, people
+  build.js     zone → static geometry + tile texture (pure)
+  scene.js     per-frame instances: people, vehicles, devices, locks, room covers, decals (pure)
+  renderer.js  WebGL2: ground, decals, static boxes, instances, outline post pass
+  world.js     glue: camera state, lighting from the clock, labels, tap picker
 ```
 
-**Commands** `walk{dx,dy}` `walkTo{z?,x,y}` `use{id?}` `next` `answer{value}` `term{line}` `close` `buy{id}` `travel{zone}` (a place id) `ride{mode}` `sleep` `clockIn` `debug{op,…}`. Terminal also takes `pick <id> <n>` (tag with the n-th choice; typed tags grade higher). Helpers: `g.term.model(sel)` (tap-first console: `{clock,focus,alerts[{id,title,client,type,left,urgent,tag,line}],detail{lines,revealed,tools[],tags[]|responses[],duty?,submit?},quick[]}`, every button is `{label,line}` to send through `term`), `g.term.complete(prefix)`, `g.world.path/route`, `g.quests.where(questId)` for markers, `g.mastery(obj)`.
+### The camera
 
-**View** `zone` (def + map rows) · `ents` in zone (`pos, name, look, npc?, use?`) · `player` · `clock` (minutes) · `night act money rep trust focus shift` · `activity` (top of stack) · `tracker` (open quests, main first, `{title, do, where, blocked}`) · `nearest` usable · `ending` · `access(need)` (true if the player may pass a lock).
+Orthographic, pitched 45° down. `ui.cam.heading` is 0..7 (0 looks north, clockwise in 45° steps); the yaw eases to it. Screen directions are turned by the yaw before `walk` reaches the sim, so up always walks away from the camera. Turn with Z/C or `[ ]`, the bumpers, a right-stick flick or the on-screen arrows (with a north needle between them). Wheel, `+` and `-` zoom. Heading and zoom are kept in the save's settings.
 
-**Activities** (render the top one; it owns input)
+### Cutaway (the player is never hidden)
 
-| kind | fields | input |
-| --- | --- | --- |
-| dialog | `name lines i` | `next` |
-| ask | `title questions i feedback done result exam partial leavable` (`close` leaves: study keeps answers, a quest ask or exam is not attempted) · question `{kind card/case/tag, mode choice/typed/select, prompt, evidence?, options?, answer}` | `answer`, then `next` |
-| terminal | `lines` (scrollback) | `term`, `close` |
-| report | `title rows summary` | `next` |
-| shop | `items[{id,name,price,owned,note}]` | `buy`, `close` |
-| travel | `zones[{id,name}]` | `travel`, `close` |
-| notice | `text` | `next` |
+Every static box carries its footprint, height and a mode (`cut.js`):
+- `RAY`: five parallel sight lines from the player toward the camera; a box they enter below its top is cut.
+- `DOLL` (interiors): a wall with floor right behind it (away from the camera) drops, so near walls are stubs and far walls stand, dollhouse style.
+- `DETAIL`: vanishes with its parent (trim, signs, masts).
+- `OVER`: cut while you stand under it (doorway lintels).
 
-**Events** `call callDone callMissed traced seized seizeFailed warrant rode ride tool` `entered arrived blocked use alert settled log impact beat shiftStart shiftEnd reviewed answered step stepFailed questDone act flag examDone bought buyFailed studied slept ending activity idleTalk denied{lock} granted signedIn{client} fieldNote{id,ok} askLeft{quest} coach{key}`.
+Cut boxes drop to a stub with a dark cap. Tall devices and locked doors (dynamic) follow the same rule on the CPU. Thick masonry cores are filled in at stub height.
 
-**Physical world** Zone `locks:[{x,y,need,label,card}]` are door tiles, solid until `access(need)`: a flag (`badge:lantern`, `badge:soc`, `badge:server`, granted by S01/S02) or `visit:<client>` (signed the visitor log tonight). NPCs are solid. Use kinds `inspect` (first look asks the control's card, +1 rep, then a note) and `visitor` (day badge). Zone ents and NPC spots take `requires:{quests,flags}`; NPCs take `moves:[{requires,to}]`. Floor plans are ASCII in `content/world.js` (legend at the top). First shifts ramp by shifts worked (rule `ramp`: campaigns, noise, TTL, duty, unlocked tools) and the console coaches once per new thing (`s.coach`).
+### Adding to the 3D world
 
-## Adding content (must stay trivial)
+- **A prop or device look**: add `PROPS.name=[[x0,y0,z0,x1,y1,z1,colour,{e,mat,light}],…]` in `models.js` (tile-local units, y up). Tests fail if any prop, decor or device in content has no model.
+- **A building kind**: a height in `HEIGHT` (`build.js`) and, if you like, a landmark in `building()`.
+- **A material**: a number in `MAT` and a branch in `SURFACE_FS` (`renderer.js`).
+- **A person's look**: colours in `CAST`, accessories by role in `person()`.
 
-- **Card:** add `{id:'2.2/new-thing',obj,concept,prompt,answer,links:['S12']}` to a pack. Ids are permanent. It joins pools, requests, exams and distractors automatically.
-- **Story quest mid-game:** `reg.add('quest',[{id:'X1',line:'main',after:'S12',act:1,title,giver,steps:[…]}])`. The quest after it now waits for X1. No other edit.
-- **Story text only:** re-add an existing id with `title`, `text`, `say` or `summary`; fields merge, mechanics stay.
-- **Threat:** add an `alert` (tag must be a card concept) and a `campaign` with five stage ids, `client`, `act`. Noise: `noise` with optional `twin`.
-- **Physical control:** add a prop letter or a marker with `look(id,name,card concept,note,{requires})` to a floor plan.
-- **New mechanic:** a step kind (`grant{flags}` exists) in `sim/quests.js`, a terminal command via `reg.add('cmd',[{id,use,does,run}])`, a system via `g.system()`.
-- **Zone:** a floor plan in `content/world.js` FLOORS (story) or a generator in `content/city.js`. Portal letters: `D` street, `S` stairs (bottom wall), `U` stairs up (top wall), `E` exit, `H` your flat. Tests prove every zone is reachable both ways and no portal bounces a held direction.
-- **Timed job:** add `{id,title,place:[kinds],who,text,cards,reward}` to `content/field.js`.
-- **Campaign source:** `origin` entries come from `content/city.js` (place, machines, people, optional lock).
+## Verification
 
-`node test.mjs` checks all of this, including a bot that plays the whole game through commands only.
+- `node test.mjs`: the secnet back-end suite (bots finish the game), `tests/gl.mjs` (camera maths for all 8 headings, geometry for every zone, models for every look, clear walkways, the player visible from all 8 headings at every standing spot of every interior and a sample of the city: ~81,000 checks) and `tests/client.mjs` (the real client, headless, from the intro through all 46 quests, certification and an ending; plus screen-relative walking, tap-to-walk and the turn controls at every heading). About a minute.
+- `node tools/shots.mjs [outDir] [--quick]`: headless Chromium with SwiftShader WebGL2. Renders the flat, lobby, SOC, city by day and night, flats and clinic at all 8 headings on phone and desktop sizes, saves screenshots, fails on any page or shader error, and probes the pixels round the player with and without the player drawn (if they match, something hid the player on the GPU). Needs `playwright` and Chromium.
+- `node tools/serve.mjs` serves the game locally; `?dev` exposes `window.ui` and `drawNow()` for tools; `?season=winter|halloween|spring|none` overrides decorations.
 
-## Codex pass 1 (one pass, complete)
+## Codex follow-up pass (one pass, complete)
 
-Build the real client on this contract. Done means all of it:
+End by saying whether Claude needs another pass before sonus plays, and name the blocker if so.
 
-1. Renderer for every zone, entity, activity and the HUD, in one consistent pixel style. Phone portrait, phone landscape and desktop.
-2. Input: keyboard, mouse, touch (stick or drag to walk, tap to walk/use), gamepad. An on-canvas keyboard for typed answers and the terminal on touch, with `g.term.complete` suggestions.
-3. Maps and placement in `content/world.js`: a city worth walking and real interiors (furniture solid, stations where they make sense). Keep ids.
-4. Story: an intro, a voice for Priya, Walt and the five contacts, text for all 46 main quests (`say` per talk step), daily request lines, idle lines, the three endings. Put it in `content/story-text.js` as a pack; do not edit generated quests by hand.
-5. Feedback: sound and effects from events (alert, impact, beat, answered, questDone).
-6. About panel inside the canvas: repo link, hub link, changelog from merged PRs, Check for update and Reload. Bump `BUILD` in `sw.js`. Release notes go in the PR title, not the menu.
-7. Save handling: autosave, export/import, reset. Import of a `lantern.v2` save calls `importLegacy`.
-
-Then Claude reviews against this list and the owner plays.
-
-## Playtest pass (secnet-3)
-
-sonus played secnet-2: no back button at study desks, no audio, console too much on mobile and from night 1, buildings made no sense, physical security missing, walking through NPCs. Claude's PR covers all of it, including first versions in Codex's files (see AGENTS.md). `client/audio.js` is procedural WebAudio (ambience per place, day/night music that follows the queue, event and input effects, NPC voice blips); no files, no licences.
-
-## City life pass (secnet-7)
-
-sonus played secnet-6: hidden stairs, home hard to find, SOC console layout, unclear success/failure, diagonal visuals, pixel look, shortest-not-fastest paths, nobody drives, bumped people stay displaced, houses like flats, no parking/racks/front walks, no seasonal decor, no books or TV, few communal places. Covered in one pass: houses with garages (mostly locked, one for sale becomes the player's house and the new home target), schools, gyms, a community centre and an arena; parking lots, bike racks, driveways and front walks; A* over per-mode tile costs (cars only on `=_:v`); parked vehicles you walk back to; driving citizens and looping buses (`sim/traffic.js`); TV programs in `content/tv.js`; seasonal decor from the real date; dithered shading; a Home pin and row on the map; a tick/cross outcome flash with matching sounds.
-
-## Density pass (secnet-9)
-
-sonus played secnet-8. Art is drawn on a fine grid (half an art pixel, whole device pixels), sprites bake at 2× with Scale2x, everyone and every vehicle faces eight ways, cars are solid on foot, other flats stay dark until entered, touch gets an optional 8-way pad, the golden path takes your bike, a folding bike stays with you, and no question's title or framing names its answer.
+1. **Performance on phones.** Watch frame time; if it stays high, step Menu → Picture down automatically (crisp pixels → big pixels). Keep the city under its vertex budget (`tests/gl.mjs`).
+2. **Art pass in 3D.** Facade variety (awnings, shopfronts per kind, signs as 3D boards), room-by-room interior colours, nicer doors and stairs, people variety (hair, builds), vehicle detail, seasonal decor in 3D (light strings, wreaths), birds and rain as 3D particles. Keep the cutaway modes on anything tall.
+3. **Light.** Optional sun shadow map; car headlights at night; light from screens in the SOC.
+4. **Touch.** Pinch to zoom and two-finger twist to turn, without breaking the pad's second-finger Use.
+5. **Map.** Show the camera's heading on the north-up map.
+6. **Story staging.** Dialog portraits are still 2D pixel art; either keep them (fine) or render 3D busts. Camera moves for story beats (turn to face a speaker) are welcome; never leave the player hidden.
+7. Bump `BUILD` in `sw.js` and `client/system.js`; put the release in the PR title (`ck-2`).
 
 ## Open
 
-- Balance (gaps, TTLs, pay, prices) is first-guess policy in `content/index.js`. Tune from play.
-- Exam scaled score is linear; the real one is not.
+- Balance is secnet's first-guess policy in `content/index.js`.
+- The 2D `scene()` was removed from `client/art.js`; it keeps only portraits.
