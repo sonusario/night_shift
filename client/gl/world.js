@@ -6,9 +6,11 @@ import {buildZone,WALL,heightOf,walkableFn} from './build.js'
 import {cutBox} from './cut.js'
 import {frameScene} from './scene.js'
 
-const meshes=new Map()
+const meshes=new Map(),zoneIds=new WeakMap()
+let nextZone=0
 export function meshFor(z,opts){
- const key=[z.id,opts.season||'',opts.soldHouse?1:0,opts.homePlace||''].join('|')
+ if(!zoneIds.has(z))zoneIds.set(z,++nextZone)
+ const key=[zoneIds.get(z),z.id,opts.season||'',opts.soldHouse?1:0,opts.homePlace||''].join('|')
  let m=meshes.get(key)
  if(!m){m=buildZone(z,opts);m.key=key;meshes.set(key,m);while(meshes.size>6)meshes.delete(meshes.keys().next().value)}
  return m
@@ -29,7 +31,7 @@ export function zoomFor(z,W,H,zoom=1){
 }
 export function worldView(ui,c,W,H,time,{renderer=null,glCanvas=null}={}){
  const v=ui.view,z=v.zone,p=v.player.pos,cam=ui.cam
- const settings=ui.g.s.settings,gfx=settings.gfx||'pixel'
+ const settings=ui.g.s.settings,gfx=ui.autoLow?'chunky':settings.gfx||'pixel'
  const dpr=typeof devicePixelRatio==='number'?devicePixelRatio:1
  const scale=gfx==='sharp'?Math.min(2,dpr):gfx==='chunky'?.5:1
  // yaw eases toward the chosen heading; the focus follows the player
@@ -61,15 +63,14 @@ export function worldView(ui,c,W,H,time,{renderer=null,glCanvas=null}={}){
  if(renderer&&glCanvas){
   const rw=Math.max(1,Math.round(W*scale)),rh=Math.max(1,Math.round(H*scale))
   const rcam=rig({yaw:cam.yaw,focus,ppt:ppt*scale,W:rw,H:rh,cx:cx*scale,cy:cy*scale})
-  const lights=pickLights(mesh.lights,focus,env)
+  const lights=pickLights(mesh.lights.concat(sc.lights),focus,env,sc.closed)
   drew=renderer.draw({mesh,cam:rcam,w:rw,h:rh,env,lights,inst:{data:sc.inst,count:sc.count},decals:{data:sc.decals,count:sc.decalCount},
    player:{x:p.x,z:p.y},closed:sc.closed,time,indoor:!z.outdoor,clear:env.clear,outline:.32/420})
   if(drew){c.imageSmoothingEnabled=false;c.drawImage(glCanvas,0,0,W,H)}
  }
  if(!drew){c.fillStyle='#0c1323';c.fillRect(0,0,W,H)}
  if(v.rain&&z.outdoor){
-  c.fillStyle='#16375330';c.fillRect(0,0,W,H);c.fillStyle='#cdecff88'
-  for(let i=0;i<W*H/3400;i++){const x=Math.round((i*157+W-time*68%W)%W),y=Math.round((i*73+time*315)%H);c.fillRect(x,y,1,4)}
+  c.fillStyle='#16375330';c.fillRect(0,0,W,H)
  }
  const hits=overlay(ui,c,W,H,screen,mesh,sc)
  return {cam:screen,mesh,hits,closed:sc.closed,
@@ -86,9 +87,9 @@ export function worldView(ui,c,W,H,time,{renderer=null,glCanvas=null}={}){
    return {x:Math.floor(g.x),y:Math.floor(g.z)}
   }}
 }
-function pickLights(all,focus,env){
+function pickLights(all,focus,env,closed){
  if(env.lamp<=.01||!all.length)return new Float32Array(0)
- const near=all.map(l=>[(l.x-focus.x)**2+(l.z-focus.z)**2,l]).sort((a,b)=>a[0]-b[0]).slice(0,16)
+ const near=all.filter(l=>!(l.room>=0&&(closed>>l.room&1))).map(l=>[(l.x-focus.x)**2+(l.z-focus.z)**2,l]).sort((a,b)=>a[0]-b[0]).slice(0,16)
  const out=new Float32Array(near.length*8)
  near.forEach(([,l],i)=>out.set([l.x,l.y,l.z,l.r,l.rgb[0],l.rgb[1],l.rgb[2],env.lamp*1.25],i*8))
  return out

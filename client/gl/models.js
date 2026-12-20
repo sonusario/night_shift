@@ -84,6 +84,9 @@ export function car(color=0,lit=false){
   P(-.3,.44,-.31,.24,.62,-.3,'#649abe',{mat:MAT.glass}),P(-.3,.44,.3,.24,.62,.31,'#649abe',{mat:MAT.glass}),
   P(.62,.22,-.28,.64,.3,-.16,snow,{e:lit?1:.3}),P(.62,.22,.16,.64,.3,.28,snow,{e:lit?1:.3}),
   P(-.64,.22,-.28,-.62,.3,-.16,red,{e:.8}),P(-.64,.22,.16,-.62,.3,.28,red,{e:.8}),
+  P(.64,.16,-.15,.66,.27,.15,ink),P(-.65,.17,-.1,-.64,.25,.1,gold),
+  P(-.04,.42,-.32,.02,.65,.32,body),
+  P(.18,.42,-.43,.28,.49,-.31,body),P(.18,.42,.31,.28,.49,.43,body),
   wheel(.38,-.33),wheel(.38,.33),wheel(-.38,-.33),wheel(-.38,.33)]
 }
 export function bus(lit=false){
@@ -127,6 +130,20 @@ export function person(look,role=''){
   P(-.16,1.04,-.16,.12,1.16,.16,hair),P(-.16,.86,-.16,-.06,1.1,.16,hair),
   P(.15,.95,-.09,.16,.99,-.04,ink),P(.15,.95,.04,.16,.99,.09,ink)
  ]
+ // Generated citizens keep their silhouette across trips and camera turns.
+ if(look?.startsWith('p:')){
+  const seed=parseInt(coat.slice(1),16)^parseInt(hair.slice(1),16)
+  switch(seed&3){
+   case 0:parts.push(P(-.24,.97,-.09,-.14,1.23,.09,hair));break
+   case 1:parts.push(P(-.17,1.13,-.17,.13,1.23,.17,hair),P(.05,1.04,-.17,.17,1.17,-.03,hair));break
+   case 2:parts.push(P(-.19,.7,-.16,-.11,1.07,.16,hair));break
+  }
+  const width=.9+((seed>>>6)%4)*.08,height=.92+((seed>>>10)%5)*.04
+  for(const q of parts){
+   q[1]*=height;q[4]*=height;q[2]*=width;q[5]*=width
+   if(q[7]?.pivot)q[7].pivot[1]*=height
+  }
+ }
  const hat=(c,brim=c)=>parts.push(P(-.17,1.12,-.17,.14,1.22,.17,c),P(.1,1.12,-.15,.24,1.15,.15,brim))
  if(['priya','mei','rosa'].includes(look))parts.push(P(-.2,.72,-.12,-.12,1.06,.12,hair))
  if(look==='walt'||look==='hank')hat(gold,'#e58837')

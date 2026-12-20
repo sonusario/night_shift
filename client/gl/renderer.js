@@ -8,6 +8,7 @@
 //   static   the zone's baked boxes (walls, buildings, props), with the cutaway
 //   inst     per-frame boxes: people, vehicles, locks, room covers (instanced)
 // then post: depth outlines, vignette, into the canvas.
+import {visibleChunk} from './camera.js'
 import {LAYOUT} from './build.js'
 import {CUT_GLSL} from './cut.js'
 
@@ -251,7 +252,9 @@ export function createRenderer(canvas){
   const S=LAYOUT.stride*4
   gl.bindBuffer(gl.ARRAY_BUFFER,f.zone.buf)
   attrib(P.stat,'a_pos',3,S,0);attrib(P.stat,'a_col',4,S,12);attrib(P.stat,'a_fp',4,S,28);attrib(P.stat,'a_meta',4,S,44)
-  if(f.zone.count)gl.drawArrays(gl.TRIANGLES,0,f.zone.count)
+  if(f.mesh.chunks){
+   for(const chunk of f.mesh.chunks)if(visibleChunk(f.cam,chunk))gl.drawArrays(gl.TRIANGLES,chunk.start,chunk.count)
+  }else if(f.zone.count)gl.drawArrays(gl.TRIANGLES,0,f.zone.count)
   // instances
   if(f.inst.count){
    reset();gl.useProgram(P.inst.p);env(P.inst,f)

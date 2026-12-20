@@ -353,8 +353,8 @@ export function display(ui,c,W,H,time){
   row('save','Save  /  import  /  reset',()=>menu('save'))
   row('about','About  /  updates',()=>ui.about())
   row('pad','Touch controls  ·  '+(g.s.settings.pad!=='drag'?'8-way pad':'drag to walk'),()=>{g.s.settings.pad=g.s.settings.pad!=='drag'?'drag':'dpad';ui.save()})
-  {const modes=['pixel','sharp','chunky'],names={pixel:'crisp pixels',sharp:'full detail',chunky:'big pixels, fastest'},m=g.s.settings.gfx||'pixel'
-   row('gfx','Picture  ·  '+names[m],()=>{g.s.settings.gfx=modes[(modes.indexOf(m)+1)%3];ui.save()})}
+  {const modes=['pixel','sharp','chunky'],names={pixel:'crisp pixels',sharp:'full detail',chunky:'big pixels, fastest'},m=ui.autoLow?'chunky':g.s.settings.gfx||'pixel'
+   row('gfx','Picture  ·  '+names[m]+(ui.autoLow?' (auto)':''),()=>{ui.autoLow=false;g.s.settings.gfx=modes[(modes.indexOf(m)+1)%3];ui.save()})}
   row('camera','Camera  ·  turn with '+(ui.touch?'the arrows at the right':'Z and C')+'  ·  facing '+['north','north-east','east','south-east','south','south-west','west','north-west'][ui.cam.heading],()=>ui.turn(1))
   if(ui.fullscreen)row('fullscreen',(ui.isFullscreen?.()?'Leave full screen':'Full screen')+(ui.touch?'':'  ·  F11'),()=>ui.fullscreen())
   if(g.s.settings.debug)row('debug','Debug  ·  jump anywhere',()=>menu('debug'))
@@ -462,7 +462,8 @@ export function display(ui,c,W,H,time){
   break
  case 'map':{
   const city=g.reg.get('zone','city'),cols=city.map[0].length,scale=Math.max(1,Math.min(9,B/cols))
-  cap('Tap a number or choose a destination below.')
+  const h=ui.cam.heading
+  cap('North up  ·  Camera '+['↑ N','↗ NE','→ E','↘ SE','↓ S','↙ SW','← W','↖ NW'][h]+'  ·  Tap a number')
   for(const [i,[label,color]] of [['You',gold],['⌂ Home',white],['Bus','#76cbff'],['! Call',rose],['Park','#86bf83']].entries()){
    const u=L+i*B/5
    box(u,y+4,9,9,color);text(label,u+14,y+9,white,13,'left',B/5-16)
@@ -478,8 +479,12 @@ export function display(ui,c,W,H,time){
   const trip=id=>g.travel.best(v.player.pos,id,[v.ride||'walk'])
   const key=g.reg.all('place').filter(p=>p.kind==='story'||['police','dealer','library','arena','school','community','gym'].includes(p.kind))
   // Keep close markers individually selectable even at phone scale.
-  const slots=[]
-  for(let x=L;x<=L+B-26;x+=26)for(let h=y;h<=y+mh-26;h+=26)slots.push({x,h})
+  const me=g.travel.street(v.player.pos),slots=[]
+  for(let x=L;x<=L+B-26;x+=26)for(let row=y;row<=y+mh-26;row+=26){
+   // Keep the whole camera arrow clear of every numbered button.
+   if(me&&Math.abs(x+13-L-me.x*scale)<28&&Math.abs(row+13-y-me.y*scale)<28)continue
+   slots.push({x,h:row})
+  }
   function pin(p,label,color,fn){
    const u=L+p.city.x*scale,l=y+p.city.y*scale
    if(!slots.length)return
@@ -495,7 +500,18 @@ export function display(ui,c,W,H,time){
    const at=g.world.vehicleAt(mode)
    if(at?.z==='city')pin({city:at},mode==='bike'?'B':'C',mint,()=>ui.pickup(mode))
   }
-  const me=g.travel.street(v.player.pos);if(me)box(L+me.x*scale-3,y+me.y*scale-3,7,7,gold)
+  if(me){
+   const x=L+me.x*scale,z=y+me.y*scale,a=h*Math.PI/4
+   const dx=Math.sin(a),dz=-Math.cos(a)
+   for(const [width,color] of [[5,bg],[3,gold]]){
+    for(let j=0;j<=11;j++){
+     const u=x+j*dx-width/2,v=z+j*dz-width/2
+     box(u,v,width,width,color)
+     if(j>=6)for(const s of [-1,1])box(u+s*(11-j)*dz,v-s*(11-j)*dx,width,width,color)
+    }
+   }
+   box(x-3,z-3,7,7,gold)
+  }
   y+=mh+10
   for(const c of calls)row('map-'+c.id,'!  '+clock(c.due)+' · '+c.title+'\n'+g.reg.get('place',c.place).name,()=>ui.phone(c.id),true)
   if(homePlace)row('home','⌂  Home  ·  '+homePlace.name+'\n'+homePlace.addr+'  ·  '+(t=>t.mode+' ~'+t.min+' min')(trip(homePlace.id)),()=>ui.goHome(),true)
@@ -513,7 +529,7 @@ export function display(ui,c,W,H,time){
  }
  case 'help':
   para('Tap the gold objective to walk to your contact. The journal lists other tasks. Tap a person or station to approach and interact.')
-  para('The camera looks down at 45° and turns in eighth turns: Z and C (or [ and ]), the bumpers or a flick of the right stick, or the curved arrows at the right. Up always walks away from the camera. The needle points north. Walls between you and the camera drop away. The mouse wheel, + and - zoom.')
+  para('The camera looks down at 45° and turns in eighth turns: Z and C (or [ and ]), the bumpers or a flick of the right stick, or the curved arrows at the right. Up always walks away from the camera. The needle points north. Walls between you and the camera drop away. Pinch to zoom and twist two fingers on the world to turn. The mouse wheel, + and - zoom.')
   para('Map → Home walks you home. Your flat is on Lantern Flats floor 2; buy a house from the laptop shop and Home moves there.')
   para('Menu → Touch controls switches between dragging and an eight-way pad. Hold a direction and tap Use with a second finger. Slide into the center to stop.')
   para('The folding bike upgrade at Ridge Motors lets you carry your bike indoors. The gold objective uses a nearby or folded bike for long trips.')

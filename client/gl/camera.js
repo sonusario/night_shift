@@ -77,3 +77,12 @@ export function approach(yaw,target,dt,rate=14){
  if(Math.abs(d)<1e-3)return target
  return yaw+d*(1-Math.exp(-rate*dt))
 }
+
+// Conservative orthographic projection of a world-space bounding box.
+export function visibleChunk(cam,b){
+ const dx=(b.x1-b.x0)/2,dz=(b.z1-b.z0)/2,dy=b.height/2
+ const [x,y]=cam.project(b.x0+dx,dy,b.z0+dz)
+ const w=cam.ppt*(Math.abs(cam.r[0])*dx+Math.abs(cam.r[1])*dz)+2
+ const h=cam.ppt*(Math.abs(cam.up[0])*dx+cam.up[1]*dy+Math.abs(cam.up[2])*dz)+2
+ return x>=-w&&x<=cam.W+w&&y>=-h&&y<=cam.H+h
+}
