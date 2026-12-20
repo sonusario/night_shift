@@ -4,6 +4,8 @@
 import {rig,yawOf,snapFocus,extent,approach,turn} from './camera.js'
 import {buildZone,WALL,heightOf,walkableFn} from './build.js'
 import {cutBox} from './cut.js'
+import {createFader} from './fade.js'
+import {createFlock} from './birds.js'
 import {frameScene} from './scene.js'
 
 const meshes=new Map(),zoneIds=new WeakMap()
@@ -15,6 +17,8 @@ export function meshFor(z,opts){
  if(!m){m=buildZone(z,opts);m.key=key;meshes.set(key,m);while(meshes.size>6)meshes.delete(meshes.keys().next().value)}
  return m
 }
+const faders=new WeakMap(),flocks=new WeakMap()
+export const faderFor=m=>{let f=faders.get(m);if(!f){f=createFader(m);faders.set(m,f)}return f}
 const smooth=(a,b,t)=>a+(b-a)*Math.min(1,Math.max(0,t))
 const step=(e0,e1,x)=>{const t=Math.min(1,Math.max(0,(x-e0)/(e1-e0)));return t*t*(3-2*t)}
 // lighting from the clock: 0 = day, 1 = night
@@ -57,7 +61,21 @@ export function worldView(ui,c,W,H,time,{renderer=null,glCanvas=null}={}){
  const env=environment(v.clock,!z.outdoor)
  const walk=z.outdoor?null:walkableFn(mesh)
  const cutter=(fp,H,mode)=>cutBox(fp,H,mode,{x:p.x,z:p.y},screen.fh,screen.r,walk)
- const sc=frameScene(v,{cutter,time,moving:ui.moving,face:ui.faceYaw??0,target:ui.target3d,focus,skip:ui.debugHide,cull:Math.max(W,H)/ppt*.9+6,dark:env.dark>.5})
+ // the player's own motion, measured: legs, pedals and bob follow real movement
+ const dt=Math.min(.1,Math.max(0,time-(cam.mt??time)));cam.mt=time
+ const last=cam.last,moved=last&&last.z===z.id?Math.hypot(p.x-last.x,p.y-last.y):0
+ cam.last={x:p.x,y:p.y,z:z.id}
+ const going=moved>1e-4&&moved<1.5
+ if(going)cam.stride=(cam.stride||0)+moved
+ cam.amp=approachTo(cam.amp||0,going?1:0,dt*(going?8:5))
+ // things hiding the player fade to ghosts, and back, over time
+ const fader=faderFor(mesh)
+ fader.update({x:p.x,z:p.y},screen,dt,{walk,closed:cam.closed||0})
+ // birds: a flock that steers round buildings (outdoors, by day)
+ let birds=null
+ if(z.outdoor&&env.dark<.5){let fl=flocks.get(mesh);if(!fl){fl=createFlock(mesh,hashSeed(z.id));flocks.set(mesh,fl)}birds=fl.step(dt,focus,{x:p.x,z:p.y})}
+ const sc=frameScene(v,{cutter,fade:fader.dyn,stride:cam.stride||0,birds,time,moving:cam.amp,face:ui.faceYaw??0,target:ui.target3d,focus,skip:ui.debugHide,cull:Math.max(W,H)/ppt*.9+6,dark:env.dark>.5})
+ cam.closed=sc.closed
  // draw
  let drew=false
  if(renderer&&glCanvas){
@@ -65,7 +83,7 @@ export function worldView(ui,c,W,H,time,{renderer=null,glCanvas=null}={}){
   const rcam=rig({yaw:cam.yaw,focus,ppt:ppt*scale,W:rw,H:rh,cx:cx*scale,cy:cy*scale})
   const lights=pickLights(mesh.lights.concat(sc.lights),focus,env,sc.closed)
   drew=renderer.draw({mesh,cam:rcam,w:rw,h:rh,env,lights,inst:{data:sc.inst,count:sc.count},decals:{data:sc.decals,count:sc.decalCount},
-   player:{x:p.x,z:p.y},closed:sc.closed,time,indoor:!z.outdoor,clear:env.clear,outline:.32/420})
+   player:{x:p.x,z:p.y},closed:sc.closed,time,indoor:!z.outdoor,clear:env.clear,outline:.32/420,fade:fader,ghosts:fader.ghosts()})
   if(drew){c.imageSmoothingEnabled=false;c.drawImage(glCanvas,0,0,W,H)}
  }
  if(!drew){c.fillStyle='#0c1323';c.fillRect(0,0,W,H)}
@@ -73,7 +91,7 @@ export function worldView(ui,c,W,H,time,{renderer=null,glCanvas=null}={}){
   c.fillStyle='#16375330';c.fillRect(0,0,W,H)
  }
  const hits=overlay(ui,c,W,H,screen,mesh,sc)
- return {cam:screen,mesh,hits,closed:sc.closed,
+ return {cam:screen,mesh,hits,closed:sc.closed,fader,
   // the tile under a screen point; a building in the way answers with its block
   tileAt(x,y){
    const {o,d}=screen.ray(x,y)
@@ -87,6 +105,8 @@ export function worldView(ui,c,W,H,time,{renderer=null,glCanvas=null}={}){
    return {x:Math.floor(g.x),y:Math.floor(g.z)}
   }}
 }
+const approachTo=(a,b,k)=>a<b?Math.min(b,a+k):Math.max(b,a-k)
+const hashSeed=s=>{let h=2166136261;for(const ch of String(s)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
 function pickLights(all,focus,env,closed){
  if(env.lamp<=.01||!all.length)return new Float32Array(0)
  const near=all.filter(l=>!(l.room>=0&&(closed>>l.room&1))).map(l=>[(l.x-focus.x)**2+(l.z-focus.z)**2,l]).sort((a,b)=>a[0]-b[0]).slice(0,16)
@@ -113,6 +133,8 @@ function overlay(ui,c,W,H,cam,mesh,sc){
   c.font='bold 12px monospace';c.textAlign='center';c.textBaseline='middle'
   const w=Math.min(W-8,c.measureText(text).width+14)
   let u=Math.min(W-w-3,Math.max(3,x-w/2)),l=Math.max(top+2,Math.min(bottom-22,y-20))
+  // keep clear of the camera turn buttons in the top-right corner
+  if(top&&u+w>W-62&&l<200)u=Math.max(3,W-62-w)
   while(labels.some(b=>u<b.x+b.w&&u+w>b.x&&l<b.y+b.h&&l+20>b.y))l-=22
   if(l<top)return null
   c.fillStyle=bg;c.fillRect(u,l,w,20);c.fillStyle=fg;c.fillText(text,u+w/2,l+10,w-10)

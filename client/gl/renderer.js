@@ -5,14 +5,16 @@
 // Passes, all into an offscreen framebuffer (colour + depth texture):
 //   ground   one quad per zone; tile kinds and colours come from a RGBA8UI texture
 //   decals   shadows, the objective ring, path dots (blended, no depth write)
-//   static   the zone's baked boxes (walls, buildings, props), with the cutaway
+//   static   the zone's baked boxes (walls, buildings, props), dollhouse-cut indoors
 //   inst     per-frame boxes: people, vehicles, locks, room covers (instanced)
+//   ghosts   static groups and instances fading out of the way (fade.js), blended
+//            over the solid scene without writing depth, so outlines stay put
 // then post: depth outlines, vignette, into the canvas.
 import {visibleChunk} from './camera.js'
 import {LAYOUT} from './build.js'
 import {CUT_GLSL} from './cut.js'
 
-const LIGHTS=16
+const LIGHTS=16,INST=21 // floats per instance: matrix, colour + glow, alpha
 const HEAD=`#version 300 es
 precision highp float;precision highp int;precision highp usampler2D;
 `
@@ -77,24 +79,28 @@ void main(){
 }`
 // ---------------------------------------------------------------------------------
 const STATIC_VS=HEAD+`
-uniform mat4 u_m;uniform vec2 u_player,u_fh,u_rh;uniform float u_indoor;uniform uint u_closed;
-uniform usampler2D u_tiles;uniform ivec2 u_size;
-in vec3 a_pos;in vec4 a_col;in vec4 a_fp;in vec4 a_meta;
-out vec3 v_p;out vec4 v_col;flat out float v_mat,v_cut,v_H;
+uniform mat4 u_m;uniform vec2 u_fh;uniform float u_indoor,u_pass;uniform uint u_closed;
+uniform usampler2D u_tiles;uniform ivec2 u_size;uniform sampler2D u_fade;
+in vec3 a_pos;in vec4 a_col;in vec4 a_fp;in vec4 a_meta;in float a_grp;
+out vec3 v_p;out vec4 v_col;flat out float v_mat,v_cut,v_H,v_al;
 ${CUT_GLSL}
 void main(){
  vec3 p=a_pos;v_cut=0.;
  int room=int(a_meta.w+.5);
  if(a_meta.w>-.5&&room<32&&((u_closed>>uint(room))&1u)!=0u){gl_Position=vec4(2.,2.,2.,1.);return;}
+ float al=1.;int g=int(a_grp+.5);
+ if(g>0)al=texelFetch(u_fade,ivec2(g&1023,g>>10),0).r;
  if(a_meta.y>.5&&cutBox(a_fp,a_meta.x,a_meta.y)){
   if((int(a_meta.y+.5)&4)!=0){gl_Position=vec4(2.,2.,2.,1.);return;}
-  p.y=min(p.y,STUB);v_cut=1.;
+  p.y=min(p.y,STUB);v_cut=1.;al=1.;
  }
- v_p=p;v_col=a_col;v_mat=a_meta.z;v_H=a_meta.x;gl_Position=u_m*vec4(p,1.);
+ // solid pass draws what is solid, ghost pass what is fading
+ if((u_pass<.5)!=(al>.996)){gl_Position=vec4(2.,2.,2.,1.);return;}
+ v_p=p;v_col=a_col;v_mat=a_meta.z;v_H=a_meta.x;v_al=al;gl_Position=u_m*vec4(p,1.);
 }`
 const SURFACE_FS=HEAD+`
 uniform float u_time,u_dark;
-in vec3 v_p;in vec4 v_col;flat in float v_mat,v_cut,v_H;out vec4 o;
+in vec3 v_p;in vec4 v_col;flat in float v_mat,v_cut,v_H,v_al;out vec4 o;
 ${LIGHT_GLSL}
 void main(){
  vec3 n=normalize(cross(dFdx(v_p),dFdy(v_p)));
@@ -116,12 +122,14 @@ void main(){
  else if(m==6){c*=.9+.12*hash(floor(v_p.xz*3.));}
  else if(m==7){c*=.85+.25*hash(floor(v_p.xz*5.)+floor(v_p.y*5.));}
  else if(m==8&&side){if(fract(u*6.)<.12)c*=.82;}
- o=vec4(shade(c,n,v_p,e),1.);
+ o=vec4(shade(c,n,v_p,e),v_al);
 }`
 const INST_VS=HEAD+`
-uniform mat4 u_m;in vec3 a_pos;in vec4 a_m0,a_m1,a_m2,a_m3,a_col;
-out vec3 v_p;out vec4 v_col;flat out float v_mat,v_cut,v_H;
-void main(){mat4 M=mat4(a_m0,a_m1,a_m2,a_m3);vec4 w=M*vec4(a_pos,1.);v_p=w.xyz;v_col=a_col;v_mat=0.;v_cut=0.;v_H=9.;gl_Position=u_m*w;}`
+uniform mat4 u_m;uniform float u_pass;in vec3 a_pos;in vec4 a_m0,a_m1,a_m2,a_m3,a_col;in float a_al;
+out vec3 v_p;out vec4 v_col;flat out float v_mat,v_cut,v_H,v_al;
+void main(){
+ if((u_pass<.5)!=(a_al>.996)){gl_Position=vec4(2.,2.,2.,1.);return;}
+ mat4 M=mat4(a_m0,a_m1,a_m2,a_m3);vec4 w=M*vec4(a_pos,1.);v_p=w.xyz;v_col=a_col;v_mat=0.;v_cut=0.;v_H=9.;v_al=a_al;gl_Position=u_m*w;}`
 const DECAL_VS=HEAD+`
 uniform mat4 u_m;in vec2 a_pos;in vec4 a_d;in vec4 a_col;out vec2 v_uv;flat out vec4 v_c;flat out float v_shape;
 void main(){v_uv=a_pos;v_c=a_col;v_shape=floor(a_d.w);vec3 p=vec3(a_d.x+a_pos.x*a_d.z,.012+fract(a_d.w)*.5,a_d.y+a_pos.y*a_d.z);gl_Position=u_m*vec4(p,1.);}`
@@ -198,9 +206,11 @@ export function createRenderer(canvas){
   gl.pixelStorei(gl.UNPACK_ALIGNMENT,1)
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8UI,mesh.w,mesh.h,0,gl.RGBA_INTEGER,gl.UNSIGNED_BYTE,mesh.tiles)
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
-  z={buf,tex,count:mesh.count,w:mesh.w,h:mesh.h}
+  const fade=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,fade)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+  z={buf,tex,fade,fadeRows:0,count:mesh.count,w:mesh.w,h:mesh.h}
   zones.set(mesh.key,z)
-  while(zones.size>4){const [k,old]=zones.entries().next().value;gl.deleteBuffer(old.buf);gl.deleteTexture(old.tex);zones.delete(k)}
+  while(zones.size>4){const [k,old]=zones.entries().next().value;gl.deleteBuffer(old.buf);gl.deleteTexture(old.tex);gl.deleteTexture(old.fade);zones.delete(k)}
   return z
  }
  function env(prog,f){
@@ -216,20 +226,33 @@ export function createRenderer(canvas){
   if(u.u_indoor)gl.uniform1f(u.u_indoor,f.indoor?1:0)
   if(u.u_size)gl.uniform2i(u.u_size,f.zone.w,f.zone.h)
   if(u.u_player)gl.uniform2f(u.u_player,f.player.x,f.player.z)
-  if(u.u_fh){gl.uniform2fv(u.u_fh,f.cam.fh);gl.uniform2fv(u.u_rh,f.cam.r)}
+  if(u.u_fh)gl.uniform2fv(u.u_fh,f.cam.fh)
   if(u.u_closed)gl.uniform1ui(u.u_closed,f.closed>>>0)
   if(u.u_tiles){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,f.zone.tex);gl.uniform1i(u.u_tiles,0)}
+  if(u.u_fade){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,f.zone.fade);gl.uniform1i(u.u_fade,1);gl.activeTexture(gl.TEXTURE0)}
  }
  function attrib(prog,name,size,stride,offset,divisor=0,type=gl.FLOAT){
   const loc=prog.a(name);if(loc<0)return
   gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,type,false,stride,offset);gl.vertexAttribDivisor(loc,divisor)
  }
- function reset(){for(let i=0;i<12;i++){gl.disableVertexAttribArray(i);gl.vertexAttribDivisor(i,0)}}
- // draw({mesh, cam, w, h, env, lights:Float32Array(8 per light), inst:{data,count}, decals:{data,count}, player, closed, time, indoor, clear})
+ function reset(){for(let i=0;i<14;i++){gl.disableVertexAttribArray(i);gl.vertexAttribDivisor(i,0)}}
+ // draw({mesh, cam, w, h, env, lights:Float32Array(8 per light), inst:{data,count}, decals:{data,count}, player, closed, time, indoor, clear,
+//       fade: the zone's fader (alpha per group), ghosts: anything fading this frame})
  function draw(f){
   if(lost||gl.isContextLost())return false
   if(canvas.width!==f.w||canvas.height!==f.h){canvas.width=f.w;canvas.height=f.h}
   const t=target(f.w,f.h);f.zone=zoneData(f.mesh)
+  // one byte of alpha per fade group, refreshed only when something changed
+  const fd=f.fade
+  if(fd&&(fd.dirty||f.zone.fadeRows!==fd.rows||f.zone.fader!==fd)){
+   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,f.zone.fade);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1)
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,fd.width,fd.rows,0,gl.RED,gl.UNSIGNED_BYTE,fd.alpha)
+   gl.activeTexture(gl.TEXTURE0);f.zone.fadeRows=fd.rows;f.zone.fader=fd;fd.clean()
+  }else if(!fd&&f.zone.fadeRows!==1){
+   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,f.zone.fade);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1)
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,1,1,0,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array([255]))
+   gl.activeTexture(gl.TEXTURE0);f.zone.fadeRows=1;f.zone.fader=null
+  }
   gl.bindFramebuffer(gl.FRAMEBUFFER,t.f);gl.viewport(0,0,f.w,f.h)
   gl.clearColor(...f.clear,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK)
@@ -247,22 +270,31 @@ export function createRenderer(canvas){
    gl.drawArraysInstanced(gl.TRIANGLES,0,6,f.decals.count)
    gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.CULL_FACE)
   }
-  // static boxes
-  reset();gl.useProgram(P.stat.p);env(P.stat,f)
-  const S=LAYOUT.stride*4
-  gl.bindBuffer(gl.ARRAY_BUFFER,f.zone.buf)
-  attrib(P.stat,'a_pos',3,S,0);attrib(P.stat,'a_col',4,S,12);attrib(P.stat,'a_fp',4,S,28);attrib(P.stat,'a_meta',4,S,44)
-  if(f.mesh.chunks){
-   for(const chunk of f.mesh.chunks)if(visibleChunk(f.cam,chunk))gl.drawArrays(gl.TRIANGLES,chunk.start,chunk.count)
-  }else if(f.zone.count)gl.drawArrays(gl.TRIANGLES,0,f.zone.count)
-  // instances
-  if(f.inst.count){
-   reset();gl.useProgram(P.inst.p);env(P.inst,f)
+  const statics=pass=>{
+   reset();gl.useProgram(P.stat.p);env(P.stat,f);gl.uniform1f(P.stat.u.u_pass,pass)
+   const S=LAYOUT.stride*4
+   gl.bindBuffer(gl.ARRAY_BUFFER,f.zone.buf)
+   attrib(P.stat,'a_pos',3,S,0);attrib(P.stat,'a_col',4,S,12);attrib(P.stat,'a_fp',4,S,28);attrib(P.stat,'a_meta',4,S,44);attrib(P.stat,'a_grp',1,S,60)
+   if(f.mesh.chunks){
+    for(const chunk of f.mesh.chunks)if(visibleChunk(f.cam,chunk))gl.drawArrays(gl.TRIANGLES,chunk.start,chunk.count)
+   }else if(f.zone.count)gl.drawArrays(gl.TRIANGLES,0,f.zone.count)
+  }
+  const instances=pass=>{
+   if(!f.inst.count)return
+   reset();gl.useProgram(P.inst.p);env(P.inst,f);gl.uniform1f(P.inst.u.u_pass,pass)
    gl.bindBuffer(gl.ARRAY_BUFFER,cube);attrib(P.inst,'a_pos',3,12,0)
-   gl.bindBuffer(gl.ARRAY_BUFFER,instBuf);gl.bufferData(gl.ARRAY_BUFFER,f.inst.data.subarray(0,f.inst.count*20),gl.DYNAMIC_DRAW)
-   for(let i=0;i<4;i++)attrib(P.inst,'a_m'+i,4,80,i*16,1)
-   attrib(P.inst,'a_col',4,80,64,1)
+   gl.bindBuffer(gl.ARRAY_BUFFER,instBuf)
+   if(pass===0)gl.bufferData(gl.ARRAY_BUFFER,f.inst.data.subarray(0,f.inst.count*INST),gl.DYNAMIC_DRAW)
+   for(let i=0;i<4;i++)attrib(P.inst,'a_m'+i,4,INST*4,i*16,1)
+   attrib(P.inst,'a_col',4,INST*4,64,1);attrib(P.inst,'a_al',1,INST*4,80,1)
    gl.drawArraysInstanced(gl.TRIANGLES,0,36,f.inst.count)
+  }
+  statics(0);instances(0)
+  // ghosts: blended over the solid scene, depth tested but not written
+  if(f.ghosts){
+   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)
+   statics(1);instances(1)
+   gl.disable(gl.BLEND);gl.depthMask(true)
   }
   // post into the canvas
   reset();gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,f.w,f.h);gl.disable(gl.DEPTH_TEST)

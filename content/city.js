@@ -382,7 +382,7 @@ function generate(seed){
    for(let x=2;x<24;x+=2)guest(x,2);for(let x=3;x<24;x+=3)guest(x,8);for(const [x,y] of [[6,4],[10,5],[15,4],[19,6],[12,6]])guest(x,y)
    staff(8,11);staff(17,11);staff(12,11)
    put(14,11,{ent:{id:b.id+'-gate',kind:'inspect',name:'Ticket gate',card:'Access badge',note:'Turnstiles read the ticket barcode and let one person through per scan. Stewards watch for anyone climbing over.',look:'reader'}})
-   put(3,10,{ent:{id:b.id+'-camera',kind:'inspect',name:'Crowd camera',card:'Video surveillance',note:'Cameras over every entrance, recorded for thirty days.',look:'camera'}})
+   put(10,11,{ent:{id:b.id+'-camera',kind:'inspect',name:'Entrance camera',card:'Video surveillance',note:'Beside the entrance, watching everyone who comes through the ticket gate. Recorded for thirty days.',look:'camera',aim:[14,11]}})
   }
   else if(k==='warehouse'){for(const y of [2,5])row(y,2,8,'r');for(const y of [2,5])row(y,12,17,'x');rows[7][3]='x';rows[7][16]='x';staff(10,3);staff(10,6);for(let i=0;i<3;i++)put(13+i*2,3,{mark:'rig'+i})}
   const fl=plan({id:b.id,name:b.name,kind:k,plan:rows.map(r=>r.join('')),place,building:b.id,addr:b.addr})
