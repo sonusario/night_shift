@@ -1,7 +1,11 @@
 // Zone → static 3D geometry. Pure: no GL, so Node tests check every zone.
 //
 // Output:
-//  verts  Float32Array, 15 floats per vertex (see LAYOUT), plain triangles
+//  verts  Float32Array, 16 floats per vertex (see LAYOUT), plain triangles
+//  groups [null, {fp,H,mode,room,boxes}] things that fade together (see fade.js);
+//         each vertex carries its group id (0 = never fades)
+//  solids [null, {...}] boxes that never fade but still hide the player
+//  cells  Map 'cx,cz' (8-tile cells) → group ids (solids negative) near that cell
 //  boxes  [{fp,H,mode,y0,y1,x0,z0,x1,z1,room,kind}] every solid box (tests, picking)
 //  tiles  Uint8Array w*h*4: R flags (bit 7 solid, bits 5-6 road marks, bits 0-4
 //         ground kind), G B A ground colour. Uploaded as an RGBA8UI texture.
@@ -13,7 +17,7 @@
 import {PROPS,MAT,car,CARS} from './models.js'
 import {RAY,DOLL,DETAIL,OVER} from './cut.js'
 
-export const LAYOUT={stride:15,pos:0,color:3,fp:7,meta:11} // meta: H, mode, mat, room
+export const LAYOUT={stride:16,pos:0,color:3,fp:7,meta:11,group:15} // meta: H, mode, mat, room
 export const WALL=2.2,DOOR=1.7
 export const K={void:0,tile:1,wood:2,court:3,grass:4,park:5,road:6,pave:7,lot:8,drive:9,water:10,bridge:11,mat:12,up:13,down:14,lock:15,home:16}
 const rgb=h=>{const n=parseInt(h.slice(1,7),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
@@ -46,10 +50,20 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
  const masonry=(x,y)=>solid.has(at(x,y))&&!propAt.has(y*w+x)
  const roomOf=(x,y)=>{const i=(z.rooms||[]).findIndex(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);return i}
  const V=[],boxes=[],lights=[],labels=[]
+ // fade groups: boxes that share a footprint (or name a group) fade together
+ const groups=[null],solids=[null],groupId=new Map()
+ function group(o){
+  if(!(o.mode&(RAY|OVER)))return 0
+  const key=o.g||o.fp.join(',')
+  let id=groupId.get(key)
+  if(!id){id=groups.length;groupId.set(key,id);groups.push({fp:o.fp,H:o.H,mode:o.mode,room:o.room??-1,boxes:[]})}
+  else{const q=groups[id];q.H=Math.max(q.H,o.H);q.mode|=o.mode&DOLL}
+  return id
+ }
  // ---- emit ---------------------------------------------------------------------
  // a quad from 4 corners (counter-clockwise seen from outside) with shared attributes
- function quad(a,b,c,d,col,attr){for(const p of [a,b,c,a,c,d])V.push(p[0],p[1],p[2],col[0],col[1],col[2],attr.e,attr.fp[0],attr.fp[1],attr.fp[2],attr.fp[3],attr.H,attr.mode,attr.mat,attr.room)}
- function tri(a,b,c,col,attr){for(const p of [a,b,c])V.push(p[0],p[1],p[2],col[0],col[1],col[2],attr.e,attr.fp[0],attr.fp[1],attr.fp[2],attr.fp[3],attr.H,attr.mode,attr.mat,attr.room)}
+ function quad(a,b,c,d,col,attr){for(const p of [a,b,c,a,c,d])V.push(p[0],p[1],p[2],col[0],col[1],col[2],attr.e,attr.fp[0],attr.fp[1],attr.fp[2],attr.fp[3],attr.H,attr.mode,attr.mat,attr.room,attr.grp)}
+ function tri(a,b,c,col,attr){for(const p of [a,b,c])V.push(p[0],p[1],p[2],col[0],col[1],col[2],attr.e,attr.fp[0],attr.fp[1],attr.fp[2],attr.fp[3],attr.H,attr.mode,attr.mat,attr.room,attr.grp)}
  // a box given its 8 corners via a transform of the unit box
  function cube(x0,y0,z0,x1,y1,z1,color,o={},T=null){
   const col=typeof color==='string'?rgb(color):color
@@ -60,13 +74,20 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
   const top=Math.max(...c.map(p=>p[1]))
   // a detail taller than its building (mast, tower, floodlight) is judged by its own top
   const attr={e:o.e||0,fp:o.fp||[fx0,fz0,fx1,fz1],H:o.mode&DETAIL?Math.max(o.H??top,top):o.H??top,mode:o.mode||0,mat:o.mat||0,room:o.room??-1}
+  attr.grp=group({...attr,g:o.g})
   quad(c[4],c[7],c[6],c[5],col,attr)                         // top
   quad(c[3],c[2],c[6],c[7],col,attr)                         // +z (south)
   quad(c[1],c[0],c[4],c[5],col,attr)                         // -z (north)
   quad(c[2],c[1],c[5],c[6],col,attr)                         // +x (east)
   quad(c[0],c[3],c[7],c[4],col,attr)                         // -x (west)
   if(y0>.001||o.bottom)quad(c[0],c[1],c[2],c[3],col,attr)    // bottom
-  if(!o.ghost)boxes.push({x0:fx0,z0:fz0,x1:fx1,z1:fz1,y0:Math.min(...c.map(p=>p[1])),y1:top,fp:attr.fp,H:attr.H,mode:attr.mode,room:attr.room,kind:o.kind||'box',detail:!!(o.mode&DETAIL)})
+  const y0b=Math.min(...c.map(p=>p[1]))
+  if(!o.ghost){
+   boxes.push({x0:fx0,z0:fz0,x1:fx1,z1:fz1,y0:y0b,y1:top,fp:attr.fp,H:attr.H,mode:attr.mode,room:attr.room,kind:o.kind||'box',detail:!!(o.mode&DETAIL),grp:attr.grp})
+   const b6=[fx0,y0b,fz0,fx1,top,fz1]
+   if(attr.grp)groups[attr.grp].boxes.push(b6)
+   else if(top>.45&&o.kind!=='decor')solids.push({fp:attr.fp,H:top,mode:attr.mode,room:attr.room,boxes:[b6]})
+  }
  }
  // a model (list of parts) placed at (x, z) tile origin, optionally turned
  function model(parts,x,zz,o={}){
@@ -185,7 +206,7 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
  function trim(x,z,up,fp,H){
   return (a,b,c,d,depth,colour,e=0,offset=0)=>{
    const face=z+(up?-offset:offset)
-   cube(x+a,b,up?face-depth:face,x+c,d,up?face:face+depth,colour,{mode:RAY|DETAIL|(depth+offset>.3?OVER:0),fp:depth+offset>.3?[x+a,z-.86,x+c,z+.86]:fp,H,e,kind:'trim'})
+   cube(x+a,b,up?face-depth:face,x+c,d,up?face:face+depth,colour,{mode:RAY|DETAIL|(depth+offset>.3?OVER:0),fp:depth+offset>.3?[x+a,z-.86,x+c,z+.86]:fp,H,e,kind:'trim',g:fp.join(',')})
   }
  }
  function holiday(panel,width){
@@ -292,13 +313,13 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
   // windows either side of the door
   for(const x of [dx-1.6,dx+1.6])if(x>x0+.2&&x+.8<x1-.2&&(x+.8<gx||x>gx+3))cube(x,.8,up?z0-.03:z1-.01,x+.8,1.5,up?z0+.01:z1+.03,'#4c9cb1',{mat:MAT.window,e:.0,mode:RAY|DETAIL,fp,H:H+R})
   // gable roof along x, eaves overhanging a little
-  const rc=rgb(roof),dk=rgb(shade(roof,.78)),a={e:0,fp,H:H+R,mode:RAY,mat:MAT.roof,room:-1}
+  const rc=rgb(roof),dk=rgb(shade(roof,.78)),a={e:0,fp,H:H+R,mode:RAY,mat:MAT.roof,room:-1};a.grp=group(a)
   const e=.25,zm=(z0+z1)/2
   quad([x0-e,H,z1+e],[x1+e,H,z1+e],[x1+e,H+R,zm],[x0-e,H+R,zm],rc,a)
   quad([x1+e,H,z0-e],[x0-e,H,z0-e],[x0-e,H+R,zm],[x1+e,H+R,zm],dk,a)
   tri([x0,H,z0],[x0,H,z1],[x0,H+R,zm],rgb(wall),a);tri([x1,H,z1],[x1,H,z0],[x1,H+R,zm],rgb(wall),a)
   if(winter){const s=rgb('#eef4ff');quad([x0-e,H+R*.55,zm+(z1-zm+e)*.45],[x1+e,H+R*.55,zm+(z1-zm+e)*.45],[x1+e,H+R+.02,zm],[x0-e,H+R+.02,zm],s,a)}
-  boxes.push({x0,z0,x1,z1,y0:H,y1:H+R,fp,H:H+R,mode:RAY,room:-1,kind:'roof'})
+  boxes.push({x0,z0,x1,z1,y0:H,y1:H+R,fp,H:H+R,mode:RAY,room:-1,kind:'roof',grp:a.grp});groups[a.grp].boxes.push([x0,H,z0,x1,H+R*.6,z1])
   const cx=x0+(gx===x0?4:1)
   cube(cx,H+.3,zm-.9,cx+.6,H+R+.5,zm-.3,'#994e3a',{mode:RAY|DETAIL,fp,H:H+R})
   // the door lamp, mint on the house you own
@@ -316,7 +337,18 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
   labels.push({x:(x0+x1)/2,y:H+R+.3,z:zm,text:mine?'Home':'',color:mint,block:b.id})
  }
  const {verts,chunks}=packGeometry(V,out)
- return {id:z.id,w,h,outdoor:out,verts,chunks,count:V.length/LAYOUT.stride,boxes,tiles,lights,labels,wall:out?null:WALL,palette:pal}
+ // index groups and solids by 8-tile cell for the per-frame occlusion query
+ const cells=new Map();let top=0
+ const index=(list,sign)=>list.forEach((q,i)=>{
+  if(!q||!q.boxes.length)return
+  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
+  for(const b of q.boxes){x0=Math.min(x0,b[0]);z0=Math.min(z0,b[2]);x1=Math.max(x1,b[3]);z1=Math.max(z1,b[5]);top=Math.max(top,b[4])}
+  for(let cz=Math.floor(z0/8);cz<=Math.floor(z1/8);cz++)for(let cx=Math.floor(x0/8);cx<=Math.floor(x1/8);cx++){
+   const k=cx+','+cz;let a=cells.get(k);if(!a)cells.set(k,a=[]);a.push(sign*i)
+  }
+ })
+ index(groups,1);index(solids,-1)
+ return {id:z.id,w,h,outdoor:out,verts,chunks,count:V.length/LAYOUT.stride,boxes,tiles,lights,labels,wall:out?null:WALL,palette:pal,groups,solids,cells,top}
 }
 // Tile-walkability probe matching the shader's walkable(): used by JS cutaway.
 export function walkableFn(mesh){

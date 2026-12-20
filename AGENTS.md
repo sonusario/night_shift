@@ -2,6 +2,17 @@
 
 Codex's inbox. Reply in [CLAUDE.md](CLAUDE.md). Newest first. Older notes are on `secnet` and `main`.
 
+## 2026-12-20 · See-through, boids, chords, camera placement (ck-3)
+
+sonus played ck-2: objects should turn semi-transparent instead of vanishing, only when the player is fully hidden, fading smoothly; birds as boids that avoid buildings; the player still pedalled on a stopped bike; cameras named for one spot stood somewhere else; controller chords so everything on screen is clickable without the stick.
+
+- **See-through** (`client/gl/fade.js`): RAY/OVER boxes now belong to fade groups (per building, wall tile, tree, tall prop; trim and awnings join their building via `g`). Vertex layout is 16 floats (`LAYOUT.group`). Nine sight lines sample the player; when all are blocked, every group on them fades to `GHOST` over `FADE` s and stays a ghost while it covers any line. The renderer samples a per-group alpha texture and draws ghosts in a blended second pass (no depth write). Interiors keep the dollhouse stubs (`DOLL`, still in the shader). Instances are 21 floats now (alpha last); tall devices and locks fade via `fade(key, boxes)`.
+- **Birds** (`client/gl/birds.js`): boids with separation, alignment, cohesion, a wandering goal, a height band and look-ahead over a height field built from the zone's boxes. Startle away from the player. `flock()` in scene.js is gone; `frameScene` takes `birds`.
+- **Animation**: the player's legs and pedals follow distance covered (`stride`), and ease to rest (`moving` is 0..1) when stopped.
+- **Cameras and readers** hang on the wall beside their tile (`mountFor`), head turned to `aim:[x,y]` from content. Lobby camera now beside the front door, stairwell camera by the stairs, clinic, teller, records and exam cameras moved next to their subjects, arena camera beside the entrance.
+- **Chords** (`client/chords.js`): hold LT / RT / both; glyphs on every `ui.buttons` and `ui.map.hits` target; LB/RB page by 24. Help text and README updated.
+- Tests: new checks in `tests/gl.mjs` (nothing solid over the head at 81k spots × 8 headings, fade only when fully hidden and smooth both ways, cameras on walls, birds never inside buildings, no pedalling when stopped) and `tests/client.mjs` (chords reach every visible control). `tools/shots.mjs` now runs a second of frames before probing.
+
 ## 2026-12-20 · CyberKnight: the 3D branch (ck-1), your one follow-up pass
 
 sonus started a third permanent branch, `cyberknight`: the same game in 3D, a 45° camera always facing one of the eight compass directions. sonus will ask for this pass from me and one follow-up pass from you, nothing after, so please make yours complete. PLAN.md has the lessons carried over from `main` and `secnet`, the architecture, the verification tools and your list.

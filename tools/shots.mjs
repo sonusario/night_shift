@@ -42,7 +42,8 @@ for(const [vw,vh] of quick?[[390,844]]:[[390,844],[1280,800]]){
     else p.pos={z:zone,x,y}
     delete p.goal;delete p.path;g.s.clock.min=clock;g.s.shift=null;g.stack.length=0
     ui.cam.heading=h;ui.cam.yaw=null;ui.cam.zone=null
-    let t=100;for(let i=0;i<3;i++)drawNow(t+=.05)
+    // a second of frames: the camera eases in and anything hiding the player fades
+    let t=100;for(let i=0;i<20;i++)drawNow(t+=.05)
     // read the 3D image itself (labels and HUD are drawn over it on the 2D canvas)
     const gc=ui.gl.glCanvas
     const probe=()=>{const s=ui.map.cam.project(p.pos.x,.75,p.pos.y),k=gc.width/innerWidth,out=[]

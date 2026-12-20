@@ -17,6 +17,7 @@ Read Priya’s message and tap the gold objective. You’ll walk from your apart
 | --- | --- | --- | --- |
 | Walk (up is away from the camera) | WASD or arrows | Left stick or D-pad | Drag, use the 8-way pad or tap a destination |
 | Turn the camera 45° | Z / C or [ / ] | Bumpers or flick the right stick | Twist two fingers or use the curved arrows |
+| Click anything on screen | Mouse | Hold LT, RT or both, then the face button or d-pad direction shown on it; LB / RB for more | Tap it |
 | Zoom | Wheel, + / - | | Pinch with two fingers |
 | Follow objective | Q | X | Gold strip |
 | Interact | E | A | Tap a person, label or station |

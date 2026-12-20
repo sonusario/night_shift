@@ -36,7 +36,9 @@ content/    policy and data, unchanged from secnet
 client/     2D UI, input, audio, save handling (from secnet)
 client/gl/  the 3D world
   camera.js    45° orthographic camera, 8 headings, projection, picking, input turning, pixel snapping
-  cut.js       the cutaway rule, in JS and GLSL (one file, keep the twins identical)
+  cut.js       the dollhouse rule for interiors, in JS and GLSL (keep the twins identical)
+  fade.js      see-through: what hides the player completely fades to a ghost and back (pure)
+  birds.js     boids that steer round buildings using the zone's height field (pure)
   models.js    voxel models as data: props, devices, vehicles, people
   build.js     zone → static geometry + tile texture (pure)
   scene.js     per-frame instances: people, vehicles, devices, locks, room covers, decals (pure)
@@ -48,15 +50,22 @@ client/gl/  the 3D world
 
 Orthographic, pitched 45° down. `ui.cam.heading` is 0..7 (0 looks north, clockwise in 45° steps); the yaw eases to it. Screen directions are turned by the yaw before `walk` reaches the sim, so up always walks away from the camera. Turn with Z/C or `[ ]`, the bumpers, a right-stick flick or the on-screen arrows (with a north needle between them). Wheel, `+` and `-` zoom. Heading and zoom are kept in the save's settings.
 
-### Cutaway (the player is never hidden)
+### Cutaway and see-through (the player is never hidden)
 
-Every static box carries its footprint, height and a mode (`cut.js`):
-- `RAY`: five parallel sight lines from the player toward the camera; a box they enter below its top is cut.
-- `DOLL` (interiors): a wall with floor right behind it (away from the camera) drops, so near walls are stubs and far walls stand, dollhouse style.
-- `DETAIL`: vanishes with its parent (trim, signs, masts).
-- `OVER`: cut while you stand under it (doorway lintels).
+Every static box carries its footprint, height, a mode (`cut.js`) and a fade group id (one per building, wall tile, tree or tall prop; `build.js`):
+- `DOLL` (interiors): a wall with floor right behind it (away from the camera) drops to a stub with a dark cap, dollhouse style. Stateless, so it runs in the vertex shader (and in JS for tests).
+- `RAY` / `OVER`: the group may turn see-through. `fade.js` samples the player with nine sight lines (three across, three up) toward the camera. Once every line is blocked, every group on those lines fades to a ghost (alpha `GHOST`, over `FADE` seconds); a group already fading stays a ghost while it still covers any line, and fades back once it covers none. Partly hidden never starts a fade.
+- `DETAIL`: vanishes with a dollhouse-cut parent (trim, frames).
 
-Cut boxes drop to a stub with a dark cap. Tall devices and locked doors (dynamic) follow the same rule on the CPU. Thick masonry cores are filled in at stub height.
+The renderer reads each group's alpha from a one-byte-per-group texture and draws ghosts in a second, blended pass without depth writes (outlines stay). Tall devices and locked doors register their boxes with `fader.dyn(key, boxes)` and fade the same way. Boxes with no group (hedges, low props) must never hide the player's head: `tests/gl.mjs` checks every standing spot at all 8 headings.
+
+### Wall-mounted devices
+
+Cameras and badge readers hang on the wall beside their tile (`mountFor` in `scene.js`). Give a camera `aim:[x,y]` (zone tile) in content: it picks the wall facing its subject best and turns its head there. Tests require every camera to have a wall, an aim within 8 tiles, and to look into the room.
+
+### Controller chords
+
+Hold LT, RT or both: every clickable thing (HUD buttons, list rows, world labels) shows a face button or d-pad glyph, eight per layer in reading order (LT, RT, LT+RT), LB/RB page by 24 (`client/chords.js`). A chord is a tap at the target's centre, so anything `ui.buttons` or `ui.map.hits` holds is reachable without code changes.
 
 ### Adding to the 3D world
 
@@ -67,7 +76,7 @@ Cut boxes drop to a stub with a dark cap. Tall devices and locked doors (dynamic
 
 ## Verification
 
-- `node test.mjs`: the secnet back-end suite (bots finish the game), `tests/gl.mjs` (camera maths for all 8 headings, geometry for every zone, models for every look, clear walkways, the player visible from all 8 headings at every standing spot of every interior and a sample of the city: ~81,000 checks) and `tests/client.mjs` (the real client, headless, from the intro through all 46 quests, certification and an ending; plus screen-relative walking, tap-to-walk and the turn controls at every heading). About a minute.
+- `node test.mjs`: the secnet back-end suite (bots finish the game), `tests/gl.mjs` (camera maths for all 8 headings, geometry for every zone, models for every look, clear walkways, nothing solid over the player's head from all 8 headings at every standing spot of every interior and a sample of the city: ~81,000 checks; fades only when fully hidden and smooth both ways; cameras on walls; birds never inside buildings) and `tests/client.mjs` (the real client, headless, from the intro through all 46 quests, certification and an ending; plus screen-relative walking, tap-to-walk and the turn controls at every heading). About a minute.
 - `node tools/shots.mjs [outDir] [--quick]`: headless Chromium with SwiftShader WebGL2. Renders the flat, lobby, SOC, city by day and night, flats and clinic at all 8 headings on phone and desktop sizes, saves screenshots, fails on any page or shader error, and probes the pixels round the player with and without the player drawn (if they match, something hid the player on the GPU). Needs `playwright` and Chromium.
 - `node tools/serve.mjs` serves the game locally; `?dev` exposes `window.ui` and `drawNow()` for tools; `?season=winter|halloween|spring|none` overrides decorations.
 
@@ -90,6 +99,10 @@ Outdoor geometry is grouped into 16-tile cells with bounds covering the actual t
 On touch devices, crisp pixels switches to big pixels for this session if frames slower than 26 fps account for over 80% of four seconds of play. Menus, activities and long interruptions reset the window. Two touches in the world control zoom and heading. Pad and HUD pointers keep their own actions.
 
 The map stays north-up with a gold camera arrow. Storefronts, doors, steps, apartment flooring, seasonal trim, citizen silhouettes, vehicles, headlights, SOC lights, flocks and rain use the 3D scene. Keep the existing dialog portraits and manual camera control. Skip the optional sun shadow pass to avoid an extra render on mobile.
+
+## Claude pass (ck-3)
+
+sonus's notes on ck-2: see-through instead of vanishing, only when fully hidden, with smooth fades; boids birds that avoid buildings; no pedalling on a stopped bike; cameras placed next to what their names say; controller chords so everything on screen is clickable without the stick. Done as above. The player's legs and pedals now follow distance covered (`stride` in `scene.js`), easing to rest when stopped.
 
 ## Open
 

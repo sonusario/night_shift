@@ -3,6 +3,7 @@ import {bindPointers,padVector} from '../client/touch.js'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {controller} from '../client/controller.js'
+import {SLOTS} from '../client/chords.js'
 import {loadGame,BUILD,KEY} from '../client/system.js'
 import {endings} from '../content/story-text.js'
 
@@ -430,6 +431,42 @@ console.log('ok indoor folding bike route resumes outside')
   }
  }
  console.log('ok 3D camera: 8 headings, screen-relative walking, tap-to-walk, turning and zoom controls')
+}
+
+// Controller chords: with a trigger held, every clickable thing on screen gets a
+// face button or d-pad direction; the stick is never needed.
+{
+ const hold=(on,b=-1)=>ui.pad(Array.from({length:16},(_,n)=>({pressed:on.includes(n)||n===b,value:on.includes(n)?1:0})),[])
+ const chord=(id,match=t=>t.id===id)=>{
+  hold([6]);frame()
+  const list=ui.chordList,i=list.findIndex(match)
+  assert(i>=0,'chord target '+id)
+  const page=Math.floor(i/24),layer=Math.floor(i%24/8),slot=SLOTS[i%8],trig=layer===0?[6]:layer===1?[7]:[6,7]
+  for(let k=0;k<page;k++){hold([6],5);hold([6])}
+  hold(trig);frame();assert.equal(ui.chord.layer,layer);assert.equal(ui.chord.page,page)
+  hold(trig,slot);hold(trig);hold([]);frame()
+ }
+ ui.page=null;ui.g.stack.length=0;frame()
+ // everything the HUD shows is reachable, and a held A doesn't also press Use
+ hold([6]);frame()
+ const shown=ui.buttons.filter(b=>b.w>=6&&b.h>=6)
+ for(const b of shown)assert(ui.chordList.some(t=>t.id===b.id),'no chord for '+b.id)
+ assert(ui.chordList.some(t=>t.world),'world labels get chords too')
+ const before=ui.g.stack.length;hold([6],0);hold([6]);hold([]);frame()
+ assert(ui.g.stack.length===before||ui.page,'A under LT is a chord, not Use')
+ ui.page=null;ui.g.stack.length=0;frame()
+ chord('menu');assert.equal(ui.page,'menu','LT chord opens the menu')
+ // on a long page every row has a chord, paging with the bumpers past 24
+ hold([6]);frame()
+ const rows=ui.buttons.filter(b=>{const y0=Math.max(b.y,b.area?.top??0),y1=Math.min(b.y+b.h,b.area?.end??1e9);return y1-y0>=6})
+ assert.equal(ui.chordList.length,rows.length,'every visible menu row has a chord');hold([]);frame()
+ const help=ui.buttons.find(b=>/help/.test(b.id))
+ if(help){chord(help.id);assert.equal(ui.page,'help')}
+ ui.page=null;frame()
+ // the drawn glyphs and legend
+ const said=[];hold([7]);ui.frame({...ctx,fillText:t=>said.push(t)},390,844,time+=.05,.05);hold([]);frame()
+ assert(said.some(t=>/LT \d/.test(t))&&said.some(t=>t==='A'),'chord glyphs drawn')
+ console.log('ok controller chords: triggers + face buttons or d-pad reach every on-screen control, with paging')
 }
 
 // Two touches on the world own the whole gesture, including both releases.

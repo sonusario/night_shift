@@ -529,13 +529,14 @@ export function display(ui,c,W,H,time){
  }
  case 'help':
   para('Tap the gold objective to walk to your contact. The journal lists other tasks. Tap a person or station to approach and interact.')
-  para('The camera looks down at 45° and turns in eighth turns: Z and C (or [ and ]), the bumpers or a flick of the right stick, or the curved arrows at the right. Up always walks away from the camera. The needle points north. Walls between you and the camera drop away. Pinch to zoom and twist two fingers on the world to turn. The mouse wheel, + and - zoom.')
+  para('The camera looks down at 45° and turns in eighth turns: Z and C (or [ and ]), the bumpers or a flick of the right stick, or the curved arrows at the right. Up always walks away from the camera. The needle points north. Anything that hides you completely turns see-through, and turns solid again once you step clear. Pinch to zoom and twist two fingers on the world to turn. The mouse wheel, + and - zoom.')
   para('Map → Home walks you home. Your flat is on Lantern Flats floor 2; buy a house from the laptop shop and Home moves there.')
   para('Menu → Touch controls switches between dragging and an eight-way pad. Hold a direction and tap Use with a second finger. Slide into the center to stop.')
   para('The folding bike upgrade at Ridge Motors lets you carry your bike indoors. The gold objective uses a nearby or folded bike for long trips.')
   para('Your bike and car stay where you leave them: tap the ride button to walk to them and get on, tap again to park. Cars keep to roads, car parks and driveways; a tapped destination drives to the nearest kerb, parks and walks the rest.')
   para('P opens the field phone. B gets a ride or parks outdoors. On a controller, click the right stick for calls or the left stick for rides. Bus jobs still require you to confirm the fare.')
   para('Q or X follows the gold objective. Drag to walk or use WASD, arrows or the left stick. E or A interacts. M opens the map, J the journal, Esc or Start the menu. D-pad moves focus. B goes back. Scroll with a swipe, wheel or Page Up / Down.')
+  para('On a controller, hold LT, RT or both and every button and label on screen shows a face button or d-pad direction. Press it to click that thing, no stick needed. LT holds the first eight in reading order, RT the next eight, both triggers the eight after that. LB and RB page through longer lists while a trigger is held.')
   para('At the SOC console, clock in to skip to 22:00. Use ls to list alerts and open 1 to inspect alert 1. Try logs 1, trace 1 or hash 1 when available. Use tag 1, then open 1 again and respond 1 2 to send option 2.')
   para('For a duty, flag 3 1 4 toggles rows 1 and 4 on duty 3. Submit with submit 3. Type help for all commands. Shift time runs while working. At dawn, read your report.')
   para('Study at desks. Use the laptop for home gear and Procurement for security controls. Speak to your contact to retry a failed step. Exam retries require another shift.')

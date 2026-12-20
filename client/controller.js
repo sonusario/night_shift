@@ -3,6 +3,7 @@ import {loadGame,KEY} from './system.js'
 import * as audio from './audio.js'
 import {seasonOf} from './art.js'
 import {walkVector} from './gl/camera.js'
+import {drawChords,layerOf,pages,pick,SLOTS} from './chords.js'
 
 export function controller(storage,touch=false){
  let saved,game,broken
@@ -355,6 +356,25 @@ export function controller(storage,touch=false){
  ui.goZoneOrExit=p=>{ui.walk=ui.target=ui.resume=null;ui.send('walkTo',{z:p.to,x:p.tx+.5,y:p.ty+.5})}
  ui.pad=(buttons,axes)=>{
   const down=i=>!!buttons[i]?.pressed
+  const fresh=i=>down(i)&&!ui.previous?.[i]
+  // chords: a held trigger turns the face buttons and d-pad into clicks on screen
+  const lt=down(6)||(buttons[6]?.value||0)>.4,rt=down(7)||(buttons[7]?.value||0)>.4
+  const layer=layerOf(lt,rt)
+  if(layer>=0){
+   ui.chord={layer,page:ui.chord?.page||0}
+   ui.axes=[0,0]
+   const n=ui.chordList?pages(ui.chordList):1
+   if(fresh(4))ui.chord.page=(ui.chord.page+n-1)%n
+   if(fresh(5))ui.chord.page=(ui.chord.page+1)%n
+   for(const b of SLOTS)if(fresh(b)){
+    const t=ui.chordList&&pick(ui.chordList,layer,ui.chord.page,b)
+    if(t)ui.tap(t.cx,t.cy)
+   }
+   ui.previous=buttons.map(b=>b.pressed)
+   return
+  }
+  // let go of the triggers: forget the page, and don't let a held face button fire
+  if(ui.chord){ui.chord=null;ui.previous=buttons.map(b=>b.pressed);return}
   const manual=!ui.page&&!top()
   const axis=n=>Math.abs(n)>.22?n:0
   ui.axes=manual?[axis(axes[0]||0)+down(15)-down(14),axis(axes[1]||0)+down(13)-down(12)]:[0,0]
@@ -482,6 +502,7 @@ export function controller(storage,touch=false){
   v.season=ui.season;v.zoneName=id=>ui.g.reg.get('zone',id)?.name
   audio.frame(ui.view,{dt,moving:ui.moving&&!ui.page,settings:ui.g.s.settings,activity:top()})
   display(ui,ctx,W,H,time)
+  drawChords(ui,ctx,W,H)
  }
  attachServices(ui)
  return ui
