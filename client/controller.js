@@ -2,6 +2,7 @@ import {display,attachServices} from './display.js'
 import {loadGame,KEY} from './system.js'
 import * as audio from './audio.js'
 import {seasonOf} from './art.js'
+import {walkVector} from './gl/camera.js'
 
 export function controller(storage,touch=false){
  let saved,game,broken
@@ -9,6 +10,11 @@ export function controller(storage,touch=false){
  catch{broken=saved;game=loadGame()}
  const ui={g:game,broken,page:broken?'recovery':saved?null:'intro',intro:0,buttons:[],keys:touch,touch,
   selected:new Set(),input:'',scroll:0,max:0,dir:2,time:0,held:new Set(),axes:[0,0],lastSave:0,history:[],hist:0}
+ // the 3D camera: heading 0..7 (0 north, clockwise), kept with the save's settings
+ ui.cam={heading:((game.s.settings.heading|0)%8+8)%8,yaw:null,zoom:game.s.settings.zoom||1}
+ ui.turn=d=>{ui.cam.heading=(ui.cam.heading+d+8)%8;ui.g.s.settings.heading=ui.cam.heading;if(!ui.g.s.settings.mute)audio.sfx.click?.()}
+ ui.zoomBy=f=>{ui.cam.zoom=Math.max(.6,Math.min(1.8,Math.round((ui.cam.zoom||1)*f*100)/100));ui.g.s.settings.zoom=ui.cam.zoom}
+ ui.wheel=d=>{if(!ui.page&&!top())ui.zoomBy(d>0?1/1.1:1.1);else ui.scrollBy(d)}
  const top=()=>ui.g.stack.at(-1)
  const typing=()=>!ui.page&&(top()?.kind==='terminal'||(top()?.kind==='ask'&&!top().feedback&&!top().done&&top().questions[top().i].mode==='typed'))
  ui.notify=(message,tone='#ffd27c')=>{ui.message=message;ui.tone=tone;ui.until=ui.time+2.6}
@@ -29,7 +35,7 @@ export function controller(storage,touch=false){
  ui.begin=()=>{ui.open(null);ui.save()}
  ui.replace=(g,reset)=>{
   try{storage.setItem(KEY,g.save())}catch{ui.notify('Storage unavailable. No changes made.');return}
-  ui.autoRide=ui.mount=ui.pickupJob=ui.flash=ui.callId=ui.busCall=null;ui.started=!reset;ui.target=ui.resume=ui.receipt=ui.reply=null;ui.g=g;ui.pending=null;ui.axes=[0,0];ui.broken=null;ui.walk=null;ui.history=[];ui.hist=0;ui.intro=0;ui.message=''
+  ui.autoRide=ui.mount=ui.pickupJob=ui.flash=ui.callId=ui.busCall=null;ui.started=!reset;ui.target=ui.resume=ui.receipt=ui.reply=null;ui.g=g;ui.pending=null;ui.cam.zone=null;g.s.settings.heading??=ui.cam.heading;ui.axes=[0,0];ui.broken=null;ui.walk=null;ui.history=[];ui.hist=0;ui.intro=0;ui.message=''
   ui.open(reset?'intro':null)
  }
  ui.back=()=>{
@@ -295,6 +301,10 @@ export function controller(storage,touch=false){
    else if(k==='q')ui.buttons.find(b=>b.id==='objective')?.fn()
    else if(k==='b')ui.ride()
    else if(k==='p')ui.phone()
+   else if(k==='z'||k==='['||k==='pageup')ui.turn(-1)
+   else if(k==='c'||k===']'||k==='pagedown')ui.turn(1)
+   else if(k==='='||k==='+')ui.zoomBy(1.1)
+   else if(k==='-')ui.zoomBy(1/1.1)
    else if(['e','enter',' '].includes(k))ui.use()
    else ui.held.add(k)
    return
@@ -319,7 +329,9 @@ export function controller(storage,touch=false){
   if(hit?.home)return ui.goHome()
   if(hit?.mode)return ui.pickup(hit.mode)
   if(hit)return hit.portal?ui.goZoneOrExit(hit.portal):ui.go(hit.id)
-  const px=Math.floor((x-m.ox)/m.tile),py=Math.floor((y-m.oy)/m.tile)
+  const tile=m.tileAt(x,y);if(!tile)return
+  if(tile.block)return ui.goZone(tile.block)
+  const px=tile.x,py=tile.y
   const portal=ui.view.zone.portals.find(p=>p.x===px&&p.y===py)
   if(portal)return ui.goZoneOrExit(portal)
   const block=ui.view.zone.blocks?.find(b=>px>=b.x&&px<b.x+(b.w||7)&&py>=b.y&&py<b.y+(b.h||6))
@@ -338,6 +350,10 @@ export function controller(storage,touch=false){
    if(typing()&&+id===2){ui.keys=!ui.keys;ui.focus=null}
    else ui.key(key,true)
   }
+  // right stick: flick left or right to turn the camera
+  const rx=manual?axes[2]||0:0
+  if(Math.abs(rx)>.7&&!ui.flick){ui.flick=true;ui.turn(Math.sign(rx))}
+  else if(Math.abs(rx)<.3)ui.flick=false
   ui.previous=buttons.map(b=>b.pressed)
  }
  function events(){
@@ -415,7 +431,9 @@ export function controller(storage,touch=false){
    const p=ui.g.ent('player'),before={...p.pos}
    if(!top()){
     if(dx||dy)ui.walk=ui.target=ui.resume=null
-    ui.send('walk',{dx,dy})
+    // screen directions turn with the camera: up is always away from you
+    const [wx,wy]=dx||dy?walkVector(dx,dy,ui.cam.yaw??ui.cam.heading*Math.PI/4):[0,0]
+    ui.send('walk',{dx:Math.abs(wx)<1e-9?0:wx,dy:Math.abs(wy)<1e-9?0:wy})
    }
    ui.g.step(dt)
    ui.moving=before.x!==p.pos.x||before.y!==p.pos.y
@@ -424,6 +442,10 @@ export function controller(storage,touch=false){
    if(ui.moving){const mx=p.pos.x-before.x,my=p.pos.y-before.y,a=Math.atan2(my,mx)
     const gap=Math.abs(((a-ui.dir*Math.PI/4)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)
     if(gap>Math.PI/8+.18)ui.dir=((Math.round(a/(Math.PI/4))%8)+8)%8}
+   // the 3D body turns smoothly toward where it is going
+   if(ui.moving){const a=Math.atan2(p.pos.y-before.y,p.pos.x-before.x),f=ui.faceYaw??a
+    let d=(a-f)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI
+    ui.faceYaw=f+d*Math.min(1,dt*14)}
    ui.checkAutoRide()
    if(ui.mount&&!p.goal&&!p.path?.length&&!top()){
     const mode=ui.mount,job=ui.pickupJob

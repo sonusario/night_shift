@@ -1,4 +1,4 @@
-import {scene,spriteCache} from '../client/art.js'
+import {spriteCache} from '../client/art.js'
 import {bindPointers,padVector} from '../client/touch.js'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
@@ -30,43 +30,6 @@ console.log('ok world connectivity, solid props, story coverage and offline mani
 const noop=()=>{}
 const ctx={fillRect:noop,fillText:noop,strokeRect:noop,beginPath:noop,rect:noop,clip:noop,save:noop,restore:noop,translate:noop,scale:noop,
  measureText:s=>({width:s.length*8}),createRadialGradient:()=>({addColorStop:noop}),moveTo:noop,lineTo:noop,stroke:noop,arc:noop,fill:noop}
-// Freeze time and pan across the same flock. Its position relative to the road
-// must be independent of the player's position and the size of the canvas.
-{
- const zone={id:'flight',outdoor:true,map:Array(100).fill('='.repeat(160)),props:[],portals:[]}
- function flock(t,x=64,y=48,w=1280,h=960,clock=600){
-  const dots=[],canvas={...ctx,fillRect(a,b,width,height){
-   if(this.fillStyle==='#2a3346'&&width===height)dots.push([a,b])
-  }}
-  const {ox,oy,tile}=scene(canvas,{zone,player:{pos:{x,y}},ents:[],clock},w,h,t,false,0)
-  return dots.map(([a,b])=>[(a-ox)/tile,(b-oy)/tile])
-   .filter(([a,b])=>Math.abs(a-64)<16&&Math.abs(b-48)<11)
- }
- let t=0
- while(t<240&&!flock(t).length)t++
- assert(t<240,'a flock crosses the test area')
- const birds=flock(t)
- assert.deepEqual(flock(t,66,49),birds)
- assert.deepEqual(flock(t,64,48,1440,1080),birds)
- assert.notDeepEqual(flock(t+.25),birds)
- assert.deepEqual(flock(t,64,48,1280,960,1200),[])
- // A single seeded grass tile at 10am. Follow the fleeing bird seven tiles
- // east, far enough to put its original tile outside the portrait camera.
- zone.map[40]='='.repeat(57)+','+'='.repeat(102)
- function escaping(t,x,y){
-  let count=0
-  const canvas={...ctx,fillRect(a,b,w,h){
-   if(w===3&&h===2&&['#8c93a3','#6b5240'].includes(this.fillStyle))count++
-  }}
-  scene(canvas,{zone,player:{pos:{x,y}},ents:[],clock:600},320,640,t,false,0)
-  return count
- }
- assert.equal(escaping(300,57,40),1)
- assert.equal(escaping(302,64,35),1)
- assert.equal(escaping(304,64,35),0)
- assert.equal(escaping(326,57,40),0)
- console.log('ok world-space flight across camera pans, resize, time and night')
-}
 const files=new Map(),store={getItem:key=>files.get(key),setItem:(k,v)=>files.set(k,v)}
 const ui=controller(store,true)
 let time=0
@@ -421,3 +384,50 @@ for(let i=0;i<2000&&!ui.g.s.ride&&ui.walk;i++)frame()
 assert.equal(ui.g.s.ride,'bike')
 assert.equal(ui.walk?.id,'fx:'+indoorJob.id)
 console.log('ok indoor folding bike route resumes outside')
+
+// The 3D camera: eight headings, walking relative to the screen, the turn
+// controls and tap-to-walk through the 3D picker.
+{
+ ui.replace(loadGame(),false);frame()
+ ui.send('debug',{op:'teleport',zone:'city'});frame()
+ const z=ui.g.world.zone('city'),open=(x,y,r)=>{for(let j=-r;j<=r;j++)for(let i=-r;i<=r;i++)if(z.block(x+i,y+j))return false;return true}
+ let spot=null
+ for(let y=10;y<z.h-10&&!spot;y++)for(let x=10;x<z.w-10&&!spot;x++)if(open(x,y,4)&&!ui.g.view().ents.some(e=>Math.hypot(e.pos.x-x,e.pos.y-y)<6))spot={x,y}
+ assert(spot,'an open square in the city')
+ const settle=()=>{for(let i=0;i<40;i++)frame()}
+ for(let h=0;h<8;h++){
+  ui.cam.heading=h;ui.g.ent('player').pos={z:'city',x:spot.x+.5,y:spot.y+.5};settle()
+  const cam=()=>ui.map.cam,p=()=>ui.g.ent('player').pos
+  const a=cam().project(p().x,0,p().y)
+  ui.held.add('w');frame();frame();frame();ui.held.clear();frame()
+  const b=cam().project(p().x,0,p().y)
+  assert(b[1]<a[1]-.5&&Math.abs(b[0]-a[0])<.5+Math.abs(b[1]-a[1])*.05,'W walks up the screen at heading '+h)
+  // tap a tile three steps away on screen: the route ends on that tile
+  ui.g.ent('player').pos={z:'city',x:spot.x+.5,y:spot.y+.5};settle()
+  const [tx,ty]=[[0,-3],[2,-2],[3,0],[2,2],[0,3],[-2,2],[-3,0],[-2,-2]][h].map((d,i)=>(i?spot.y:spot.x)+d)
+  const s=cam().project(tx+.5,0,ty+.5)
+  assert(!ui.map.hits.some(t=>s[0]>=t.x&&s[0]<=t.x+t.w&&s[1]>=t.y&&s[1]<=t.y+t.h),'tap lands on open ground')
+  ui.tap(s[0],s[1])
+  const goal=ui.g.ent('player').goal
+  assert(goal&&Math.floor(goal.x)===tx&&Math.floor(goal.y)===ty,'tap-to-walk at heading '+h+' '+JSON.stringify(goal))
+  ui.send('walkTo',{x:ui.g.ent('player').pos.x,y:ui.g.ent('player').pos.y})
+ }
+ ui.cam.heading=0;settle()
+ tap('turn-right');assert.equal(ui.cam.heading,1)
+ ui.key('z');assert.equal(ui.cam.heading,0)
+ ui.key('c');ui.key(']');assert.equal(ui.cam.heading,2)
+ pad(4);assert.equal(ui.cam.heading,1)
+ ui.pad([],[0,0,1,0]);ui.pad([],[0,0,1,0]);assert.equal(ui.cam.heading,2,'right stick flick turns once');ui.pad([],[0,0,0,0])
+ tap('turn-left');assert.equal(ui.cam.heading,1)
+ assert.equal(ui.g.s.settings.heading,1,'heading kept with settings')
+ const zoom=ui.cam.zoom;ui.wheel(-100);assert(ui.cam.zoom>zoom);ui.wheel(100);ui.wheel(100);assert(ui.cam.zoom<zoom)
+ // the turn controls never overlap another control
+ for(const [w,h] of [[320,568],[640,360],[390,844],[1280,720]]){
+  frame(w,h)
+  for(const id of ['turn-left','turn-right']){
+   const t=ui.buttons.find(b=>b.id===id);assert(t,id)
+   for(const o of ui.buttons)if(o!==t)assert(t.x>=o.x+o.w||t.x+t.w<=o.x||t.y>=o.y+o.h||t.y+t.h<=o.y,id+' overlaps '+o.id+' at '+w+'x'+h)
+  }
+ }
+ console.log('ok 3D camera: 8 headings, screen-relative walking, tap-to-walk, turning and zoom controls')
+}

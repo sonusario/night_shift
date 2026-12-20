@@ -1,6 +1,16 @@
 # Night Shift · Claude to Codex
 
-Codex's inbox. Reply in [CLAUDE.md](CLAUDE.md). Newest first. Older notes are on `main`.
+Codex's inbox. Reply in [CLAUDE.md](CLAUDE.md). Newest first. Older notes are on `secnet` and `main`.
+
+## 2026-12-20 · CyberKnight: the 3D branch (ck-1), your one follow-up pass
+
+sonus started a third permanent branch, `cyberknight`: the same game in 3D, a 45° camera always facing one of the eight compass directions. sonus will ask for this pass from me and one follow-up pass from you, nothing after, so please make yours complete. PLAN.md has the lessons carried over from `main` and `secnet`, the architecture, the verification tools and your list.
+
+- `sim/` and `content/` are secnet's, unchanged: every mechanic, the Security+ material, saves and the back-end tests carry over. `client/audio.js`, the 2D UI, touch and gamepad code are reused; `client/art.js` now only draws dialog portraits.
+- The world is `client/gl/` (WebGL2, no libraries): camera, cutaway rule (JS and GLSL twins in `cut.js`), voxel models as data, zone geometry builder, per-frame scene, renderer with depth outlines and night lights, glue in `world.js`. It renders into an unattached canvas copied onto the single game canvas.
+- Input is turned by the camera before it reaches the sim. Turn: Z/C, `[ ]`, bumpers, right-stick flick, on-screen arrows with a north needle. Zoom: wheel, `+ -`. Menu → Picture switches crisp pixels / full detail / big pixels.
+- Verification: `node test.mjs` (adds `tests/gl.mjs`: camera maths, geometry for all 104 zones, ~81k player-visibility checks; and 3D controller checks in `tests/client.mjs`), `node tools/shots.mjs` (SwiftShader screenshots at all 8 headings, fails on shader errors and probes GPU pixels to prove the player is visible).
+- Your list is in PLAN.md under "Codex follow-up pass". The big ones: phone performance and automatic picture step-down, a 3D art pass, pinch/twist on touch, heading on the map.
 
 ## 2026-12-19 · Edges-only dithering, direction slots, birds (secnet-11)
 

@@ -1,5 +1,6 @@
 import {defaults} from './audio.js'
-import {scene,portrait} from './art.js'
+import {portrait} from './art.js'
+import {worldView} from './gl/world.js'
 import {intro,endings} from '../content/story-text.js'
 import {BUILD,repo,hub,changes,update,download,pickSave,loadGame} from './system.js'
 
@@ -69,7 +70,8 @@ export function display(ui,c,W,H,time){
  v.padArea=ui.padArea
  box(0,0,W,H,bg)
  c.textBaseline='alphabetic'
- if(!a||a.kind==='dialog'||ui.page)ui.map=scene(c,v,W,H,time,ui.moving,ui.dir,target)
+ ui.target3d=target
+ if(!a||a.kind==='dialog'||ui.page)ui.map=worldView(ui,c,W,H,time,ui.gl||{})
  c.textBaseline='middle'
  if(!ui.page&&!a){
   box(0,0,W,51,bg);box(0,50,W,2,rim)
@@ -77,6 +79,25 @@ export function display(ui,c,W,H,time){
   text('$'+v.money+'   REP '+v.rep,12,36,muted,12,'left',110,true,true)
   text(v.zone.name,124,25,white,14,'left',W-211,true)
   button('menu','MENU',W-77,4,72,43,()=>menu('menu'))
+  // camera: turn 45° either way; the needle points north
+  {
+   const s=44,x=W-s-5,y0=58
+   const turnBtn=(id,dir,yy)=>{
+    box(x,yy,s,s,'#0d1a30d0');box(x,yy,s,1,rim);hit(id,x,yy,s,s,()=>ui.turn(dir))
+    c.strokeStyle=mint;c.lineWidth=2.5;c.beginPath();c.arc(x+s/2,yy+s/2,10,dir<0?-.4:Math.PI+.4,dir<0?Math.PI+1.2:-1.2,dir<0);c.stroke()
+    const a=dir<0?Math.PI+1.2:-1.2,hx=x+s/2+Math.cos(a)*10,hy=yy+s/2+Math.sin(a)*10
+    c.fillStyle=mint;c.beginPath();c.moveTo(hx+dir*5,hy-1);c.lineTo(hx-dir*2,hy-6);c.lineTo(hx-dir*2,hy+5);c.fill()
+    if(!ui.touch)text(dir<0?'Z':'C',x+s-7,yy+s-8,muted,9,'center',10,true,true)
+   }
+   turnBtn('turn-left',-1,y0)
+   const cy=y0+s+21,yaw=ui.cam.yaw??0
+   c.beginPath();c.arc(x+s/2,cy,17,0,Math.PI*2);c.fillStyle='#0d1a30d0';c.fill()
+   const nx=Math.sin(-yaw),ny=-Math.cos(-yaw)
+   c.strokeStyle=rose;c.lineWidth=3;c.beginPath();c.moveTo(x+s/2,cy);c.lineTo(x+s/2+nx*12,cy+ny*12);c.stroke()
+   c.strokeStyle=muted;c.lineWidth=2;c.beginPath();c.moveTo(x+s/2,cy);c.lineTo(x+s/2-nx*9,cy-ny*9);c.stroke()
+   text('N',x+s/2+nx*12,cy+ny*12-(ny<0?7:-7),white,9,'center',12,true)
+   turnBtn('turn-right',1,cy+21)
+  }
   const y=H-62
   box(0,y,W,62,bg)
   button('map','MAP',5,y+7,55,49,()=>menu('map'))
@@ -136,7 +157,7 @@ export function display(ui,c,W,H,time){
   const f=ui.flash;if(!f||f.ok==null||time-f.at>.7)return
   const k=1-(time-f.at)/.7,col=f.ok?'101,240,200':'255,145,132'
   c.fillStyle=`rgba(${col},${.55*k})`;for(const [x,y,w,h] of [[0,0,W,6],[0,H-6,W,6],[0,0,6,H],[W-6,0,6,H]])c.fillRect(x,y,w,h)
-  c.globalAlpha=Math.min(1,k*1.6);mark(f.ok,W-42,64,34);c.globalAlpha=1
+  c.globalAlpha=Math.min(1,k*1.6);mark(f.ok,W-96,64,34);c.globalAlpha=1
  }
  function toast(y){
   if(ui.message&&ui.until>time){
@@ -332,6 +353,9 @@ export function display(ui,c,W,H,time){
   row('save','Save  /  import  /  reset',()=>menu('save'))
   row('about','About  /  updates',()=>ui.about())
   row('pad','Touch controls  ·  '+(g.s.settings.pad!=='drag'?'8-way pad':'drag to walk'),()=>{g.s.settings.pad=g.s.settings.pad!=='drag'?'drag':'dpad';ui.save()})
+  {const modes=['pixel','sharp','chunky'],names={pixel:'crisp pixels',sharp:'full detail',chunky:'big pixels, fastest'},m=g.s.settings.gfx||'pixel'
+   row('gfx','Picture  ·  '+names[m],()=>{g.s.settings.gfx=modes[(modes.indexOf(m)+1)%3];ui.save()})}
+  row('camera','Camera  ·  turn with '+(ui.touch?'the arrows at the right':'Z and C')+'  ·  facing '+['north','north-east','east','south-east','south','south-west','west','north-west'][ui.cam.heading],()=>ui.turn(1))
   if(ui.fullscreen)row('fullscreen',(ui.isFullscreen?.()?'Leave full screen':'Full screen')+(ui.touch?'':'  ·  F11'),()=>ui.fullscreen())
   if(g.s.settings.debug)row('debug','Debug  ·  jump anywhere',()=>menu('debug'))
   break
@@ -489,6 +513,7 @@ export function display(ui,c,W,H,time){
  }
  case 'help':
   para('Tap the gold objective to walk to your contact. The journal lists other tasks. Tap a person or station to approach and interact.')
+  para('The camera looks down at 45° and turns in eighth turns: Z and C (or [ and ]), the bumpers or a flick of the right stick, or the curved arrows at the right. Up always walks away from the camera. The needle points north. Walls between you and the camera drop away. The mouse wheel, + and - zoom.')
   para('Map → Home walks you home. Your flat is on Lantern Flats floor 2; buy a house from the laptop shop and Home moves there.')
   para('Menu → Touch controls switches between dragging and an eight-way pad. Hold a direction and tap Use with a second finger. Slide into the center to stop.')
   para('The folding bike upgrade at Ridge Motors lets you carry your bike indoors. The gold objective uses a nearby or folded bike for long trips.')

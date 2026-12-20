@@ -2,10 +2,11 @@
 
 A Security+ (SY0-701) study game: an open city, a night SOC shift worked through a terminal, forty story nights, and the whole 690-card deck scheduled like Anki. One canvas, no HTML UI.
 
-This is the `secnet` rewrite. The previous game is archived on `main`.
+This is **CyberKnight**, the 3D branch: the `secnet` game seen through a 45° camera that turns in eighth turns. `secnet` keeps the 2D canvas version and `main` the archived first game.
 
-- Play locally: `python3 -m http.server` then open `index.html`.
-- Test: `node test.mjs` (Node 20+). A bot plays the whole game through the same commands the client sends.
+- Play locally: `node tools/serve.mjs` (or `python3 -m http.server`) then open the address it prints. Needs WebGL2.
+- Test: `node test.mjs` (Node 20+). A bot plays the whole game through the same commands the client sends, the 3D geometry and camera are checked for every zone and heading, and the client is driven through all 46 quests.
+- GPU check and screenshots: `node tools/shots.mjs` (needs Playwright and Chromium).
 - Plan, ownership and the front-end contract: [PLAN.md](PLAN.md). Handoffs: [AGENTS.md](AGENTS.md) (Claude → Codex), [CLAUDE.md](CLAUDE.md) (Codex → Claude).
 
 ## Starting a shift
@@ -14,7 +15,9 @@ Read Priya’s message and tap the gold objective. You’ll walk from your apart
 
 | Action | Keyboard | Controller | Touch or mouse |
 | --- | --- | --- | --- |
-| Walk | WASD or arrows | Left stick or D-pad | Drag, use the 8-way pad or tap a destination |
+| Walk (up is away from the camera) | WASD or arrows | Left stick or D-pad | Drag, use the 8-way pad or tap a destination |
+| Turn the camera 45° | Z / C or [ / ] | Bumpers or flick the right stick | Curved arrows at the right |
+| Zoom | Wheel, + / - | | |
 | Follow objective | Q | X | Gold strip |
 | Interact | E | A | Tap a person, label or station |
 | Map / journal | M / J | Y / Select | Map / Menu |

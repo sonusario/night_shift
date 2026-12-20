@@ -1,0 +1,253 @@
+// Zone → static 3D geometry. Pure: no GL, so Node tests check every zone.
+//
+// Output:
+//  verts  Float32Array, 15 floats per vertex (see LAYOUT), plain triangles
+//  boxes  [{fp,H,mode,y0,y1,x0,z0,x1,z1,room,kind}] every solid box (tests, picking)
+//  tiles  Uint8Array w*h*4: R flags (bit 7 solid, bits 5-6 road marks, bits 0-4
+//         ground kind), G B A ground colour. Uploaded as an RGBA8UI texture.
+//  lights [{x,y,z,rgb,r}] static light sources (street lamps, doors)
+//  labels [{x,y,z,text,color,block}] building signs for the 2D overlay
+//
+// Walls are 1×1 boxes per tile so the cutaway can decide per tile. Buildings
+// are a few big boxes; their windows are drawn by the facade material.
+import {PROPS,MAT,car,CARS} from './models.js'
+import {RAY,DOLL,DETAIL,OVER} from './cut.js'
+
+export const LAYOUT={stride:15,pos:0,color:3,fp:7,meta:11} // meta: H, mode, mat, room
+export const WALL=2.2,DOOR=1.7
+export const K={void:0,tile:1,wood:2,court:3,grass:4,park:5,road:6,pave:7,lot:8,drive:9,water:10,bridge:11,mat:12,up:13,down:14,lock:15,home:16}
+const rgb=h=>{const n=parseInt(h.slice(1,7),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
+const hex=h=>{const n=parseInt(h.slice(1,7),16);return [n>>16&255,n>>8&255,n&255]}
+const shade=(h,k)=>{const [r,g,b]=hex(h);return '#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v*k))).toString(16).padStart(2,'0')).join('')}
+const mint='#66f6ca',gold='#ffd170',snow='#f8f0ce',red='#fa776f',sky='#76cbff',ink='#101729'
+
+// Interior palettes: [wall, accent, floor kind]
+const INTERIOR={house:['#7a5a48',gold,K.wood],school:['#6a5a3a',snow,K.tile],gym:['#4a3a4f',gold,K.tile],community:['#3f5f55',snow,K.wood],arena:['#2f3f63',gold,K.tile],
+ flats:['#835867',gold,K.wood],home:['#a9524d',gold,K.wood],cafe:['#854639',gold,K.wood],library:['#604477',snow,K.wood],dealer:['#476581',red,K.tile],grocery:['#38614f',mint,K.tile],
+ netcafe:['#2b3960',mint,K.tile],police:['#213e6b',sky,K.tile],office:['#324b66',sky,K.tile],warehouse:['#615849',gold,K.tile],site:['#384770',mint,K.tile],exam:['#455d91',sky,K.tile]}
+const STORY={lantern:['#24547a',mint],harbor:['#38838b',snow],copperline:['#805045',gold],brightwater:['#2a6086',sky],paperkite:['#794a85','#ffc5e4'],ridgeway:['#76574b',snow],testing:['#455d91',sky]}
+export function palette(z){
+ const base=STORY[z.id]||STORY[z.id.split('-')[0]]
+ const [wall,accent,floor]=INTERIOR[z.kind]||INTERIOR.office
+ return {wall:base?.[0]||wall,accent:base?.[1]||accent,floor:z.id==='ridgeway'?K.wood:floor}
+}
+// Building heights per kind (tiles). Story buildings by id.
+const HEIGHT={flats:6.6,office:7.4,warehouse:3.4,library:4.2,police:4.4,school:4.6,gym:3.8,community:3.6,arena:2.8,cafe:3,grocery:3.2,dealer:3.2,netcafe:3.4,story:5,house:2.2}
+const STORY_H={lantern:6.2,harbor:4.4,copperline:4.8,brightwater:4.6,paperkite:5.4,ridgeway:5,testing:3.8}
+export const heightOf=b=>b.kind==='story'?STORY_H[b.id]||5:b.id==='flat-home'?6.6:HEIGHT[b.kind]||4
+const GROUND={'=':K.road,'_':K.bridge,'+':K.pave,',':K.grass,'.':K.park,':':K.lot,'v':K.drive,'w':K.water,'D':K.mat,'G':K.drive}
+
+export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
+ const rows=z.map,w=rows[0].length,h=rows.length,out=!!z.outdoor,pal=out?null:palette(z)
+ const solid=new Set(z.solid??'#'),at=(x,y)=>rows[y]?.[x]
+ const propAt=new Map((z.props||[]).map(p=>[p.y*w+p.x,p]))
+ const inBlock=new Uint8Array(w*h)
+ for(const b of z.blocks||[])for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++)if(x>=0&&y>=0&&x<w&&y<h)inBlock[y*w+x]=1
+ const roomOf=(x,y)=>{const i=(z.rooms||[]).findIndex(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);return i}
+ const V=[],boxes=[],lights=[],labels=[]
+ // ---- emit ---------------------------------------------------------------------
+ // a quad from 4 corners (counter-clockwise seen from outside) with shared attributes
+ function quad(a,b,c,d,col,attr){for(const p of [a,b,c,a,c,d])V.push(p[0],p[1],p[2],col[0],col[1],col[2],attr.e,attr.fp[0],attr.fp[1],attr.fp[2],attr.fp[3],attr.H,attr.mode,attr.mat,attr.room)}
+ function tri(a,b,c,col,attr){for(const p of [a,b,c])V.push(p[0],p[1],p[2],col[0],col[1],col[2],attr.e,attr.fp[0],attr.fp[1],attr.fp[2],attr.fp[3],attr.H,attr.mode,attr.mat,attr.room)}
+ // a box given its 8 corners via a transform of the unit box
+ function cube(x0,y0,z0,x1,y1,z1,color,o={},T=null){
+  const col=typeof color==='string'?rgb(color):color
+  const P=(x,y,zz)=>T?T(x,y,zz):[x,y,zz]
+  const c=[P(x0,y0,z0),P(x1,y0,z0),P(x1,y0,z1),P(x0,y0,z1),P(x0,y1,z0),P(x1,y1,z0),P(x1,y1,z1),P(x0,y1,z1)]
+  let fx0=Infinity,fz0=Infinity,fx1=-Infinity,fz1=-Infinity
+  for(const p of c){fx0=Math.min(fx0,p[0]);fx1=Math.max(fx1,p[0]);fz0=Math.min(fz0,p[2]);fz1=Math.max(fz1,p[2])}
+  const top=Math.max(...c.map(p=>p[1]))
+  // a detail taller than its building (mast, tower, floodlight) is judged by its own top
+  const attr={e:o.e||0,fp:o.fp||[fx0,fz0,fx1,fz1],H:o.mode&DETAIL?Math.max(o.H??top,top):o.H??top,mode:o.mode||0,mat:o.mat||0,room:o.room??-1}
+  quad(c[4],c[7],c[6],c[5],col,attr)                         // top
+  quad(c[3],c[2],c[6],c[7],col,attr)                         // +z (south)
+  quad(c[1],c[0],c[4],c[5],col,attr)                         // -z (north)
+  quad(c[2],c[1],c[5],c[6],col,attr)                         // +x (east)
+  quad(c[0],c[3],c[7],c[4],col,attr)                         // -x (west)
+  if(y0>.001||o.bottom)quad(c[0],c[1],c[2],c[3],col,attr)    // bottom
+  if(!o.ghost)boxes.push({x0:fx0,z0:fz0,x1:fx1,z1:fz1,y0:Math.min(...c.map(p=>p[1])),y1:top,fp:attr.fp,H:attr.H,mode:attr.mode,room:attr.room,kind:o.kind||'box',detail:!!(o.mode&DETAIL)})
+ }
+ // a model (list of parts) placed at (x, z) tile origin, optionally turned
+ function model(parts,x,zz,o={}){
+  const yaw=o.yaw||0,cx=o.cx??.5,cz=o.cz??.5,cs=Math.cos(yaw),sn=Math.sin(yaw),k=o.scale||1
+  const T=yaw||k!==1?(px,py,pz)=>{const u=(px-cx)*k,v=(pz-cz)*k;return [x+cx+u*cs-v*sn,py*k,zz+cz+u*sn+v*cs]}:(px,py,pz)=>[x+px,py,zz+pz]
+  const H=Math.max(...parts.map(p=>p[4]))*k
+  for(const p of parts){
+   const po=p[7]||{}
+   cube(p[0],p[1],p[2],p[3],p[4],p[5],p[6],{e:po.e,mat:po.mat,room:o.room,mode:o.mode?o.mode|(p===parts[0]?0:DETAIL):0,fp:o.mode?[x,zz,x+1,zz+1]:undefined,H:o.mode?H:undefined,kind:o.kind},T)
+   if(po.light){const c=T((p[0]+p[3])/2,(p[1]+p[4])/2,(p[2]+p[5])/2);lights.push({x:c[0],y:c[1],z:c[2],rgb:po.light.slice(0,3),r:po.light[3]})}
+  }
+ }
+ // ---- ground ------------------------------------------------------------------
+ const tiles=new Uint8Array(w*h*4)
+ const winter=season==='winter'
+ const GCOL={[K.tile]:'#4e5c75',[K.wood]:'#8a5a4a',[K.court]:'#b9844f',[K.grass]:winter?'#d4dee9':'#3f7a68',[K.park]:winter?'#dbe4ee':'#6f8a5a',[K.road]:'#343e58',[K.pave]:'#7d8ba0',
+  [K.lot]:'#3b445b',[K.drive]:'#8d909a',[K.water]:'#245678',[K.bridge]:'#6b5a4c',[K.mat]:'#2c3a52',[K.up]:'#9fb3cd',[K.down]:'#5d6f8c',[K.lock]:'#34435d',[K.home]:'#4a3434',[K.void]:'#0c1323'}
+ const road=c=>c==='='
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  let ch=at(x,y),kind,flags=0
+  const prop=propAt.get(y*w+x)
+  if(prop)ch=prop.ground||(out?',':'.')
+  if(out)kind=GROUND[ch]??(inBlock[y*w+x]?K.pave:K.grass)
+  else kind=ch==='S'?K.down:ch==='U'?K.up:ch==='H'?K.home:ch==='L'?K.lock:'DE'.includes(ch)?K.mat:ch===','?K.court:pal.floor
+  if(out&&kind===K.road){
+   // centre line: the edge between the two lanes of a two-tile road
+   const hz=road(at(x-1,y))||road(at(x+1,y)),vt=road(at(x,y-1))||road(at(x,y+1))
+   if(vt&&!road(at(x-1,y))&&road(at(x+1,y))&&y%2)flags|=64
+   if(hz&&!road(at(x,y-1))&&road(at(x,y+1))&&x%2)flags|=32
+  }
+  const blocked=solid.has(rows[y][x])||!!prop
+  if(blocked)flags|=128
+  const c=hex(GCOL[kind]||GCOL[K.void]),i=(y*w+x)*4
+  tiles[i]=flags|kind;tiles[i+1]=c[0];tiles[i+2]=c[1];tiles[i+3]=c[2]
+ }
+ // ---- interiors: walls, door frames, stairs -----------------------------------
+ if(!out){
+  const wallCol=pal.wall
+  const masonry=(x,y)=>solid.has(at(x,y))&&!propAt.has(y*w+x)
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const ch=at(x,y),room=roomOf(x,y)
+   if(masonry(x,y)){
+    // the inside of a thick mass of masonry is filled in at stub height: only
+    // walls that face a floor stand up, so solid cores never wall off the view
+    let faces=false
+    for(let j=-1;j<=1&&!faces;j++)for(let i=-1;i<=1;i++)if(at(x+i,y+j)!==undefined&&!solid.has(at(x+i,y+j))){faces=true;break}
+    if(!faces){cube(x,0,y,x+1,.32,y+1,shade(wallCol,.42),{kind:'core'});continue}
+    const outer=x===0||y===0||x===w-1||y===h-1
+    cube(x,0,y,x+1,WALL,y+1,outer?wallCol:shade(wallCol,1.12),{mode:RAY|DOLL,mat:outer?MAT.window:MAT.wall,kind:'wall'})
+    continue
+   }
+   const portal='DESUHLd'.includes(ch)
+   if(portal){
+    // a lintel over every opening in a wall line (vanishes with its wall)
+    const inWall=masonry(x-1,y)||masonry(x+1,y)||masonry(x,y-1)||masonry(x,y+1)
+    if(inWall)cube(x,DOOR,y,x+1,WALL,y+1,shade(wallCol,.9),{mode:RAY|DOLL|DETAIL|OVER,fp:[x,y,x+1,y+1],H:WALL,kind:'lintel'})
+    if(ch==='U')for(let i=0;i<3;i++)cube(x+.06,0,y+i*.3,x+.94,.15*(3-i),y+i*.3+.3,['#c6d6ea','#b2c4dc','#9fb3cd'][i],{ghost:true})
+    if(ch==='H')cube(x+.05,DOOR-.08,y+.3,x+.95,DOOR,y+.7,gold,{e:.8,mode:RAY|DOLL|DETAIL,fp:[x,y,x+1,y+1],H:WALL,ghost:true})
+   }
+  }
+  // the front-wall lamp above each exit, so doors read from across the room
+  for(const p of z.portals||[]){const ch=at(p.x,p.y);if('DE'.includes(ch))lights.push({x:p.x+.5,y:1.9,z:p.y+.5,rgb:[.5,1,.85],r:2.2})}
+ }
+ // ---- props ---------------------------------------------------------------------
+ for(const p of z.props||[]){
+  const room=roomOf(p.x,p.y)
+  if(p.kind==='car'){model(car(p.color),p.x+.5,p.y+.5,{yaw:Math.PI/2,cx:0,cz:0,room,kind:'car'});continue}
+  const parts=PROPS[!out&&p.kind==='lamp'?'floorlamp':p.kind]||PROPS.crate
+  const tall=Math.max(...parts.map(q=>q[4]))>1
+  model(winter&&p.kind==='tree'?[...parts,[.1,2,.1,.9,2.12,.9,'#f4f8ff'],[.2,1.45,.2,.8,1.5,.8,'#f4f8ff']]:season==='spring'&&p.kind==='tree'?[...parts,[.32,2.35,.32,.68,2.45,.68,'#f5a3c7']]:parts,p.x,p.y,{room,mode:tall?RAY:0,kind:p.kind})
+ }
+ for(const d of z.decor||[]){
+  const kind=d.kind==='forsale'&&soldHouse?'sold':d.kind
+  if(PROPS[kind])model(PROPS[kind],d.x,d.y,{kind:'decor'})
+ }
+ // ---- city: lone walls, buildings, houses -------------------------------------------
+ if(out){
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(solid.has(at(x,y))&&!inBlock[y*w+x]&&!propAt.has(y*w+x))
+   cube(x,0,y,x+1,.9,y+1,'#2d3a4f',{mode:0,kind:'hedge'})
+  for(const b of z.blocks||[])if(b.kind==='house')house(b);else building(b)
+ }
+ function building(b){
+  const H=heightOf(b),[,col,light]=b.paint||['','#4a5670',snow],up=b.face==='up'
+  const x0=b.x,z0=b.y,x1=b.x+b.w,z1=b.y+b.h,dx=b.x+b.door.x,fr=up?z0:z1-1
+  const fp=[x0,z0,x1,z1],o={mode:RAY,fp,H,kind:'building'}
+  if(b.kind==='arena')return arena(b)
+  // body behind the front row, the front row split round the door recess
+  cube(x0,0,up?z0+1:z0,x1,H,up?z1:z1-1,col,{...o,mat:MAT.facade})
+  if(dx>x0)cube(x0,0,fr,dx,H,fr+1,col,{...o,mat:MAT.facade})
+  if(dx+1<x1)cube(dx+1,0,fr,x1,H,fr+1,col,{...o,mat:MAT.facade})
+  cube(dx,DOOR,fr,dx+1,H,fr+1,col,{...o,mat:MAT.facade})
+  // the door at the back of its recess, a warm lamp over it
+  const back=up?fr+.75:fr+.25,front=up?fr:fr+1
+  cube(dx+.1,0,Math.min(back,back+(up?.08:-.08)),dx+.9,DOOR-.05,Math.max(back,back+(up?.08:-.08)),'#16324a',{mode:RAY|DETAIL,fp,H})
+  cube(dx+.2,.1,Math.min(back,back+(up?.1:-.1)),dx+.8,DOOR-.2,Math.max(back,back+(up?.1:-.1)),light,{e:.6,mat:MAT.glass,mode:RAY|DETAIL,fp,H})
+  lights.push({x:dx+.5,y:DOOR+.2,z:front+(up?-.3:.3),rgb:rgb(light),r:2.6})
+  // sign band (neon at night), parapet and roof plant
+  const sz=up?[z0-.06,z0]:[z1,z1+.06]
+  cube(x0+.3,1.8,sz[0],x1-.3,2.3,sz[1],ink,{mode:RAY|DETAIL,fp,H})
+  cube(x0+.4,1.86,up?sz[0]-.02:sz[1],x1-.4,1.92,up?sz[0]:sz[1]+.02,light,{e:1,mode:RAY|DETAIL,fp,H})
+  labels.push({x:(x0+x1)/2,y:2.05,z:up?z0-.1:z1+.1,text:b.label||b.paint?.[0]||'',color:light,block:b.id})
+  const pc=shade(col,.7)
+  cube(x0,H,z0,x1,H+.18,z0+.12,pc,{mode:RAY|DETAIL,fp,H});cube(x0,H,z1-.12,x1,H+.18,z1,pc,{mode:RAY|DETAIL,fp,H})
+  cube(x0,H,z0,x0+.12,H+.18,z1,pc,{mode:RAY|DETAIL,fp,H});cube(x1-.12,H,z0,x1,H+.18,z1,pc,{mode:RAY|DETAIL,fp,H})
+  const ax=x0+1+((b.x*7+b.y*3)%Math.max(1,b.w-3)),seed=(b.x*13+b.y*7)%5
+  cube(ax,H,z0+1,ax+1.2,H+.6,z0+1.8,'#8794a8',{mode:RAY|DETAIL,fp,H,mat:MAT.metal})
+  // roof access, and on taller blocks a mast with a red beacon
+  cube(x1-2,H,z1-2.2,x1-.8,H+1,z1-1,shade(col,.8),{mode:RAY|DETAIL,fp,H})
+  if(H>4.5){const mx=x0+1.2+seed*.3;cube(mx,H,z1-1.4,mx+.12,H+2.2,z1-1.28,'#8794a8',{mode:RAY|DETAIL,fp,H});cube(mx-.04,H+2.2,z1-1.44,mx+.16,H+2.36,z1-1.24,red,{e:1,mode:RAY|DETAIL,fp,H})}
+  if(b.kind==='warehouse'||b.kind==='school')for(let x=x0+1.5;x<x1-1.5;x+=2.2)cube(x,H,(z0+z1)/2-.6,x+1.2,H+.25,(z0+z1)/2+.6,'#9fc3d8',{mode:RAY|DETAIL,fp,H,mat:MAT.glass})
+  if(winter)cube(x0+.12,H,z0+.12,x1-.12,H+.06,z1-.12,'#eef4ff',{mode:RAY|DETAIL,fp,H})
+  else cube(x0+.12,H,z0+.12,x1-.12,H+.02,z1-.12,shade(col,.55),{mode:RAY|DETAIL,fp,H,mat:MAT.roof})
+  // a few landmarks per kind
+  const mx=(x0+x1)/2
+  if(b.kind==='school'){cube(mx-1.2,H,(z0+z1)/2-1.2,mx+1.2,H+3,(z0+z1)/2+1.2,'#9a5141',{...o,mode:RAY|DETAIL});cube(mx-.6,H+1.8,up?(z0+z1)/2-1.24:(z0+z1)/2+1.2,mx+.6,H+2.6,up?(z0+z1)/2-1.2:(z0+z1)/2+1.24,snow,{e:.4,mode:RAY|DETAIL,fp,H})}
+  if(b.kind==='police'){cube(mx-.8,H,z0+1,mx,H+.25,z0+1.4,red,{e:1,mode:RAY|DETAIL,fp,H});cube(mx,H,z0+1,mx+.8,H+.25,z0+1.4,sky,{e:1,mode:RAY|DETAIL,fp,H})}
+  if(b.kind==='community'){cube(x1-.6,H,z0+.4,x1-.5,H+2.4,z0+.5,snow,{mode:RAY|DETAIL,fp,H});cube(x1-.5,H+1.7,z0+.42,x1+.5,H+2.3,z0+.48,mint,{mode:RAY|DETAIL,fp,H})}
+  if(b.kind==='library')for(let x=x0+.6;x<x1-.4;x+=1.6)if(Math.abs(x+.15-dx-.5)>.8)cube(x,0,up?z0-.06:z1-.3,x+.3,DOOR+.4,up?z0+.3:z1+.06,snow,{mode:RAY|DETAIL,fp,H})
+  if(b.kind==='warehouse')for(const x of [x0+1,x1-3])if(x+2<=x1&&Math.abs(x+1-dx)>1.5)cube(x,0,up?z0-.02:z1-.02,x+2,1.6,up?z0+.02:z1+.02,'#566078',{mode:RAY|DETAIL,fp,H,mat:MAT.metal})
+  if(b.kind==='dealer'||b.kind==='cafe'||b.kind==='grocery'||b.kind==='netcafe')for(const [a,c] of [[x0+.3,dx-.2],[dx+1.2,x1-.3]])if(c-a>.6)cube(a,.3,up?z0-.03:z1-.03,c,1.45,up?z0+.03:z1+.03,b.kind==='netcafe'?'#1f3a55':'#e7ac67',{e:.5,mat:MAT.glass,mode:RAY|DETAIL,fp,H})
+  if(season==='winter')cube(dx-.1,DOOR,up?z0-.12:z1,dx+1.1,DOOR+.15,up?z0:z1+.12,'#2f8d5a',{mode:RAY|DETAIL,fp,H})
+ }
+ function arena(b){
+  const x0=b.x,z0=b.y,x1=b.x+b.w,z1=b.y+b.h,H=heightOf(b),fp=[x0,z0,x1,z1],o={mode:RAY,fp,H,kind:'building'}
+  const dx=b.x+b.door.x,up=b.face==='up',n=Math.max(1,Math.min(3,Math.floor((Math.min(b.w,b.h)-2)/1.8)))
+  // tiered seats as rings round a pitch; the bowl is open to the sky, with a gap at the door
+  const span=(a,c,y,za,zb,col)=>{if(dx>a)cube(a,0,za,Math.min(dx,c),y,zb,col,o);if(dx+1<c)cube(Math.max(a,dx+1),0,za,c,y,zb,col,o)}
+  for(let i=0;i<n;i++){
+   const k=i*.9,y=H-i*.7,c=i%2?'#677ea6':'#4c648b'
+   if(up)span(x0+k,x1-k,y,z0+k,z0+k+.9,c);else cube(x0+k,0,z0+k,x1-k,y,z0+k+.9,c,o)
+   if(!up)span(x0+k,x1-k,y,z1-k-.9,z1-k,c);else cube(x0+k,0,z1-k-.9,x1-k,y,z1-k,c,o)
+   cube(x0+k,0,z0+k+.9,x0+k+.9,y,z1-k-.9,c,o);cube(x1-k-.9,0,z0+k+.9,x1-k,y,z1-k-.9,c,o)
+  }
+  const k=n*.9
+  cube(x0+k,0,z0+k,x1-k,.2,z1-k,'#247661',{kind:'pitch',ghost:true})
+  cube(x0+k,.2,(z0+z1)/2-.03,x1-k,.22,(z0+z1)/2+.03,snow,{ghost:true})
+  for(const [x,zz] of [[x0+.3,z0+.3],[x1-.6,z0+.3],[x0+.3,z1-.6],[x1-.6,z1-.6]]){
+   cube(x,0,zz,x+.3,H+2.4,zz+.3,'#2a3346',{mode:RAY|DETAIL,fp,H})
+   cube(x-.3,H+2.2,zz-.3,x+.6,H+2.7,zz+.6,'#667792',{e:.2,mode:RAY|DETAIL,fp,H})
+   lights.push({x:x+.15,y:H+2,z:zz+.15,rgb:[1,.95,.75],r:7})
+  }
+  labels.push({x:(x0+x1)/2,y:H+.6,z:up?z0:z1,text:b.label||'ARENA',color:gold,block:b.id})
+  lights.push({x:dx+.5,y:DOOR,z:up?z0-.3:z1+.3,rgb:rgb(gold),r:2.6})
+ }
+ function house(b){
+  const x0=b.x,z0=b.y,x1=b.x+b.w,z1=b.y+b.h,up=b.face==='up',H=2.2,R=1.3
+  const fp=[x0,z0,x1,z1],o={mode:RAY,fp,H:H+R,kind:'building'},wall='#d8c7a6',roof=b.roof||'#a9524d'
+  const dx=b.x+b.door.x,gx=b.x+b.garage.x,fr=up?z0:z1-1
+  // walls with a door recess on the front row
+  cube(x0,0,up?z0+1:z0,x1,H,up?z1:z1-1,wall,o)
+  if(dx>x0)cube(x0,0,fr,dx,H,fr+1,wall,o)
+  if(dx+1<x1)cube(dx+1,0,fr,x1,H,fr+1,wall,o)
+  cube(dx,DOOR,fr,dx+1,H,fr+1,wall,o)
+  const back=up?fr+.75:fr+.25
+  cube(dx+.12,0,Math.min(back,back+(up?.08:-.08)),dx+.88,DOOR-.05,Math.max(back,back+(up?.08:-.08)),'#734737',{mode:RAY|DETAIL,fp,H:H+R})
+  // garage door across three tiles of the front, slats picked out
+  const gz=up?z0-.02:z1-.02
+  cube(gx+.1,0,gz,gx+2.9,1.6,gz+.04,'#c0cdd6',{mode:RAY|DETAIL,fp,H:H+R,mat:MAT.metal})
+  // windows either side of the door
+  for(const x of [dx-1.6,dx+1.6])if(x>x0+.2&&x+.8<x1-.2&&(x+.8<gx||x>gx+3))cube(x,.8,up?z0-.03:z1-.01,x+.8,1.5,up?z0+.01:z1+.03,'#4c9cb1',{mat:MAT.window,e:.0,mode:RAY|DETAIL,fp,H:H+R})
+  // gable roof along x, eaves overhanging a little
+  const rc=rgb(roof),dk=rgb(shade(roof,.78)),a={e:0,fp,H:H+R,mode:RAY,mat:MAT.roof,room:-1}
+  const e=.25,zm=(z0+z1)/2
+  quad([x0-e,H,z1+e],[x1+e,H,z1+e],[x1+e,H+R,zm],[x0-e,H+R,zm],rc,a)
+  quad([x1+e,H,z0-e],[x0-e,H,z0-e],[x0-e,H+R,zm],[x1+e,H+R,zm],dk,a)
+  tri([x0,H,z0],[x0,H,z1],[x0,H+R,zm],rgb(wall),a);tri([x1,H,z1],[x1,H,z0],[x1,H+R,zm],rgb(wall),a)
+  if(winter){const s=rgb('#eef4ff');quad([x0-e,H+R*.55,zm+(z1-zm+e)*.45],[x1+e,H+R*.55,zm+(z1-zm+e)*.45],[x1+e,H+R+.02,zm],[x0-e,H+R+.02,zm],s,a)}
+  boxes.push({x0,z0,x1,z1,y0:H,y1:H+R,fp,H:H+R,mode:RAY,room:-1,kind:'roof'})
+  const cx=x0+(gx===x0?4:1)
+  cube(cx,H+.3,zm-.9,cx+.6,H+R+.5,zm-.3,'#994e3a',{mode:RAY|DETAIL,fp,H:H+R})
+  // the door lamp, mint on the house you own
+  const mine=b.id===homePlace
+  lights.push({x:dx+.5,y:DOOR+.1,z:up?z0-.3:z1+.3,rgb:mine?[.4,1,.8]:[1,.82,.45],r:2.4})
+  cube(dx+.15,DOOR+.02,up?z0-.06:z1,dx+.85,DOOR+.1,up?z0:z1+.06,mine?mint:gold,{e:1,mode:RAY|DETAIL,fp,H:H+R})
+  if(season==='halloween')model([[.3,0,.3,.7,.32,.7,'#f08a2c'],[.46,.32,.46,.54,.4,.54,'#3f7a3a']],dx+1,up?z0-1:z1)
+  labels.push({x:(x0+x1)/2,y:H+R+.3,z:zm,text:mine?'Home':'',color:mint,block:b.id})
+ }
+ return {id:z.id,w,h,outdoor:out,verts:new Float32Array(V),count:V.length/LAYOUT.stride,boxes,tiles,lights,labels,wall:out?null:WALL,palette:pal}
+}
+// Tile-walkability probe matching the shader's walkable(): used by JS cutaway.
+export function walkableFn(mesh){
+ const {w,h,tiles}=mesh
+ return (x,z)=>{const tx=Math.floor(x),tz=Math.floor(z);return tx>=0&&tz>=0&&tx<w&&tz<h&&!(tiles[(tz*w+tx)*4]&128)}
+}
+export {CARS}
