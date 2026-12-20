@@ -1,4 +1,4 @@
-import {spriteCache} from '../client/art.js'
+import {scene,spriteCache} from '../client/art.js'
 import {bindPointers,padVector} from '../client/touch.js'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
@@ -30,6 +30,43 @@ console.log('ok world connectivity, solid props, story coverage and offline mani
 const noop=()=>{}
 const ctx={fillRect:noop,fillText:noop,strokeRect:noop,beginPath:noop,rect:noop,clip:noop,save:noop,restore:noop,translate:noop,scale:noop,
  measureText:s=>({width:s.length*8}),createRadialGradient:()=>({addColorStop:noop}),moveTo:noop,lineTo:noop,stroke:noop,arc:noop,fill:noop}
+// Freeze time and pan across the same flock. Its position relative to the road
+// must be independent of the player's position and the size of the canvas.
+{
+ const zone={id:'flight',outdoor:true,map:Array(100).fill('='.repeat(160)),props:[],portals:[]}
+ function flock(t,x=64,y=48,w=1280,h=960,clock=600){
+  const dots=[],canvas={...ctx,fillRect(a,b,width,height){
+   if(this.fillStyle==='#2a3346'&&width===height)dots.push([a,b])
+  }}
+  const {ox,oy,tile}=scene(canvas,{zone,player:{pos:{x,y}},ents:[],clock},w,h,t,false,0)
+  return dots.map(([a,b])=>[(a-ox)/tile,(b-oy)/tile])
+   .filter(([a,b])=>Math.abs(a-64)<16&&Math.abs(b-48)<11)
+ }
+ let t=0
+ while(t<240&&!flock(t).length)t++
+ assert(t<240,'a flock crosses the test area')
+ const birds=flock(t)
+ assert.deepEqual(flock(t,66,49),birds)
+ assert.deepEqual(flock(t,64,48,1440,1080),birds)
+ assert.notDeepEqual(flock(t+.25),birds)
+ assert.deepEqual(flock(t,64,48,1280,960,1200),[])
+ // A single seeded grass tile at 10am. Follow the fleeing bird seven tiles
+ // east, far enough to put its original tile outside the portrait camera.
+ zone.map[40]='='.repeat(57)+','+'='.repeat(102)
+ function escaping(t,x,y){
+  let count=0
+  const canvas={...ctx,fillRect(a,b,w,h){
+   if(w===3&&h===2&&['#8c93a3','#6b5240'].includes(this.fillStyle))count++
+  }}
+  scene(canvas,{zone,player:{pos:{x,y}},ents:[],clock:600},320,640,t,false,0)
+  return count
+ }
+ assert.equal(escaping(300,57,40),1)
+ assert.equal(escaping(302,64,35),1)
+ assert.equal(escaping(304,64,35),0)
+ assert.equal(escaping(326,57,40),0)
+ console.log('ok world-space flight across camera pans, resize, time and night')
+}
 const files=new Map(),store={getItem:key=>files.get(key),setItem:(k,v)=>files.set(k,v)}
 const ui=controller(store,true)
 let time=0
