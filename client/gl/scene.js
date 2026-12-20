@@ -17,7 +17,7 @@ const Rz=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,s,0,0,-s,c,0,0,0,0,1,0,
 export const hashId=s=>{let h=2166136261;for(const ch of String(s)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return (h>>>0)/4294967296}
 
 export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,focus=null,dark=false,skip=null,cutter=null}={}){
- const inst=[],decals=[],z=v.zone,p=v.player.pos,out=!!z.outdoor
+ const inst=[],decals=[],lights=[],z=v.zone,p=v.player.pos,out=!!z.outdoor
  const fx=focus?.x??p.x,fz=focus?.z??p.y
  const near=(x,y,m=0)=>Math.abs(x-fx)<cull+m&&Math.abs(y-fz)<cull+m
  // rooms you are not in stay covered
@@ -52,13 +52,21 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
   const cut=H>1&&cutter?.([tx,ty,tx+1,ty+1],H,RAY)
   emit(parts,T(e.pos.x-.5,0,e.pos.y-.5),0,0,cut?STUB:Infinity)
  }
+ // Two overlapping pools ahead of the bumper, aligned with travel.
+ function headlights(x,z,a,front){
+  if(!dark||!out)return
+  for(const side of [-.36,.36]){
+   const d=front+1.05
+   lights.push({x:x+Math.cos(a)*d-Math.sin(a)*side,z:z+Math.sin(a)*d+Math.cos(a)*side,y:.58,r:1.85,rgb:[1,.91,.66]})
+  }
+ }
  // vehicles
  const vehicleYaw=d=>Math.atan2(d[1]||0,d[0]||0)
  for(const e of v.ents){
   if(!near(e.pos.x,e.pos.y,3))continue
-  if(e.veh){emit(bus(dark),place(e.pos.x,e.pos.y,vehicleYaw(e.dir||[1,0])));shadow(e.pos.x,e.pos.y,1.3,.3);continue}
+  if(e.veh){headlights(e.pos.x,e.pos.y,vehicleYaw(e.dir||[1,0]),1.3);emit(bus(dark),place(e.pos.x,e.pos.y,vehicleYaw(e.dir||[1,0])));shadow(e.pos.x,e.pos.y,1.3,.3);continue}
   if(e.parked){emit(car(e.carColor,false),place(e.pos.x,e.pos.y,0));shadow(e.pos.x,e.pos.y,.75,.3);continue}
-  if(e.cit&&e.driving){const d=e.path?.length?[e.path[0][0]-e.pos.x,e.path[0][1]-e.pos.y]:[1,0];emit(car(e.carColor,dark),place(e.pos.x,e.pos.y,vehicleYaw(d)));shadow(e.pos.x,e.pos.y,.75,.3)}
+  if(e.cit&&e.driving){const d=e.path?.length?[e.path[0][0]-e.pos.x,e.path[0][1]-e.pos.y]:[1,0];headlights(e.pos.x,e.pos.y,vehicleYaw(d),.62);emit(car(e.carColor,dark),place(e.pos.x,e.pos.y,vehicleYaw(d)));shadow(e.pos.x,e.pos.y,.75,.3)}
  }
  // your parked vehicles, with a gold marker
  for(const pv of v.parked||[]){
@@ -75,7 +83,7 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
   if(hidden(Math.floor(x),Math.floor(y))||!near(x,y))continue
   const me=e.id==='player',walking=me?moving:!!(e.path&&e.path.length)
   const riding=me&&out?v.ride:null
-  if(riding==='car'){emit(car(2,dark),place(x,y,face));shadow(x,y,.75,.32);continue}
+  if(riding==='car'){headlights(x,y,face,.62);emit(car(2,dark),place(x,y,face));shadow(x,y,.75,.32);continue}
   const yaw=me?face:e.path?.length?Math.atan2(e.path[0][1]-y,e.path[0][0]-x):((e.face??2)*Math.PI/4)
   const cycle=me?riding==='bike':e.bike&&walking&&out
   const phase=time*(cycle?6:9.5)+hashId(e.id)*6.28,sw=walking&&!cycle?Math.sin(phase)*.62:0
@@ -102,6 +110,39 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
  }
  const gk=col(gold)
  for(const [x,y] of v.player.path||[])if(near(x,y))decals.push(x,y,.09,2,gk[0],gk[1],gk[2],.9)
- return {inst:new Float32Array(inst),count:inst.length/20,decals:new Float32Array(decals),decalCount:decals.length/8,closed}
+ // Instanced world particles. Camera focus selects cells only, never positions.
+ if(out&&!dark)for(const bird of flock(time,fx,fz,cull)){
+  const {x,y,z,dx,wing}=bird
+  if(Math.hypot(x-p.x,z-p.y)<1.4)continue
+  emit([[-.17,0,-.06,.15,.095,.06,'#374263'],[.1,.04,-.05,.21,.14,.05,'#f3d1a2'],
+   [-.1,wing,-.34,.055,wing+.055,-.04,'#7386a1'],[-.1,wing,.04,.055,wing+.055,.34,'#7386a1']],
+   place(x,z,dx>0?0:Math.PI,y))
+  shadow(x,z,.17,.17)
+ }
+ if(out&&v.rain){
+  const drop=[[0,0,0,.028,.21,.028,'#91bad8',{e:.6}]]
+  for(let i=Math.floor((fx-cull)/3);i<=(fx+cull)/3;i++)for(let j=Math.floor((fz-cull)/3);j<=(fz+cull)/3;j++){
+   const seed=Math.imul(i,73856093)^Math.imul(j,19349663)
+   const fall=time*1.9+(seed&255)/256,u=fall-Math.floor(fall)
+   const x=i*3+((seed>>>8)&255)/85-u,z=j*3+((seed>>>16)&255)/85
+   emit(drop,T(x,6*(1-u),z))
+  }
+ }
+ return {lights,inst:new Float32Array(inst),count:inst.length/20,decals:new Float32Array(decals),decalCount:decals.length/8,closed}
 }
 export {CARS}
+
+// One flight every 30 seconds per band, crossing at 2.5 tiles/s.
+export function* flock(t,x,z,r){
+ for(let lane=Math.floor((z-r)/28);lane<=Math.floor((z+r)/28);lane++){
+  const drift=hashId(lane)*75+(lane%2?-1:1)*t*2.5,dx=lane%2?-1:1
+  for(let j=Math.ceil((x-r-5-drift)/75);j*75+drift<=x+r+5;j++){
+   const seed=hashId(lane+','+j)
+   for(let i=0;i<5;i++){
+    const bx=j*75+drift-dx*Math.abs(i-2)*.85,bz=lane*28+3+seed*21+i*.7
+    if(Math.abs(bx-x)<=r&&Math.abs(bz-z)<=r)
+     yield {x:bx,z:bz,dx,y:3.6+seed+Math.sin(t*2+i)*.12,wing:.04+Math.sin(t*12+i)*.08}
+   }
+  }
+ }
+}

@@ -5,11 +5,11 @@
 import assert from 'node:assert/strict'
 import {createGame} from '../sim/game.js'
 import {packs} from '../content/index.js'
-import {rig,yawOf,walkVector,compass,snapFocus,basis,extent} from '../client/gl/camera.js'
+import {visibleChunk,rig,yawOf,walkVector,compass,snapFocus,basis,extent} from '../client/gl/camera.js'
 import {buildZone,walkableFn,WALL,DOOR} from '../client/gl/build.js'
 import {cutBox,STUB,EYE} from '../client/gl/cut.js'
 import {PROPS,DEVICES,person,CAST} from '../client/gl/models.js'
-import {frameScene} from '../client/gl/scene.js'
+import {flock,frameScene} from '../client/gl/scene.js'
 import {environment,rayBox} from '../client/gl/world.js'
 
 const t0=Date.now()
@@ -135,3 +135,30 @@ console.log('ok player visible from all 8 headings at '+checked+' standing spots
 }
 console.log('ok dynamic scene: people, vehicles, room covers, decals')
 console.log('gl tests',((Date.now()-t0)/1000).toFixed(1)+'s')
+
+{
+ const city=meshes.get('city')
+ assert.equal(city.chunks.reduce((n,b)=>n+b.count,0),city.count)
+ for(let h=0;h<8;h++){
+  const cam=rig({yaw:yawOf(h),focus:{x:city.w/2,z:city.h/2},ppt:35,W:390,H:844})
+  let submitted=0
+  for(const b of city.chunks){
+   if(visibleChunk(cam,b)){submitted+=b.count;continue}
+   for(let j=b.start*15;j<(b.start+b.count)*15;j+=15){
+    const [x,y]=cam.project(city.verts[j],city.verts[j+1],city.verts[j+2])
+    assert(x<0||y<0||x>390||y>844)
+   }
+  }
+  assert(submitted>0&&submitted<city.count/2)
+ }
+ const birds=(x,z)=>[...flock(12,x,z,90)].filter(b=>b.x>20&&b.x<130&&b.z>20&&b.z<130)
+ assert(birds(75,75).length);assert.deepEqual(birds(75,75),birds(78,77))
+ const pos={x:50,y:50},player={pos,id:'player'}
+ const v={zone:{outdoor:true},player,ride:'car',ents:[player]}
+ const night=frameScene(v,{dark:true,face:Math.PI/2})
+ assert.equal(night.lights.length,2);assert(night.lights.every(l=>l.z>51))
+ assert.equal(frameScene(v).lights.length,0)
+ assert(frameScene({...v,rain:true},{dark:true}).count>night.count)
+ assert(meshes.get('lantern-2').lights.some(l=>l.r===2.1))
+}
+console.log('ok city culling, world-space flock, rain, headlights and SOC lighting')

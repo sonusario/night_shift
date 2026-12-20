@@ -51,6 +51,7 @@ const clearPointers=bindPointers(canvas,ui,unlock)
 canvas.addEventListener('wheel',e=>{e.preventDefault();ui.wheel(e.deltaY)},{passive:false})
 canvas.addEventListener('contextmenu',e=>e.preventDefault())
 function frame(ms){
+ ui.watchFrame(last?(ms-last)/1000:0)
  const dt=last?Math.min(.08,(ms-last)/1000):0
  last=ms
  if(!document.hidden){

@@ -43,6 +43,7 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
  const propAt=new Map((z.props||[]).map(p=>[p.y*w+p.x,p]))
  const inBlock=new Uint8Array(w*h)
  for(const b of z.blocks||[])for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++)if(x>=0&&y>=0&&x<w&&y<h)inBlock[y*w+x]=1
+ const masonry=(x,y)=>solid.has(at(x,y))&&!propAt.has(y*w+x)
  const roomOf=(x,y)=>{const i=(z.rooms||[]).findIndex(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);return i}
  const V=[],boxes=[],lights=[],labels=[]
  // ---- emit ---------------------------------------------------------------------
@@ -83,6 +84,24 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
  const winter=season==='winter'
  const GCOL={[K.tile]:'#4e5c75',[K.wood]:'#8a5a4a',[K.court]:'#b9844f',[K.grass]:winter?'#d4dee9':'#3f7a68',[K.park]:winter?'#dbe4ee':'#6f8a5a',[K.road]:'#343e58',[K.pave]:'#7d8ba0',
   [K.lot]:'#3b445b',[K.drive]:'#8d909a',[K.water]:'#245678',[K.bridge]:'#6b5a4c',[K.mat]:'#2c3a52',[K.up]:'#9fb3cd',[K.down]:'#5d6f8c',[K.lock]:'#34435d',[K.home]:'#4a3434',[K.void]:'#0c1323'}
+ // Flood each interior up to its doors. Keep named apartment rooms distinct
+ // even when a doorway is an ordinary open tile.
+ const rooms=new Int32Array(w*h).fill(-1)
+ const tones=['#475a74','#546979','#554f70','#416163','#635565']
+ if(!out){
+  let id=0
+  const floor=(x,y)=>x>=0&&x<w&&y>=0&&y<h&&!masonry(x,y)&&!'DESUHLd'.includes(at(x,y))
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   if(!floor(x,y)||rooms[y*w+x]>=0)continue
+   const queue=[[x,y]]
+   rooms[y*w+x]=id
+   for(const [a,b] of queue)for(const [i,j] of [[a+1,b],[a-1,b],[a,b+1],[a,b-1]]){
+    if(!floor(i,j)||rooms[j*w+i]>=0)continue
+    rooms[j*w+i]=id;queue.push([i,j])
+   }
+   id++
+  }
+ }
  const road=c=>c==='='
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   let ch=at(x,y),kind,flags=0
@@ -98,13 +117,14 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
   }
   const blocked=solid.has(rows[y][x])||!!prop
   if(blocked)flags|=128
-  const c=hex(GCOL[kind]||GCOL[K.void]),i=(y*w+x)*4
+  const room=roomOf(x,y),index=room<0?rooms[y*w+x]:room+1
+  const tint=kind===K.tile&&index>=0?tones[index%tones.length]:kind===K.wood&&index>=0?shade(GCOL[kind],.9+.08*(index%4)):GCOL[kind]
+  const c=hex(tint||GCOL[K.void]),i=(y*w+x)*4
   tiles[i]=flags|kind;tiles[i+1]=c[0];tiles[i+2]=c[1];tiles[i+3]=c[2]
  }
  // ---- interiors: walls, door frames, stairs -----------------------------------
  if(!out){
   const wallCol=pal.wall
-  const masonry=(x,y)=>solid.has(at(x,y))&&!propAt.has(y*w+x)
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const ch=at(x,y),room=roomOf(x,y)
    if(masonry(x,y)){
@@ -122,7 +142,20 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
     // a lintel over every opening in a wall line (vanishes with its wall)
     const inWall=masonry(x-1,y)||masonry(x+1,y)||masonry(x,y-1)||masonry(x,y+1)
     if(inWall)cube(x,DOOR,y,x+1,WALL,y+1,shade(wallCol,.9),{mode:RAY|DOLL|DETAIL|OVER,fp:[x,y,x+1,y+1],H:WALL,kind:'lintel'})
-    if(ch==='U')for(let i=0;i<3;i++)cube(x+.06,0,y+i*.3,x+.94,.15*(3-i),y+i*.3+.3,['#c6d6ea','#b2c4dc','#9fb3cd'][i],{ghost:true})
+    const frame={mode:RAY|DOLL|DETAIL|OVER,fp:[x,y,x+1,y+1],H:WALL,ghost:true}
+    if('DEH'.includes(ch)){
+     const along=masonry(x-1,y)||masonry(x+1,y)
+     for(const d of [.01,.91])cube(x+(along?d:.4),0,y+(along?.4:d),x+(along?d+.08:.6),DOOR,y+(along?.6:d+.08),pal.accent,frame)
+     cube(x+.04,.01,y+.04,x+.96,.04,y+.96,'#1f354c',{ghost:true})
+     cube(x+.26,.04,y+.45,x+.74,.06,y+.55,mint,{e:.8,ghost:true})
+    }
+    if(ch==='U'||ch==='S'){
+     for(let i=0;i<4;i++){
+      const top=.092*(ch==='U'?4-i:i+1),a=y+i*.24
+      cube(x+.08,0,a,x+.92,top,a+.24,ch==='U'?'#9db5cf':'#495b80',{ghost:true})
+      cube(x+.08,top,a+.2,x+.92,top+.018,a+.24,ch==='U'?mint:gold,{ghost:true,e:.5})
+     }
+    }
     if(ch==='H')cube(x+.05,DOOR-.08,y+.3,x+.95,DOOR,y+.7,gold,{e:.8,mode:RAY|DOLL|DETAIL,fp:[x,y,x+1,y+1],H:WALL,ghost:true})
    }
   }
@@ -132,6 +165,7 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
  // ---- props ---------------------------------------------------------------------
  for(const p of z.props||[]){
   const room=roomOf(p.x,p.y)
+  if(!out&&['console','screen'].includes(p.kind))lights.push({x:p.x+.5,y:1.1,z:p.y+.85,rgb:p.kind==='console'?[.15,1,.8]:[.2,.63,1],r:2.1,room})
   if(p.kind==='car'){model(car(p.color),p.x+.5,p.y+.5,{yaw:Math.PI/2,cx:0,cz:0,room,kind:'car'});continue}
   const parts=PROPS[!out&&p.kind==='lamp'?'floorlamp':p.kind]||PROPS.crate
   const tall=Math.max(...parts.map(q=>q[4]))>1
@@ -146,6 +180,20 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(solid.has(at(x,y))&&!inBlock[y*w+x]&&!propAt.has(y*w+x))
    cube(x,0,y,x+1,.9,y+1,'#2d3a4f',{mode:0,kind:'hedge'})
   for(const b of z.blocks||[])if(b.kind==='house')house(b);else building(b)
+ }
+ // Front-facing trim shares its parent's cutaway, including the overhang.
+ function trim(x,z,up,fp,H){
+  return (a,b,c,d,depth,colour,e=0,offset=0)=>{
+   const face=z+(up?-offset:offset)
+   cube(x+a,b,up?face-depth:face,x+c,d,up?face:face+depth,colour,{mode:RAY|DETAIL|(depth+offset>.3?OVER:0),fp:depth+offset>.3?[x+a,z-.86,x+c,z+.86]:fp,H,e,kind:'trim'})
+  }
+ }
+ function holiday(panel,width){
+  if(!winter)return
+  for(let i=0;i<7;i++){
+   const x=width*(i+1)/8,y=1.63+.014*(i-3)**2
+   panel(x-.055,y,x+.055,y+.115,.1,[gold,red,mint,sky][i%4],1,.14)
+  }
  }
  function building(b){
   const H=heightOf(b),[,col,light]=b.paint||['','#4a5670',snow],up=b.face==='up'
@@ -162,6 +210,23 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
   cube(dx+.1,0,Math.min(back,back+(up?.08:-.08)),dx+.9,DOOR-.05,Math.max(back,back+(up?.08:-.08)),'#16324a',{mode:RAY|DETAIL,fp,H})
   cube(dx+.2,.1,Math.min(back,back+(up?.1:-.1)),dx+.8,DOOR-.2,Math.max(back,back+(up?.1:-.1)),light,{e:.6,mat:MAT.glass,mode:RAY|DETAIL,fp,H})
   lights.push({x:dx+.5,y:DOOR+.2,z:front+(up?-.3:.3),rgb:rgb(light),r:2.6})
+  const panel=trim(x0,front,up,fp,H),door=dx-x0
+  const cloth={cafe:'#df5d4d',grocery:'#359471',netcafe:'#8664cb',dealer:'#4985b7',library:'#ad7850'}
+  if(cloth[b.kind]){
+   const n=7
+   for(let i=0;i<n;i++){
+    const a=.24+i*(b.w-.48)/n
+    panel(a,1.67,a+(b.w-.48)/n,1.79,.58,i%2?snow:cloth[b.kind])
+   }
+  }else{
+   panel(door-.25,1.67,door+1.25,1.78,.54,light,.35)
+   for(const a of [door-.14,door+1.04])panel(a,0,a+.1,1.64,.1,shade(col,.6))
+  }
+  // Projecting sign with a luminous face, visible along the street.
+  const sign=door>b.w/2?door-.6:door+1.45
+  panel(sign,2,sign+.12,2.48,.86,ink)
+  panel(sign-.02,2.08,sign+.14,2.4,.55,light,.85,.2)
+  holiday(panel,b.w)
   // sign band (neon at night), parapet and roof plant
   const sz=up?[z0-.06,z0]:[z1,z1+.06]
   cube(x0+.3,1.8,sz[0],x1-.3,2.3,sz[1],ink,{mode:RAY|DETAIL,fp,H})
@@ -240,10 +305,18 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
   const mine=b.id===homePlace
   lights.push({x:dx+.5,y:DOOR+.1,z:up?z0-.3:z1+.3,rgb:mine?[.4,1,.8]:[1,.82,.45],r:2.4})
   cube(dx+.15,DOOR+.02,up?z0-.06:z1,dx+.85,DOOR+.1,up?z0:z1+.06,mine?mint:gold,{e:1,mode:RAY|DETAIL,fp,H:H+R})
+  if(winter){
+   const panel=trim(x0,up?z0:z1,up,fp,H+R),x=dx-x0+.5
+   holiday(panel,b.w)
+   for(const a of [-.21,.11])panel(x+a,1.04,x+a+.1,1.38,.09,'#20704b')
+   for(const y of [1,1.34])panel(x-.14,y,x+.14,y+.1,.09,'#359460')
+   panel(x-.09,1.29,x+.09,1.42,.14,red,.4)
+  }
   if(season==='halloween')model([[.3,0,.3,.7,.32,.7,'#f08a2c'],[.46,.32,.46,.54,.4,.54,'#3f7a3a']],dx+1,up?z0-1:z1)
   labels.push({x:(x0+x1)/2,y:H+R+.3,z:zm,text:mine?'Home':'',color:mint,block:b.id})
  }
- return {id:z.id,w,h,outdoor:out,verts:new Float32Array(V),count:V.length/LAYOUT.stride,boxes,tiles,lights,labels,wall:out?null:WALL,palette:pal}
+ const {verts,chunks}=packGeometry(V,out)
+ return {id:z.id,w,h,outdoor:out,verts,chunks,count:V.length/LAYOUT.stride,boxes,tiles,lights,labels,wall:out?null:WALL,palette:pal}
 }
 // Tile-walkability probe matching the shader's walkable(): used by JS cutaway.
 export function walkableFn(mesh){
@@ -251,3 +324,29 @@ export function walkableFn(mesh){
  return (x,z)=>{const tx=Math.floor(x),tz=Math.floor(z);return tx>=0&&tz>=0&&tx<w&&tz<h&&!(tiles[(tz*w+tx)*4]&128)}
 }
 export {CARS}
+
+// Group outdoor triangles once on upload. Bounds include every corner (even
+// across cell borders) and the ground plane where a cut wall can drop.
+function packGeometry(data,out){
+ const stride=LAYOUT.stride
+ if(!out)return {verts:new Float32Array(data),chunks:null}
+ const cells=new Map()
+ for(let i=0;i<data.length;i+=3*stride){
+  const key=Math.floor(data[i]/16)+','+Math.floor(data[i+2]/16)
+  if(!cells.has(key))cells.set(key,{x0:Infinity,z0:Infinity,x1:-Infinity,z1:-Infinity,height:0,indices:[]})
+  const cell=cells.get(key)
+  cell.indices.push(i)
+  for(let j=i;j<i+3*stride;j+=stride){
+   cell.x0=Math.min(cell.x0,data[j]);cell.x1=Math.max(cell.x1,data[j])
+   cell.z0=Math.min(cell.z0,data[j+2]);cell.z1=Math.max(cell.z1,data[j+2])
+   cell.height=Math.max(cell.height,data[j+1])
+  }
+ }
+ const verts=new Float32Array(data.length),chunks=[]
+ let n=0
+ for(const {indices,...bounds} of cells.values()){
+  chunks.push({...bounds,start:n/stride,count:indices.length*3})
+  for(const i of indices)for(let j=i;j<i+3*stride;j++)verts[n++]=data[j]
+ }
+ return {verts,chunks}
+}

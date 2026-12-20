@@ -16,8 +16,8 @@ Read Priya’s message and tap the gold objective. You’ll walk from your apart
 | Action | Keyboard | Controller | Touch or mouse |
 | --- | --- | --- | --- |
 | Walk (up is away from the camera) | WASD or arrows | Left stick or D-pad | Drag, use the 8-way pad or tap a destination |
-| Turn the camera 45° | Z / C or [ / ] | Bumpers or flick the right stick | Curved arrows at the right |
-| Zoom | Wheel, + / - | | |
+| Turn the camera 45° | Z / C or [ / ] | Bumpers or flick the right stick | Twist two fingers or use the curved arrows |
+| Zoom | Wheel, + / - | | Pinch with two fingers |
 | Follow objective | Q | X | Gold strip |
 | Interact | E | A | Tap a person, label or station |
 | Map / journal | M / J | Y / Select | Map / Menu |
@@ -32,9 +32,11 @@ On shift, open **Queue** and tap an alert. Its tab shows the time remaining whil
 
 ## Daytime calls and travel
 
-In **Menu → Touch controls**, switch between dragging and the 8-way pad. Hold an arrow to walk, slide into the center to stop, or tap **Use** with a second finger while moving. You can tap a destination in either mode.
+In **Menu → Touch controls**, switch between dragging and the 8-way pad. Hold an arrow to walk, slide into the center to stop, or tap **Use** with a second finger while moving. You can tap a destination in either mode. Start both fingers on the world, clear of buttons, to pinch or twist. Release both before walking again.
 
-Each save has its own city. You start with a bike. Ridge Motors sells cars. On the map, gold marks your location, blue marks bus stops, green marks parks and **!** opens a job. Use the numbered list for larger tap targets.
+**Menu → Picture** controls 3D resolution. On touch screens, sustained slow frames in crisp pixels mode trigger big pixels for the session. The menu marks this as automatic. Your saved choice survives a restart. Full detail and manually selected big pixels stay as selected.
+
+Each save has its own city. You start with a bike. Ridge Motors sells cars. The map stays north-up. The gold arrow shows where the camera looks, so pressing Up moves you in that direction. Gold marks your location, blue marks bus stops, green marks parks and **!** opens a job. Use the numbered list for larger tap targets.
 
 Tap **Home** on the street or map to return to your apartment on floor 2 of Lantern Flats. After you buy the house, Home leads there. **B** and **C** on the map locate your parked bike and car. Tap a parked vehicle or its map entry to walk to it and get on. You can cancel pickup by moving manually. **Park** leaves the vehicle behind. If you own both, **Rides** lets you pick one.
 

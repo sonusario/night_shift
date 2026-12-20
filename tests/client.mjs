@@ -431,3 +431,30 @@ console.log('ok indoor folding bike route resumes outside')
  }
  console.log('ok 3D camera: 8 headings, screen-relative walking, tap-to-walk, turning and zoom controls')
 }
+
+// Two touches on the world own the whole gesture, including both releases.
+{
+ const turns=[],scales=[]
+ touchUI.turn=d=>turns.push(d);touchUI.zoomBy=f=>scales.push(f)
+ finger('down',4,180,80);finger('down',5,240,80)
+ finger('move',5,300,80);assert.equal(scales[0],2)
+ finger('move',5,180,200);assert.deepEqual(turns,[-1,-1])
+ finger('up',4,180,80);finger('up',5,180,200)
+ assert.equal(pressed.length,1);assert.equal(touchUI.stick,null)
+ touchUI.padArea=null
+ finger('down',6,170,60);finger('move',6,190,60);assert(touchUI.stick)
+ finger('down',7,240,60);assert.equal(touchUI.stick,null)
+ finger('cancel',7,240,60);finger('up',6,190,60)
+ assert.equal(pressed.length,1)
+}
+{
+ const phone=controller({getItem:()=>null,setItem:noop},true)
+ phone.begin();phone.g.stack.length=0
+ const frames=(n,t)=>{for(let i=0;i<n;i++)phone.watchFrame(t)}
+ frames(50,.05);frames(120,1/60);assert(!phone.autoLow)
+ phone.open('menu');frames(100,.06);assert(!phone.autoLow)
+ phone.open(null);frames(85,.05);assert(phone.autoLow)
+ assert.notEqual(phone.g.s.settings.gfx,'chunky')
+ phone.g.s.settings.gfx='sharp';phone.autoLow=false;frames(90,.05);assert(!phone.autoLow)
+}
+console.log('ok pinch, twist, cancellation and session picture fallback')

@@ -71,7 +71,7 @@ Cut boxes drop to a stub with a dark cap. Tall devices and locked doors (dynamic
 - `node tools/shots.mjs [outDir] [--quick]`: headless Chromium with SwiftShader WebGL2. Renders the flat, lobby, SOC, city by day and night, flats and clinic at all 8 headings on phone and desktop sizes, saves screenshots, fails on any page or shader error, and probes the pixels round the player with and without the player drawn (if they match, something hid the player on the GPU). Needs `playwright` and Chromium.
 - `node tools/serve.mjs` serves the game locally; `?dev` exposes `window.ui` and `drawNow()` for tools; `?season=winter|halloween|spring|none` overrides decorations.
 
-## Codex follow-up pass (one pass, complete)
+## Codex follow-up pass (ck-2)
 
 End by saying whether Claude needs another pass before sonus plays, and name the blocker if so.
 
@@ -82,6 +82,14 @@ End by saying whether Claude needs another pass before sonus plays, and name the
 5. **Map.** Show the camera's heading on the north-up map.
 6. **Story staging.** Dialog portraits are still 2D pixel art; either keep them (fine) or render 3D busts. Camera moves for story beats (turn to face a speaker) are welcome; never leave the player hidden.
 7. Bump `BUILD` in `sw.js` and `client/system.js`; put the release in the PR title (`ck-2`).
+
+### Implementation notes
+
+Outdoor geometry is grouped into 16-tile cells with bounds covering the actual triangles. The renderer skips cells outside the projected viewport. A zone object gets its own mesh key so loading another generated city with the same zone ID cannot display the old one.
+
+On touch devices, crisp pixels switches to big pixels for this session if frames slower than 26 fps account for over 80% of four seconds of play. Menus, activities and long interruptions reset the window. Two touches in the world control zoom and heading. Pad and HUD pointers keep their own actions.
+
+The map stays north-up with a gold camera arrow. Storefronts, doors, steps, apartment flooring, seasonal trim, citizen silhouettes, vehicles, headlights, SOC lights, flocks and rain use the 3D scene. Keep the existing dialog portraits and manual camera control. Skip the optional sun shadow pass to avoid an extra render on mobile.
 
 ## Open
 

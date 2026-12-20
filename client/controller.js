@@ -10,8 +10,22 @@ export function controller(storage,touch=false){
  catch{broken=saved;game=loadGame()}
  const ui={g:game,broken,page:broken?'recovery':saved?null:'intro',intro:0,buttons:[],keys:touch,touch,
   selected:new Set(),input:'',scroll:0,max:0,dir:2,time:0,held:new Set(),axes:[0,0],lastSave:0,history:[],hist:0}
+ // Only slow, uninterrupted gameplay on touch screens can trigger a fallback.
+ // Keep the player's saved picture choice for the next launch.
+ let elapsed=0,slow=0
+ ui.watchFrame=dt=>{
+  if(!ui.touch||ui.page||ui.g.stack.length||ui.autoLow||(ui.g.s.settings.gfx||'pixel')!=='pixel'||dt<=0||dt>.5){
+   elapsed=slow=0;return
+  }
+  elapsed+=dt
+  if(dt>1/26)slow+=dt
+  if(elapsed<4)return
+  if(slow>elapsed*.8){ui.autoLow=true;ui.notify('Slow frames · big pixels enabled for this session')}
+  elapsed=slow=0
+ }
  // the 3D camera: heading 0..7 (0 north, clockwise), kept with the save's settings
- ui.cam={heading:((game.s.settings.heading|0)%8+8)%8,yaw:null,zoom:game.s.settings.zoom||1}
+ const cameraFor=s=>({heading:((s.heading|0)%8+8)%8,yaw:null,zoom:Math.max(.6,Math.min(1.8,Number(s.zoom)||1))})
+ ui.cam=cameraFor(game.s.settings)
  ui.turn=d=>{ui.cam.heading=(ui.cam.heading+d+8)%8;ui.g.s.settings.heading=ui.cam.heading;if(!ui.g.s.settings.mute)audio.sfx.click?.()}
  ui.zoomBy=f=>{ui.cam.zoom=Math.max(.6,Math.min(1.8,Math.round((ui.cam.zoom||1)*f*100)/100));ui.g.s.settings.zoom=ui.cam.zoom}
  ui.wheel=d=>{if(!ui.page&&!top())ui.zoomBy(d>0?1/1.1:1.1);else ui.scrollBy(d)}
@@ -35,7 +49,7 @@ export function controller(storage,touch=false){
  ui.begin=()=>{ui.open(null);ui.save()}
  ui.replace=(g,reset)=>{
   try{storage.setItem(KEY,g.save())}catch{ui.notify('Storage unavailable. No changes made.');return}
-  ui.autoRide=ui.mount=ui.pickupJob=ui.flash=ui.callId=ui.busCall=null;ui.started=!reset;ui.target=ui.resume=ui.receipt=ui.reply=null;ui.g=g;ui.pending=null;ui.cam.zone=null;g.s.settings.heading??=ui.cam.heading;ui.axes=[0,0];ui.broken=null;ui.walk=null;ui.history=[];ui.hist=0;ui.intro=0;ui.message=''
+  ui.autoRide=ui.mount=ui.pickupJob=ui.flash=ui.callId=ui.busCall=null;ui.started=!reset;ui.target=ui.resume=ui.receipt=ui.reply=null;ui.g=g;ui.pending=null;ui.cam=cameraFor(g.s.settings);ui.autoLow=false;ui.axes=[0,0];ui.broken=null;ui.walk=null;ui.history=[];ui.hist=0;ui.intro=0;ui.message=''
   ui.open(reset?'intro':null)
  }
  ui.back=()=>{
