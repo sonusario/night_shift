@@ -146,6 +146,11 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
  // ---- interiors: walls, door frames, stairs -----------------------------------
  if(!out){
   const wallCol=pal.wall
+  // the direction from the walkable side of a stair tile into the stairwell
+  const stairAway=(x,y)=>{
+   for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){const c=at(x+dx,y+dy);if(c!==undefined&&!solid.has(c)&&!'DESUHL'.includes(c))return [-dx,-dy]}
+   return [0,-1]
+  }
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const ch=at(x,y),room=roomOf(x,y)
    if(masonry(x,y)){
@@ -171,10 +176,16 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
      cube(x+.26,.04,y+.45,x+.74,.06,y+.55,mint,{e:.8,ghost:true})
     }
     if(ch==='U'||ch==='S'){
+     // steps run away from the floor you walk in from: up stairs climb away from
+     // you, down stairs drop away from you (tallest at your feet)
+     const [ax,ay]=stairAway(x,y)
      for(let i=0;i<4;i++){
-      const top=.092*(ch==='U'?4-i:i+1),a=y+i*.24
-      cube(x+.08,0,a,x+.92,top,a+.24,ch==='U'?'#9db5cf':'#495b80',{ghost:true})
-      cube(x+.08,top,a+.2,x+.92,top+.018,a+.24,ch==='U'?mint:gold,{ghost:true,e:.5})
+      const top=.092*(ch==='U'?i+1:4-i),u=i*.24,a=ax?(ax>0?x+u:x+1-u-.24):x+.08,b=ay?(ay>0?y+u:y+1-u-.24):y+.08
+      const sx=ax?.24:.84,sz=ay?.24:.84
+      cube(a,0,b,a+sx,top,b+sz,ch==='U'?'#9db5cf':'#495b80',{ghost:true})
+      // the nosing: a lit strip on the edge you step onto
+      const nx=ax>0?a:ax<0?a+sx-.04:a,nz=ay>0?b:ay<0?b+sz-.04:b
+      cube(nx,top,nz,ax?nx+.04:nx+sx,top+.018,ay?nz+.04:nz+sz,ch==='U'?mint:gold,{ghost:true,e:.5})
      }
     }
     if(ch==='H')cube(x+.05,DOOR-.08,y+.3,x+.95,DOOR,y+.7,gold,{e:.8,mode:RAY|DOLL|DETAIL,fp:[x,y,x+1,y+1],H:WALL,ghost:true})

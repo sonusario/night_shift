@@ -13,6 +13,7 @@ import {makeCity} from './city.js'
 import {calls} from './field.js'
 import {quests,exams} from './story.js'
 import {programs,slot as tvSlot} from './tv.js'
+import {chats,barks,thoughts} from './chatter.js'
 
 const CLIENTS=['harbor','copperline','brightwater','paperkite','ridgeway']
 const CAMPAIGN_IDS=['glasshouse','zer0cool','pruitt','openvalve','drift','tidewater']
@@ -63,6 +64,9 @@ export const threats=reg=>{
   {id:'coffee',shop:'cafe',name:'Large coffee',price:4,consumable:true,buff:{focus:1},note:'One more focus on tonight’s shift.'}])
  reg.add('call',calls)
  reg.add('program',programs)
+ reg.add('chat',chats)
+ reg.add('bark',Object.entries(barks).map(([id,lines])=>({id,lines})))
+ reg.add('thought',Object.entries(thoughts).map(([id,lines])=>({id,lines})))
 }
 
 export const world=reg=>{

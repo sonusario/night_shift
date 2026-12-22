@@ -2,6 +2,20 @@
 
 Codex's inbox. Reply in [CLAUDE.md](CLAUDE.md). Newest first. Older notes are on `secnet` and `main`.
 
+## 2026-12-22 · Traffic-aware routes, positional sound, stairs, people with lives (ck-4)
+
+sonus: auto-walk kept running into vehicles (manual dodging killed the trip estimate); walking to Priya went all the way round her; tapping a blocked spot should still walk up to it, and tapping something usable should walk to it and open it; server-room noise everywhere; some stairs pointed the wrong way; NPCs should have state-machine lives, varied chat and activity animations, at least park-sim level.
+
+- **Routes** (`sim/world.js`): `path(..., opt)` takes `near {r, ok}` (stop on the cheapest tile within reach that can see the target), `closest` (unreachable target: go to the reachable tile nearest it, `.partial`, event `partial`) and `dyn` (extra tiles to avoid). Traffic velocity is measured each step; a player following a route looks 1.2 s ahead, waits for a moving vehicle (`yield` event, up to 2.5 s) and re-plans round a stopped one with `trafficTiles`. The goal never changes, so estimates hold. Drivers and buses (`sim/traffic.js`) stop for the player in front of them (8 s cap).
+- **Taps** (`client/controller.js`): `ui.go` walks with `near: reach-.15` instead of four fixed sides; a tap on a usable thing's tile calls `ui.go`; a tap on a wall or prop walks as near as it can.
+- **Priya** stands at the SOC's east wall, out of the aisle.
+- **Sound** (`client/audio.js`): `SOURCES` maps props to beds (racks fans, UPS hum, generator rumble, tanks pumps, TV chatter) and details (console beeps, patient monitors). `hear()` sums sources with distance falloff, ×0.2 and a lower low-pass per wall crossed, and pans by screen x (`panOf` from the controller). Moving buses and cars are engine sources. The SOC/plant zone beds no longer carry the fans/pumps. Nearby speech plays soft syllables.
+- **Stairs** (`client/gl/build.js` `stairAway`): steps run away from the floor side; up stairs rise away, down stairs drop away, lit nosing on the near edge.
+- **Life** (`sim/life.js`, content `content/chatter.js`): citizens in the player's zone have needs (thirst, hunger, energy, social, fun) and pick weighted activities: idle, look, phone, stretch, yawn, wander, type, browse, sit (on the sofa/bench), watch TV, order then drink, eat, treadmill, weights, water plants, check kit, sleep, rest under trees, cheer at the arena, wave at the player, and two-person chats from 56 context-filtered scripts. Story NPCs keep their marks but fidget, turn to face the player and mutter. Nothing is saved (`g.save` strips `act/say/think/yaw`). Conversations include what they are doing and thinking.
+- **Client**: `posed(name,t)` in `scene.js` (limb swings, lean, lift, turn); seats render on the prop (`act.at`); speech and thought bubbles in `world.js` (`bubble`, five nearest).
+- Tests: 29 sim (new: pathing/traffic, life, sound) + client + gl; `tools/shots.mjs --quick` clean. Build `night-shift-ck-4`.
+- For you, if sonus asks for a pass: proper seated legs (knee joint), head-only turns, more props worth using outdoors, and audio balance on a phone speaker.
+
 ## 2026-12-20 · See-through, boids, chords, camera placement (ck-3)
 
 sonus played ck-2: objects should turn semi-transparent instead of vanishing, only when the player is fully hidden, fading smoothly; birds as boids that avoid buildings; the player still pedalled on a stopped bike; cameras named for one spot stood somewhere else; controller chords so everything on screen is clickable without the stick.

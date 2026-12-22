@@ -6,6 +6,7 @@ import {schedule,recall,typedMatch,distractors,pickCards,givesAway,maskAnswer} f
 import {rng} from './sim/core.js'
 import {packs} from './content/index.js'
 import {bot} from './tests/bot.mjs'
+import {hear,wallsBetween} from './client/audio.js'
 
 let n=0
 const test=(name,fn)=>{fn();n++;console.log('ok',name)}
@@ -363,6 +364,80 @@ test('home: the flat until you buy the house, then the house; TV shows ask their
  g.do({t:'use',id:tv[0]});const a=g.stack.at(-1);assert.equal(a.kind,'dialog');assert(a.name&&a.lines.length)
  while(g.stack.at(-1)?.kind==='dialog')g.do({t:'next'})
  assert.equal(g.stack.at(-1)?.kind,'ask','first watch asks the card')
+})
+
+test('pathing: blocked taps walk as near as they can, walking up to someone stops in reach, traffic is waited for or walked round',()=>{
+ const g=game(),p=g.ent('player'),W=g.world
+ const put=(z,x,y)=>{p.pos={z,x,y};delete p.path;delete p.goal;delete p.walk}
+ // a tap on a wall: walk to the open tile nearest it instead of refusing
+ put('lantern',3.5,7.5)
+ const ev=[];g.on('blocked',e=>ev.push(e));g.on('partial',e=>ev.push(e))
+ assert(g.do({t:'walkTo',x:6.5,y:11.5}),'blocked tap gave no route')
+ for(let i=0;i<200&&p.goal;i++)g.step(.05)
+ assert(Math.hypot(p.pos.x-6.5,p.pos.y-10.5)<.6,'did not stop beside the wall: '+p.pos.x+','+p.pos.y)
+ assert(ev.some(e=>e.type==='partial')&&!ev.some(e=>e.type==='blocked'))
+ // walking up to Priya from the SOC door: straight there, stopping within reach where she can be seen
+ g.s.flags['badge:lantern']=g.s.flags['badge:soc']=true;g.emit('flag',{});g.flush()
+ const pr=g.ent('npc:priya');assert.equal(pr.pos.z,'lantern-2');put('lantern-2',10.5,4.5)
+ assert(g.do({t:'walkTo',z:pr.pos.z,x:pr.pos.x,y:pr.pos.y,near:g.reg.rule('reach')-.15}))
+ let walked=0,last={...p.pos}
+ for(let i=0;i<200&&p.goal;i++){g.step(.05);walked+=Math.hypot(p.pos.x-last.x,p.pos.y-last.y);last={...p.pos}}
+ assert(Math.hypot(p.pos.x-pr.pos.x,p.pos.y-pr.pos.y)<=g.reg.rule('reach'),'out of reach of Priya')
+ assert(walked<Math.hypot(pr.pos.x-10.5,pr.pos.y-4.5)+1.2,'walked round Priya: '+walked.toFixed(2))
+ assert(g.do({t:'use',id:'npc:priya'}));g.do({t:'close'})
+ // a bus parked across a straight road walk: no manual help, same goal, arrives
+ const h=game(),q=h.ent('player'),map=h.world.zone('city').def.map
+ for(const id in h.s.e)if(/^(veh|cit|car):/.test(id))delete h.s.e[id]
+ let row=null;for(let y=2;y<map.length-2&&!row;y++){const i=map[y].indexOf('==========');if(i>=0&&map[y+1].slice(i,i+10)==='=========='&&map[y-1].slice(i,i+10).match(/^[+,.:]+$/))row={x:i,y}}
+ assert(row,'no straight road')
+ h.s.e['veh:test']={pos:{z:'city',x:row.x+5.5,y:row.y+.5},veh:'bus',dir:[1,0],wait:1e9,next:0}
+ q.pos={z:'city',x:row.x+1.5,y:row.y+.5};delete q.path
+ const goal={z:'city',x:row.x+9.5,y:row.y+.5}
+ assert(h.do({t:'walkTo',...goal}))
+ for(let i=0;i<400&&q.goal;i++)h.step(.05)
+ assert(!q.goal&&Math.hypot(q.pos.x-goal.x,q.pos.y-goal.y)<.6,'stuck behind the bus at '+q.pos.x.toFixed(1)+','+q.pos.y.toFixed(1))
+ // a moving car crossing ahead is waited for, not walked into
+ const k=game(),r=k.ent('player');for(const id in k.s.e)if(/^(veh|cit|car):/.test(id))delete k.s.e[id]
+ const yields=[];k.on('yield',e=>yields.push(e))
+ r.pos={z:'city',x:row.x+1.5,y:row.y+1.5}
+ k.s.e['veh:cross']={pos:{z:'city',x:row.x+6.5,y:row.y-13},veh:'bus',dir:[0,1],wait:0,next:0,path:[[row.x+6.5,row.y+16]]}
+ assert(k.do({t:'walkTo',z:'city',x:row.x+9.5,y:row.y+1.5}))
+ let hit=false;for(let i=0;i<400&&r.goal;i++){k.step(.05);const b=k.s.e['veh:cross'];if(b&&Math.hypot(b.pos.x-r.pos.x,b.pos.y-r.pos.y)<.7)hit=true}
+ assert(!r.goal,'never arrived');assert(!hit,'walked into a moving bus');assert(yields.length,'did not wait for the bus')
+})
+
+test('life: people pick activities, sit, chat in turns, greet you, and none of it is saved',()=>{
+ const run=()=>{
+  const g=game(),p=g.ent('player'),W=g.world
+  const counts={};for(const [,e] of g.q('cit','pos'))if(e.pos.z!=='city')counts[e.pos.z]=(counts[e.pos.z]||0)+1
+  const zid=Object.entries(counts).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1))[0][0],z=W.zone(zid)
+  let start=null;for(let y=1;y<z.h&&!start;y++)for(let x=1;x<z.w&&!start;x++)if(!z.block(x,y)&&!z.pmap.has(y*z.w+x))start={x:x+.5,y:y+.5}
+  p.pos={z:zid,...start}
+  const kinds=new Set(),chats=[],seen=new Set()
+  for(let i=0;i<20*90;i++){g.step(.05)
+   for(const [id,e] of g.q('cit','pos')){if(e.pos.z!==zid)continue;if(e.act)kinds.add(e.act.kind)
+    if(e.say&&!seen.has(id+e.say.text)){seen.add(id+e.say.text);if(e.act?.kind==='chat')chats.push(id)}}}
+  return {g,kinds,chats,zid}
+ }
+ const a=run(),b=run()
+ assert(a.kinds.size>=5,'too few activities: '+[...a.kinds])
+ assert(a.chats.length>=2&&new Set(a.chats).size>=2,'no two-sided chat')
+ assert.deepEqual([...a.kinds],[...b.kinds],'life is not deterministic for a seed')
+ const save=JSON.parse(a.g.save());for(const e of Object.values(save.e))assert(!e.act&&!e.say&&!e.needs,'life state saved')
+ // story people stay on their marks
+ const g=game(),pr=g.ent('npc:priya'),at={...pr.pos};g.ent('player').pos={z:pr.pos.z,x:10.5,y:4.5}
+ for(let i=0;i<600;i++)g.step(.05)
+ assert.deepEqual(pr.pos,at);assert(pr.act?.pose)
+})
+
+test('sound: server racks fall off with distance and are muffled by walls',()=>{
+ const g=game(),z=g.reg.get('zone','lantern-2')
+ const racks=z.props.filter(p=>p.kind==='rack').map(p=>({x:p.x+.5,y:p.y+.5,bed:'fans',level:.34}))
+ const inside=hear(z,4.5,3.5,racks).fans,soc=hear(z,11.5,3.5,racks).fans,hall=hear(z,4.5,8.5,racks).fans
+ assert(inside.level>soc.level*3,'server room not much louder than the SOC')
+ assert(inside.cut>soc.cut*3,'walls do not muffle the racks');assert(!hall||hall.level<soc.level,'racks heard down the hall')
+ assert.equal(wallsBetween(z,4.5,3.5,11.5,3.5),1)
+ assert(!hear(z,4.5,3.5,racks).fans.detail)
 })
 
 test('legacy save: lantern.v2 study progress carries over by card order',()=>{

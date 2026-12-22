@@ -53,13 +53,17 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
  const hidden=(x,y)=>(z.rooms||[]).some((r,i)=>(closed>>i&1)&&x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h)
  // emit a part list under a base matrix; walk swings limbs
  // clamp: a cut device or door drops to the same stub as the walls; al: fade alpha
- function emit(parts,base,swing=0,e0=0,clamp=Infinity,al=1){
+ // pose: {arms:[left,right],legs:[left,right]} extra swing (radians, + raises forward)
+ function emit(parts,base,swing=0,e0=0,clamp=Infinity,al=1,pose=null){
   for(const q of parts){
    let [x0,y0,z0,x1,y1,z1,c,o]=q
    if(y0>=clamp)continue
    y1=Math.min(y1,clamp)
    let M=mul(T(x0,y0,z0),[x1-x0,0,0,0,0,y1-y0,0,0,0,0,z1-z0,0,0,0,0,1])
-   if(o?.swing&&swing){const [a,b,cc]=o.pivot;M=mul(mul(T(a,b,cc),mul(Rz(o.swing*swing),T(-a,-b,-cc))),M)}
+   if(o?.swing){
+    const extra=pose?(o.pivot[1]>.6?pose.arms:pose.legs)[(z0+z1)/2<0?0:1]:0,ang=o.swing*swing+extra
+    if(ang){const [a,b,cc]=o.pivot;M=mul(mul(T(a,b,cc),mul(Rz(ang),T(-a,-b,-cc))),M)}
+   }
    M=mul(base,M)
    const k=col(c)
    inst.push(...M,k[0],k[1],k[2],Math.max(e0,o?.e||0),al)
@@ -126,7 +130,18 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
   const me=e.id==='player',walking=me?moving:!!(e.path&&e.path.length)
   const riding=me&&out?v.ride:null
   if(riding==='car'){headlights(x,y,face,.62);emit(car(2,dark),place(x,y,face));shadow(x,y,.75,.32);continue}
-  const yaw=me?face:e.path?.length?Math.atan2(e.path[0][1]-y,e.path[0][0]-x):((e.face??2)*Math.PI/4)
+  let yaw=me?face:e.path?.length?Math.atan2(e.path[0][1]-y,e.path[0][0]-x):e.yaw??((e.face??2)*Math.PI/4)
+  // what they are doing (sim/life.js): a pose, sometimes a seat on a prop
+  const act=!me&&!walking?e.act:null
+  if(act?.pose&&act.pose!=='walk'){
+   const ps=posed(act.pose,time+hashId(e.id)*9),at=act.at,sx=(at?at.x:x)+Math.cos(yaw)*(ps.fwd||0),sy=(at?at.y:y)+Math.sin(yaw)*(ps.fwd||0)
+   yaw+=ps.turn||0
+   let base=place(sx,sy,yaw,ps.lift||0)
+   if(ps.lean)base=mul(base,Rz(-ps.lean))
+   emit(person(e.npc||e.look,e.role),base,0,0,Infinity,1,ps)
+   shadow(sx,sy,act.pose==='sleep'?.5:.32)
+   continue
+  }
   const cycle=me?riding==='bike':e.bike&&walking&&out
   // the player's legs and pedals follow the ground covered, so they stop when the
   // player stops (moving may be a 0..1 amount that eases limbs back to rest)
@@ -176,3 +191,31 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
  return {lights,inst:new Float32Array(inst),count:inst.length/INST,decals:new Float32Array(decals),decalCount:decals.length/8,closed}
 }
 export {CARS}
+// Activity poses: extra limb swing (arms/legs [left,right], + is forward and up),
+// a body lean (+ forward), lift off the floor, a turn of the whole body, a shift forward.
+const S=Math.sin
+export function posed(name,t){
+ switch(name){
+  case 'wave':return {arms:[0,2.8+S(t*9)*.35],legs:[0,0]}
+  case 'look':return {arms:[.05,.05],legs:[0,0],turn:S(t*.9)*.6}
+  case 'phone':return {arms:[.3,2.3],legs:[0,0],lean:.08}
+  case 'drink':return {arms:[.1,1.3+.9*Math.max(0,S(t*1.4))],legs:[0,0]}
+  case 'eat':return {arms:[1+.5*Math.max(0,S(t*2.2)),1+.5*Math.max(0,S(t*2.2+3.1))],legs:[0,0],lean:.1}
+  case 'stretch':return {arms:[3.05,3.05],legs:[0,0],lift:.03}
+  case 'yawn':return {arms:[.1,2.5],legs:[0,0],lean:-.08}
+  case 'type':return {arms:[1.35+S(t*14)*.12,1.35+S(t*14+1.7)*.12],legs:[0,0],lean:.12}
+  case 'browse':return {arms:[.2,1.9+S(t*.8)*.3],legs:[0,0],turn:S(t*.4)*.25}
+  case 'sit':return {arms:[.5,.5],legs:[1.5,1.5]}
+  case 'watch':return {arms:[.35,.35],legs:[0,0],lean:-.04}
+  case 'order':return {arms:[.1,1.2+S(t*3)*.15],legs:[0,0]}
+  case 'run':return {arms:[-S(t*12)*.8,S(t*12)*.8],legs:[S(t*12)*.9,-S(t*12)*.9],lift:.18+Math.abs(S(t*12))*.04,lean:.1}
+  case 'lift':{const k=2.5*(.5+.5*S(t*2.4));return {arms:[.4+k,.4+k],legs:[0,0]}}
+  case 'water':return {arms:[.2,1.1],legs:[0,0],lean:.25}
+  case 'check':return {arms:[.2,1.5+S(t*1.1)*.2],legs:[0,0],lean:.1}
+  case 'sleep':return {arms:[0,0],legs:[0,0],lean:-Math.PI/2,lift:.48,fwd:.45}
+  case 'cheer':return {arms:[2.9+S(t*8)*.25,2.9+S(t*8+1)*.25],legs:[0,0],lift:Math.abs(S(t*8))*.08}
+  case 'talk':return {arms:[.2,.9+S(t*3.1)*.35],legs:[0,0]}
+  case 'listen':return {arms:[.1,.1],legs:[0,0],lean:S(t*1.7)*.04}
+  default:return {arms:[.05,.05],legs:[0,0]}
+ }
+}

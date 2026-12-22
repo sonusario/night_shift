@@ -15,8 +15,12 @@ export function traffic(g,W){
  g.system('traffic',dt=>{
   if(g.stack.length)return
   const list=stops(),speed=R('busSpeed')*R('dayMinPerSec')
+  const P=g.ent('player')?.pos
   for(const [,b] of g.q('veh','pos')){
    if(b.wait>0){b.wait-=dt;continue}
+   // stop for the player standing in front of the bus (and creep on after a long wait)
+   if(P?.z===b.pos.z){const rx=P.x-b.pos.x,ry=P.y-b.pos.y,ahead=rx*b.dir[0]+ry*b.dir[1],side=Math.abs(rx*b.dir[1]-ry*b.dir[0])
+    if(Math.hypot(rx,ry)<2.4&&ahead>-.3&&side<1.2){if((b.hold=(b.hold||0)+dt)<8)continue}else b.hold=0}
    if(!b.path){
     const r=list[b.next]?.road;if(!r){b.next=0;continue}
     b.path=W.path('city',b.pos.x,b.pos.y,r.x+.5,r.y+.5,true,false,'car')

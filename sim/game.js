@@ -18,6 +18,7 @@ import {travel} from './travel.js'
 import {field} from './field.js'
 import {debug} from './debug.js'
 import {traffic} from './traffic.js'
+import {life} from './life.js'
 
 export const SAVE_VERSION=3
 
@@ -41,6 +42,7 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  g.travel=TR
  P.spawn()
  traffic(g,W).spawn()
+ const L=life(g,W);g.life=L
  // home: your flat, or the house once you have bought it
  g.home=()=>{const place=W.homePlace();return {place,zone:place==='myhouse'?'myhouse':'home'}}
  // An expired day badge must not strand the player behind a staff gate.
@@ -114,7 +116,7 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
   if(kind==='console')openTerminal()
   else if(kind==='study')study()
   else if(kind==='shop')push({kind:'shop',pause:true,ref:ev.shop||ev.ref,items:shopItems(ev.shop||ev.ref)})
-  else if(kind==='chat'){const t=P.talk(ev.ref);ui.dialog({who:'cit',...t})}
+  else if(kind==='chat'){const t=P.talk(ev.ref),now=L.doing(ev.ref);if(now?.length)t.lines=[t.lines[0],...now].slice(0,3);ui.dialog({who:'cit',...t})}
   else if(kind==='call')F.meet(ev.ref)
   else if(kind==='machine')F.machine(ev.ref)
   else if(kind==='bed')sleep()
@@ -266,7 +268,7 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
    home:g.home(),owned:s.owned,tv:program(),nearest:W.nearest(z,p.pos.x,p.pos.y),ending:s.flags.ending||null,access:need=>W.access(need)}
  }
  // citizens and waiting people are rebuilt from the seed and clock, so they are not saved
- g.save=()=>{const e={};for(const id in s.e)if(!/^(cit|fx|veh|car):/.test(id))e[id]=s.e[id];return JSON.stringify({...s,e})}
+ g.save=()=>{const e={};for(const id in s.e)if(!/^(cit|fx|veh|car):/.test(id)){const o=s.e[id];if(o.act||o.say||o.yaw!=null){const {act,say,think,yaw,...rest}=o;e[id]=rest}else e[id]=o}return JSON.stringify({...s,e})}
  Object.assign(g,{ui,world:W,net:N,term:T,quests:Q,people:P,mastery:o=>mastery(g,o)})
  debug(g,{N,Q,sync,people:P,W,T})
  for(const t of ['flag','questDone'])g.on(t,()=>sync(g))
