@@ -4,7 +4,7 @@
 //  2. music: a calm day pad, and at night a pulse whose intensity follows the open queue
 //  3. effects from game events and the player's own input (steps, doors, badges, UI, typing, voices)
 // Mechanics never call this; the client feeds it events and the view each frame.
-let A,master,bus={},beds={},music,last={},noiseBuf
+let A,master,bus={},beds={},spots={},music,last={},noiseBuf
 const now=()=>A.currentTime
 export const defaults={amb:50,mus:50,sfx:75}
 const levels={amb:.55,mus:.46,sfx:.78}
@@ -75,7 +75,60 @@ const BEDS={
  fans:o=>{const n=noise(),f=filt('bandpass',900,1.2),f2=filt('lowpass',1250);n.connect(f2);f2.connect(o);n.connect(f);f.connect(o)},
  murmur:o=>{const n=noise(),f=filt('bandpass',420,2),l=A.createOscillator(),lg=gain(.4),g2=gain(.6);l.frequency.value=.7;l.connect(lg);lg.connect(g2.gain);l.start();n.connect(f);f.connect(g2);g2.connect(o)},
  pumps:o=>{const s=A.createOscillator(),f=filt('lowpass',160),l=A.createOscillator(),lg=gain(.25),g2=gain(.5);s.type='sawtooth';s.frequency.value=46;l.frequency.value=1.1;l.connect(lg);lg.connect(g2.gain);s.connect(f);f.connect(g2);g2.connect(o);s.start();l.start()},
- hush:o=>{const n=noise(),f=filt('lowpass',140);n.connect(f);f.connect(o)}
+ hush:o=>{const n=noise(),f=filt('lowpass',140);n.connect(f);f.connect(o)},
+ // sources that belong to one thing in the room (see SOURCES)
+ hum:o=>{for(const [f,v] of [[120,.05],[240,.02],[360,.008]]){const h=A.createOscillator(),g=gain(v);h.frequency.value=f;h.connect(g);g.connect(o);h.start()}},
+ rumble:o=>{const s=A.createOscillator(),f=filt('lowpass',120),l=A.createOscillator(),lg=gain(.2),g2=gain(.55);s.type='sawtooth';s.frequency.value=31;l.frequency.value=4.3;l.connect(lg);lg.connect(g2.gain);s.connect(f);f.connect(g2);g2.connect(o);s.start();l.start();const n=noise(),nf=filt('lowpass',260);n.connect(nf);nf.connect(o)},
+ tv:o=>{const n=noise(),f=filt('bandpass',780,1.6),l=A.createOscillator(),lg=gain(.45),g2=gain(.55),l2=A.createOscillator(),l2g=gain(300);l.frequency.value=3.1;l.connect(lg);lg.connect(g2.gain);l2.frequency.value=.9;l2.connect(l2g);l2g.connect(f.frequency);l.start();l2.start();n.connect(f);f.connect(g2);g2.connect(o)},
+ engine:o=>{const n=noise(),f=filt('lowpass',320),s=A.createOscillator(),sg=gain(.03);s.type='sawtooth';s.frequency.value=38;s.connect(sg);sg.connect(o);s.start();n.connect(f);f.connect(o)}
+}
+// Sound that comes from something in the room: server racks, UPS cabinets,
+// generators, tanks, TVs, and traffic outside. Each kind is one bed whose level
+// is the sum over its sources, each falling off with distance and with every
+// wall between it and you (walls also muffle it), panned to where it is on screen.
+const SOURCES={rack:{bed:'fans',level:.34},ups:{bed:'hum',level:.4},generator:{bed:'rumble',level:.42},tank:{bed:'pumps',level:.3},tv:{bed:'tv',level:.26},
+ console:{detail:'beepSoft',level:1},screen:{detail:'beepSoft',level:.6},med:{detail:'monitor',level:1}}
+const zoneSources=new WeakMap(),propSets=new WeakMap()
+function sourcesOf(z){
+ let list=zoneSources.get(z)
+ if(!list){list=(z.props||[]).filter(p=>SOURCES[p.kind]).map(p=>({x:p.x+.5,y:p.y+.5,...SOURCES[p.kind]}));zoneSources.set(z,list)}
+ return list
+}
+// walls (not furniture) crossed by the straight line from a to b
+export function wallsBetween(z,ax,ay,bx,by){
+ let props=propSets.get(z);if(!props){props=new Set((z.props||[]).map(p=>p.x+','+p.y));propSets.set(z,props)}
+ const solid=z.solid??'#'
+ const n=Math.ceil(Math.hypot(bx-ax,by-ay)/.2),seen=new Set(),sx=Math.floor(bx),sy=Math.floor(by)
+ let walls=0
+ for(let i=1;i<n;i++){
+  const x=Math.floor(ax+(bx-ax)*i/n),y=Math.floor(ay+(by-ay)*i/n),k=x+','+y
+  if(seen.has(k)||x===sx&&y===sy)continue;seen.add(k)
+  const ch=z.map[y]?.[x]
+  if(ch&&(solid.includes(ch)||ch==='L')&&!props.has(k))walls++
+ }
+ return walls
+}
+// What you hear from a list of sources at (x,y): per bed or detail, a level,
+// a low-pass cutoff (muffling) and a pan. Pure, so Node can test it.
+export function hear(z,x,y,sources,panOf=null){
+ const out={}
+ for(const s of sources){
+  const d=Math.hypot(s.x-x,s.y-y);if(d>18)continue
+  const w=wallsBetween(z,x,y,s.x,s.y),occ=Math.pow(.2,w),c=s.level/(1+(d/2.2)**2)*occ
+  if(c<.002)continue
+  const id=s.bed||s.detail,o=out[id]||(out[id]={sum:0,pan:0,cut:0,near:Infinity,detail:!s.bed})
+  o.sum+=c;o.pan+=c*(panOf?panOf(s.x,s.y):Math.max(-1,Math.min(1,(s.x-x)/4)));o.cut+=c*Math.max(320,9000*Math.pow(.18,w));o.near=Math.min(o.near,d)
+ }
+ for(const o of Object.values(out)){o.pan/=o.sum;o.cut/=o.sum;o.level=o.detail?Math.min(1,o.sum):1-Math.exp(-o.sum*1.1)}
+ return out
+}
+// a positional chain: source → level → low-pass → pan → ambience bus
+function spot(id,make){
+ if(spots[id])return spots[id]
+ const out=gain(),lp=filt('lowpass',9000),pan=A.createStereoPanner?A.createStereoPanner():null
+ out.connect(lp);if(pan){lp.connect(pan);pan.connect(bus.amb)}else lp.connect(bus.amb)
+ if(make)make(out)
+ return spots[id]={out,lp,pan}
 }
 // what each place sounds like: bed levels, plus a detail generator
 const PLACES={
@@ -83,14 +136,14 @@ const PLACES={
  netcafe:{beds:{fans:.28,murmur:.22},detail:()=>['keys']},
  library:{beds:{hush:.35},detail:()=>['page']},
  warehouse:{beds:{wind:.12,hvac:.28},detail:()=>['clank']},
- city:{beds:{traffic:.5,wind:.15},detail:(day)=>day?['bird','car']:['cricket','car']},
- yard:{beds:{wind:.45,pumps:.25},detail:day=>day?['bird']:['cricket']},
+ city:{beds:{traffic:.3,wind:.15},detail:(day)=>day?['bird','car']:['cricket','car']},
+ yard:{beds:{wind:.45,pumps:.08},detail:day=>day?['bird']:['cricket']},
  home:{beds:{hush:.35,traffic:.08},detail:()=>['clock']},
  office:{beds:{hvac:.5},detail:()=>['keys']},
- soc:{beds:{hvac:.35,fans:.45},detail:()=>['keys','beepSoft']},
+ soc:{beds:{hvac:.3},detail:()=>['keys']},
  harbor:{beds:{hvac:.4},detail:()=>['monitor']},
  copperline:{beds:{hvac:.3,murmur:.25},detail:()=>['keys']},
- brightwater:{beds:{pumps:.5,hvac:.2},detail:()=>['clank']},
+ brightwater:{beds:{pumps:.12,hvac:.2},detail:()=>['clank']},
  paperkite:{beds:{hvac:.35,murmur:.15},detail:()=>['keys']},
  ridgeway:{beds:{hush:.4},detail:()=>['clock','page']},
  testing:{beds:{hush:.5},detail:()=>['clock']}
@@ -107,13 +160,32 @@ const DETAILS={
   }else g.connect(bus.amb)
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+1.2);g.gain.linearRampToValueAtTime(0,t+2.6);f.frequency.setValueAtTime(200,t);f.frequency.linearRampToValueAtTime(700,t+1.2);f.frequency.linearRampToValueAtTime(220,t+2.6);n.start(t);n.stop(t+2.7)},
  keys:()=>{for(let i=0;i<3+Math.random()*8;i++)burst(.02,{f:3500,vol:.035,at:i*(.07+Math.random()*.08),to:bus.amb})},
- beepSoft:()=>tone(1320,.08,{vol:.02,to:bus.amb}),
- monitor:()=>tone(980,.12,{vol:.03,to:bus.amb}),
+ beepSoft:(to=bus.amb)=>tone(1320,.08,{vol:.02,to}),
+ monitor:(to=bus.amb)=>tone(980,.12,{vol:.03,to}),
  clank:()=>{tone(180,.4,{type:'triangle',vol:.05,to:bus.amb});burst(.15,{f:1200,vol:.05,to:bus.amb})},
  clock:()=>burst(.015,{f:5000,vol:.03,to:bus.amb}),
  page:()=>burst(.25,{f:2500,q:.5,vol:.03,to:bus.amb})
 }
 const PERIOD={bird:4,cricket:1.3,car:9,keys:5,beepSoft:7,monitor:2.2,clank:6,clock:1,page:12}
+let heard={}
+// positional beds and details for this frame
+function sources(view,panOf){
+ const z=view.zone,p=view.player.pos,list=[...sourcesOf(z)]
+ if(z.outdoor)for(const e of view.ents)if(e.veh||e.cit&&e.driving)list.push({x:e.pos.x,y:e.pos.y,bed:'engine',level:e.veh?.5:.3})
+ heard=hear(z,p.x,p.y,list,panOf)
+ for(const id of new Set([...Object.keys(spots),...Object.keys(heard)])){
+  const h=heard[id],s=spot(id,BEDS[id]&&!h?.detail?o=>BEDS[id](o):null)
+  if(h?.detail){fade(s.out,h.level*1,.25);continue}
+  fade(s.out,h?h.level*(SOURCE_BED[id]||.4):0,.25)
+  if(h){s.lp.frequency.setTargetAtTime(h.cut,now(),.25);s.pan?.pan.setTargetAtTime(Math.max(-.85,Math.min(.85,h.pan)),now(),.25)}
+ }
+ // sporadic positional details (console beeps, patient monitors)
+ for(const [id,h] of Object.entries(heard))if(h.detail&&DETAILS[id]){
+  const k='spot:'+id;last[k]=(last[k]??Math.random()*PERIOD[id])-(view.dt||0)
+  if(last[k]<=0){DETAILS[id](spots[id].out);last[k]=PERIOD[id]*(.5+Math.random())}
+ }
+}
+const SOURCE_BED={fans:.55,hum:.9,rumble:.9,pumps:.9,tv:.9,engine:.9}
 
 // ---- 2. music ------------------------------------------------------------------------------
 // Day: slow suspended chords. Night shift: a minor pulse, faster and brighter as the queue fills.
@@ -194,7 +266,7 @@ export function event(e,ctx={}){
 }
 
 // Called every frame with the current view: ambience, music, footsteps and dialog voices.
-export function frame(view,{dt,moving,settings,activity}){
+export function frame(view,{dt,moving,settings,activity,panOf=null}){
  if(!A)return
  mix(settings)
  if(settings.mute)return
@@ -205,11 +277,24 @@ export function frame(view,{dt,moving,settings,activity}){
   if(want&&!beds[id])bed(id,BEDS[id])
   if(beds[id])fade(beds[id].out,want,.45)
  }
+ sources({...view,dt},panOf)
  // sporadic details
  for(const d of place.detail(day)){last[d]=(last[d]??Math.random()*PERIOD[d])-dt;if(last[d]<=0){DETAILS[d]();last[d]=PERIOD[d]*(.5+Math.random())}}
  musicTick(view,dt)
  // footsteps
  if(moving&&!activity&&!(z.outdoor&&view.ride)){last.step=(last.step??0)-dt;if(last.step<=0){sfx.step(z.outdoor);last.step=.27}}
+ // people talking nearby: a soft murmur of syllables, quieter with distance and walls
+ const P=view.player.pos,said=last.said||(last.said=new Map())
+ for(const e of view.ents||[])if(e.say&&(e.cit||e.npc)){
+  if(said.get(e.id)===e.say.text)continue
+  said.set(e.id,e.say.text)
+  const d=Math.hypot(e.pos.x-P.x,e.pos.y-P.y);if(d>8||activity)continue
+  const k=Math.pow(.2,wallsBetween(z,P.x,P.y,e.pos.x,e.pos.y))/(1+(d/2.5)**2)
+  let h=0;for(const ch of e.id)h=(h*31+ch.charCodeAt(0))>>>0
+  const base=170+(h%9)*22,n=Math.min(6,2+Math.floor(e.say.text.length/12))
+  for(let i=0;i<n;i++)tone(base*(1+((h>>i)&3)*.06),.09,{type:'triangle',vol:.022*k,at:i*.12,to:bus.amb,attack:.015})
+ }
+ if(said.size>200)said.clear()
  // a short voice when a new dialog line appears
  const line=activity?.kind==='dialog'?activity.who+activity.i:null
  if(line&&line!==last.line)voice(activity.who)

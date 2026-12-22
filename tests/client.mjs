@@ -51,6 +51,8 @@ function arrive(){
 sizes();tap('begin');pad(0);assert.equal(ui.page,null)
 assert(files.has(KEY))
 ui.key('m');sizes();tap('back')
+// Backspace backs out too (Esc also leaves full screen)
+ui.key('m');frame();assert.equal(ui.page,'map');ui.key('Backspace');frame();assert.equal(ui.page,null)
 tap('objective');arrive()
 assert.equal(activity()?.who,'priya');sizes()
 tap('next');sizes()

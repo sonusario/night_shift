@@ -79,23 +79,31 @@ export function world(g){
   return costs[key]=c
  }
  const modeFor=(zid,mode)=>zone(zid).def.outdoor?mode||'walk':null
- function path(zid,fx,fy,tx,ty,open=false,people=!open,mode=null){
-  const z=zone(zid),w=z.w,sx=Math.floor(fx),sy=Math.floor(fy),ex=Math.floor(tx),ey=Math.floor(ty)
-  if(z.block(ex,ey,open))return null
+ // opt.near {r, ok(x,y)}: stop on the cheapest tile within r of the target (and ok);
+ // opt.closest: if the target can't be reached, go to the reachable tile nearest it
+ // (the answer carries .partial); opt.dyn: extra tiles to avoid this time (traffic).
+ function path(zid,fx,fy,tx,ty,open=false,people=!open,mode=null,opt={}){
+  const z=zone(zid),w=z.w,sx=Math.floor(fx),sy=Math.floor(fy),ex=Math.floor(tx),ey=Math.floor(ty),near=opt.near
+  if(z.block(ex,ey,open)&&!near&&!opt.closest)return null
   const md=modeFor(zid,mode),cost=md?costOf(zid,md):null
-  const mk=!people&&open?seedKey+zid+'|'+md+'|'+sx+'|'+sy+'|'+ex+'|'+ey:null
+  const mk=!people&&open&&!near&&!opt.closest&&!opt.dyn?seedKey+zid+'|'+md+'|'+sx+'|'+sy+'|'+ex+'|'+ey:null
   if(mk&&memo.has(mk)){const p=memo.get(mk);return p&&p.map(q=>[...q])}
-  const ppl=people?npcTiles(zid):new Set(),start=sy*w+sx,end=ey*w+ex,N=w*z.h
+  const ppl=people?npcTiles(zid):new Set(),start=sy*w+sx,N=w*z.h
+  if(opt.dyn)for(const t of opt.dyn)if(t!==start)ppl.add(t)
+  // with `near` there is no single end tile: a tile is the end when it is close enough
+  const end=near||z.block(ex,ey,open)?-1:ey*w+ex
+  const done=near?n=>{const x=n%w,y=(n-x)/w;return Math.hypot(x+.5-tx,y+.5-ty)<=near.r&&!z.pmap.has(n)&&!ppl.has(n)&&!z.block(x,y,open)&&(!near.ok||near.ok(x,y))}:n=>n===end
   // scratch arrays are kept per zone; a generation stamp marks which entries are this search's
   const sc=z.scratch||(z.scratch={prev:new Int32Array(N),dist:new Float64Array(N),gen:new Uint32Array(N),n:0}),gen=++sc.n,prev=sc.prev,dist=sc.dist,stamp=sc.gen
   const seen=n=>stamp[n]===gen,get=n=>seen(n)?dist[n]:Infinity
   stamp[start]=gen;prev[start]=start;dist[start]=0
   // A*: octile distance × the cheapest tile is a lower bound on the remaining cost
-  const hmin=cost?cost.min:1,H=n=>{const ax=Math.abs(n%w-ex),ay=Math.abs(Math.floor(n/w)-ey);return hmin*(Math.max(ax,ay)+.4142*Math.min(ax,ay))}
+  const hmin=cost?cost.min:1,slack=near?near.r:0,H=n=>{const ax=Math.abs(n%w-ex),ay=Math.abs(Math.floor(n/w)-ey);return hmin*Math.max(0,Math.max(ax,ay)+.4142*Math.min(ax,ay)-slack)}
   const heap=sc.heap||(sc.heap=new Heap(N));heap.size=0;heap.push(start,H(start))
   const free=(x,y)=>!z.block(x,y,open)&&!ppl.has(y*w+x)
+  let found=-1
   while(heap.size){
-   const k=heap.pop();if(k===end)break
+   const k=heap.pop();if(done(k)){found=k;break}
    const x=k%w,y=(k-x)/w,dk=dist[k]
    for(let d=0;d<8;d++){
     const dx=DX8[d],dy=DY8[d],nx=x+dx,ny=y+dy,n=ny*w+nx
@@ -108,10 +116,17 @@ export function world(g){
     stamp[n]=gen;dist[n]=nd;prev[n]=k;heap.push(n,nd+H(n))
    }
   }
-  let out=null
-  if(seen(end)){
-   const tiles=[];for(let k=end;k!==start;k=prev[k])tiles.push(k);tiles.reverse()
-   out=smooth(z,start,tiles,open,ppl,end).map(k=>[k%w+.5,Math.floor(k/w)+.5]);if(out.length)out[out.length-1]=[tx,ty]
+  let out=null,partial=false
+  if(found<0&&opt.closest){
+   // everything reachable was searched: take the reachable tile nearest the target
+   let bd=Infinity
+   for(let n=0;n<N;n++)if(seen(n)&&!z.pmap.has(n)&&!ppl.has(n)){const x=n%w,y=(n-x)/w,d=Math.hypot(x+.5-tx,y+.5-ty)+dist[n]*1e-3;if(d<bd){bd=d;found=n}}
+   partial=found>=0
+  }
+  if(found>=0){
+   const tiles=[];for(let k=found;k!==start;k=prev[k])tiles.push(k);tiles.reverse()
+   out=smooth(z,start,tiles,open,ppl,found).map(k=>[k%w+.5,Math.floor(k/w)+.5]);if(out.length&&found===end)out[out.length-1]=[tx,ty]
+   if(partial)out.partial=true
   }
   if(mk){if(memo.size>20000)memo.clear();memo.set(mk,out&&out.map(q=>[...q]))}
   return out
@@ -180,15 +195,23 @@ export function world(g){
     if(wp){e.path=wp;e.leg='drive';if(!wp.length)legDone(id,e);return}
    }
   }
-  e.path=go&&path(e.pos.z,e.pos.x,e.pos.y,...go.t,open,!open,mode)
+  // the last leg: `near` stops within reach of what you are walking to, on a tile that can see it
+  const last=go&&!go.hop,dyn=e.avoid?trafficTiles(e):null
+  const near=last&&goal.near?{r:goal.near,ok:(x,y)=>visibleFrom(goal.z,x+.5,y+.5,goal)}:null
+  e.path=go&&path(e.pos.z,e.pos.x,e.pos.y,...go.t,open,!open,mode,{near,dyn})
+  // traffic in the way of every route: go as near as you can and try again from there
+  if(!e.path&&dyn)e.path=path(e.pos.z,e.pos.x,e.pos.y,...go.t,open,!open,mode,{near})
   if(e.path&&!e.path.length){delete e.goal;g.emit('arrived',{id})}
   if(!e.path){
-   delete e.goal
-   if(open){e.pos={z:goal.z,x:goal.x,y:goal.y};e.driving=false;return} // a citizen who cannot route simply turns up
+   if(open){delete e.goal;e.pos={z:goal.z,x:goal.x,y:goal.y};e.driving=false;return} // a citizen who cannot route simply turns up
    // say which door is in the way, if a door is the reason
    const alt=target(true),p=alt&&path(e.pos.z,e.pos.x,e.pos.y,...alt.t,true)
    const along=[];if(p){let [ax,ay]=[e.pos.x,e.pos.y];for(const [bx,by] of p){const n=Math.ceil(Math.hypot(bx-ax,by-ay)*4);for(let i=1;i<=n;i++)along.push([ax+(bx-ax)*i/n,ay+(by-ay)*i/n]);ax=bx;ay=by}}
    const lock=p?along.map(([x,y])=>zone(e.pos.z).lockAt(x,y)).find(l=>l&&!access(l.need))||(alt.hop&&!access(zone(e.pos.z).lockAt(alt.hop.x,alt.hop.y)?.need)&&zone(e.pos.z).lockAt(alt.hop.x,alt.hop.y))||null:null
+   // a wall, a prop or a closed-off spot on this floor: walk as close as the floor allows
+   const part=!lock&&last&&path(e.pos.z,e.pos.x,e.pos.y,...go.t,open,!open,mode,{closest:true})
+   if(part?.length){e.path=part;goal.partial=true;g.emit('partial',{id});return}
+   delete e.goal
    g.emit(lock?'denied':'blocked',{id,lock})
   }
  }
@@ -253,18 +276,59 @@ export function world(g){
   return reg.rule('walkSpeed')*k
  }
 
+ // Traffic: buses and citizens' cars as they drive, with a velocity measured from
+ // the last step. Someone following a route looks ahead along it and either lets a
+ // moving vehicle pass or plans round one that has stopped; the route's goal (and
+ // so the trip estimate) never changes.
+ const vel=new Map()
+ let traffic=[]
+ function measureTraffic(dt,zid){
+  traffic=[]
+  for(const id in g.s.e){const o=g.s.e[id];if(!(o.veh||o.cit&&o.driving)){if(vel.has(id))vel.delete(id);continue}
+   const l=vel.get(id),v=l&&l.z===o.pos.z&&dt>0?{x:(o.pos.x-l.px)/dt,y:(o.pos.y-l.py)/dt}:{x:0,y:0}
+   if(Math.hypot(v.x,v.y)>40){v.x=v.y=0}
+   vel.set(id,{z:o.pos.z,px:o.pos.x,py:o.pos.y,x:v.x,y:v.y})
+   if(o.pos.z===zid)traffic.push({id,o,v})}
+ }
+ // tiles a vehicle near e holds now or within a second
+ function trafficTiles(e){
+  const z=zone(e.pos.z),w=z.w,out=new Set()
+  for(const {o,v} of traffic){
+   if(o.pos.z!==e.pos.z||Math.hypot(o.pos.x-e.pos.x,o.pos.y-e.pos.y)>14)continue
+   const rad=o.veh?1.1:.7
+   for(const t of [0,.5,1]){const cx=o.pos.x+v.x*t,cy=o.pos.y+v.y*t
+    for(let y=Math.floor(cy-rad);y<=Math.floor(cy+rad);y++)for(let x=Math.floor(cx-rad);x<=Math.floor(cx+rad);x++)if(x>=0&&y>=0&&x<w&&y<z.h)out.add(y*w+x)}
+  }
+  return out
+ }
+ // the first vehicle that would meet e within 1.2 s if e kept walking (ux,uy per second)
+ function hazard(e,ux,uy){
+  let best=null
+  for(const c of traffic){
+   if(c.o.pos.z!==e.pos.z)continue
+   const rx=c.o.pos.x-e.pos.x,ry=c.o.pos.y-e.pos.y;if(rx*rx+ry*ry>49)continue
+   const wx=c.v.x-ux,wy=c.v.y-uy,rad=(c.o.veh?1.2:.85)+e.body.r
+   // already close but drawing apart: not a threat
+   if(rx*rx+ry*ry<rad*rad&&rx*wx+ry*wy>0)continue
+   for(let t=0;t<=1.2;t+=.1){const qx=rx+wx*t,qy=ry+wy*t;if(qx*qx+qy*qy<rad*rad){if(!best||t<best.t)best={t,o:c.o,moving:Math.hypot(c.v.x,c.v.y)>.4};break}}
+  }
+  return best
+ }
  g.system('move',dt=>{
   if(g.stack.length)return
   const P=g.ent('player')
+  measureTraffic(dt,P.pos.z)
   for(const [id,e] of g.q('pos','body')){
    const z=zone(e.pos.z),gap=e.body.r+.32,speed=speedOf(id,e,z);let dx=e.walk?.dx||0,dy=e.walk?.dy||0
    const arrive=()=>{delete e.path;if(e.goal){delete e.goal;if(!e.cit)g.emit('arrived',{id})}}
    if(dx||dy){delete e.goal;delete e.path}
    else if(e.path?.length){
     // a citizen waits a moment for the player instead of walking through them
-    if(e.cit){if(P.pos.z===e.pos.z&&Math.hypot(P.pos.x-e.pos.x,P.pos.y-e.pos.y)<(e.driving?1.3:.7)){if((e.wait=(e.wait||0)+dt)<(e.driving?3:1.2))continue}else e.wait=0}
-    // a waypoint within this step is reached exactly (no overshoot wobble)
+    // a driver stops for the player in front of the car (and creeps past after a long wait)
     const [px,py]=e.path[0];dx=px-e.pos.x;dy=py-e.pos.y;const d=Math.hypot(dx,dy)
+    if(e.cit){const rx=P.pos.x-e.pos.x,ry=P.pos.y-e.pos.y,pd=Math.hypot(rx,ry),same=P.pos.z===e.pos.z
+     const inWay=same&&(e.driving?pd<1.8&&(rx*dx+ry*dy)/(d||1)>-.3&&Math.abs(rx*dy-ry*dx)/(d||1)<1:pd<.7)
+     if(inWay){if((e.wait=(e.wait||0)+dt)<(e.driving?8:1.2))continue}else e.wait=0}
     let cap=Infinity
     if(!e.cit&&e.path.length===1&&npcAt(e.pos.z,px,py,gap)){if(d<=gap+.05){arrive();continue}cap=d-gap}
     if(d<=speed*dt){e.pos.x=px;e.pos.y=py;e.path.shift()
@@ -273,7 +337,16 @@ export function world(g){
      if(!e.path.length&&e.goal&&e.goal.z===e.pos.z)arrive()
      continue}
     if(e.cit){e.pos.x+=dx/d*speed*dt;e.pos.y+=dy/d*speed*dt;continue}
-    dx/=d;dy/=d;e.cap=cap}
+    dx/=d;dy/=d;e.cap=cap
+    // look ahead for traffic: wait for a moving vehicle to pass, plan round a stopped one
+    if(id==='player'&&z.def.outdoor&&g.s.ride!=='car'&&e.goal){
+     e.replanT=Math.max(0,(e.replanT||0)-dt)
+     const h=hazard(e,dx*speed,dy*speed)
+     if(h){
+      if(h.moving&&(e.yieldT||0)<2.5){if(!e.yieldT)g.emit('yield',{id});e.yieldT=(e.yieldT||0)+dt;continue}
+      if(!e.replanT){e.replanT=.6;e.yieldT=0;e.avoid=true;plan(id);delete e.avoid;continue}
+     }else e.yieldT=0
+    }}
    else continue
    const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}
    const step=Math.min(speed*dt,e.cap??Infinity),r=e.body.r;delete e.cap
@@ -296,7 +369,7 @@ export function world(g){
    if(dx){const nx=e.pos.x+dx*step;if(bumped=person(nx,e.pos.y));else if(hits(z,nx,e.pos.y,r)){if(!dy)slip('x','y',dx)}else e.pos.x=nx}
    if(dy){const ny=e.pos.y+dy*step;if(bumped=bumped||person(e.pos.x,ny));else if(hits(z,e.pos.x,ny,r)){if(!dx)slip('y','x',dy)}else e.pos.y=ny}
    // stuck behind a story person who stepped into the route: plan round them (at most every 2 s)
-   if(bumped&&!bumped.cit&&e.path?.length&&!e.walk&&e.goal){if((e.stall=(e.stall||0)+dt)>1){e.stall=-1;plan(id)}}else if(e.stall>0)e.stall=0
+   if(bumped&&!bumped.cit&&e.path?.length&&!e.walk&&e.goal){if((e.stall=(e.stall||0)+dt)>(bumped.vehicle?.35:1)){e.stall=-1;e.avoid=!!bumped.vehicle;plan(id);delete e.avoid}}else if(e.stall>0)e.stall=0
    // bumping the person (or the car) you were walking to counts as arriving
    if(bumped?.vehicle&&e.goal?.z===e.pos.z&&Math.hypot(bumped.pos.x-e.goal.x,bumped.pos.y-e.goal.y)<1.5)arrive()
    if(bumped&&!bumped.cit&&e.goal?.z===e.pos.z&&e.path?.length===1&&Math.hypot(bumped.pos.x-e.path[0][0],bumped.pos.y-e.path[0][1])<.6)arrive()
@@ -319,7 +392,8 @@ export function world(g){
   if(dx||dy){p.walk={dx,dy};if(p.guard&&(Math.sign(dx)!==p.guard[0]||Math.sign(dy)!==p.guard[1]))delete p.guard}
   else{delete p.walk;delete p.guard}
  })
- g.handle('walkTo',({z,x,y})=>{const p=g.ent('player');delete p.walk;delete p.guard;p.goal={z:z??p.pos.z,x,y};plan('player');return !!p.path})
+ // near: stop within that many tiles of (x,y), on a tile that can see it (walking up to a person or a thing)
+ g.handle('walkTo',({z,x,y,near})=>{const p=g.ent('player');delete p.walk;delete p.guard;p.goal={z:z??p.pos.z,x,y,...(near?{near}:{})};plan('player');return !!p.path||!p.goal&&!!near&&Math.hypot(p.pos.x-x,p.pos.y-y)<=near+.5})
  // The USE prompt and the interaction must agree with the room mask.
  function visibleFrom(zid,x,y,pos){
   if(pos.z!==zid)return false

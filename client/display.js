@@ -184,7 +184,7 @@ export function display(ui,c,W,H,time){
  const titles={rides:'Your vehicles',phone:'Field phone  /  '+clock(v.clock),debug:'Debug',intro:'NIGHT SHIFT   /   01',ending:'DAYBREAK',menu:'LANTERN   /   PAUSE',notes:'Field notes',sound:'Sound mixer',journal:'Field journal',map:'Lantern City',save:'Save station',reset:'Reset progress?',restore:'Replace progress?',about:'About Night Shift',help:'Field guide',terminal:'SOC   '+clock(v.clock)+'   '+(v.shift?v.shift.open+' open · '+v.focus+' focus':'Standby'),travel:'City bus',shop:'Supply desk   $'+v.money,notice:'Dispatch',dialog:a?.quest?g.reg.get('quest',a.quest)?.title:'Conversation',report:a?.title,ask:a?.title,brief:'Clock in',recovery:'Save recovery'}
  const canClose=!['intro','dialog','report','notice','recovery'].includes(page)&&!(page==='ask'&&a.done)
  text(titles[page]||page,L,top+24,radio?gold:mint,16,'left',B-(canClose?60:0),true,true)
- if(canClose)button('back','BACK',x+width-69,top+4,64,40,()=>ui.back())
+ if(canClose)button('back',ui.touch?'BACK':'BKSP · BACK',x+width-(ui.touch?69:115),top+4,ui.touch?64:110,40,()=>ui.back())
  const model=live?g.term.model(ui.sel):null
  const incident=model?.alerts.find(al=>al.id===ui.sel)
  if(live){
@@ -535,7 +535,7 @@ export function display(ui,c,W,H,time){
   para('The folding bike upgrade at Ridge Motors lets you carry your bike indoors. The gold objective uses a nearby or folded bike for long trips.')
   para('Your bike and car stay where you leave them: tap the ride button to walk to them and get on, tap again to park. Cars keep to roads, car parks and driveways; a tapped destination drives to the nearest kerb, parks and walks the rest.')
   para('P opens the field phone. B gets a ride or parks outdoors. On a controller, click the right stick for calls or the left stick for rides. Bus jobs still require you to confirm the fare.')
-  para('Q or X follows the gold objective. Drag to walk or use WASD, arrows or the left stick. E or A interacts. M opens the map, J the journal, Esc or Start the menu. D-pad moves focus. B goes back. Scroll with a swipe, wheel or Page Up / Down.')
+  para('Q or X follows the gold objective. Drag to walk or use WASD, arrows or the left stick. E or A interacts. M opens the map, J the journal, Esc, Backspace or Start the menu. D-pad moves focus. B goes back. Scroll with a swipe, wheel or Page Up / Down.')
   para('On a controller, hold LT, RT or both and every button and label on screen shows a face button or d-pad direction. Press it to click that thing, no stick needed. LT holds the first eight in reading order, RT the next eight, both triggers the eight after that. LB and RB page through longer lists while a trigger is held.')
   para('At the SOC console, clock in to skip to 22:00. Use ls to list alerts and open 1 to inspect alert 1. Try logs 1, trace 1 or hash 1 when available. Use tag 1, then open 1 again and respond 1 2 to send option 2.')
   para('For a duty, flag 3 1 4 toggles rows 1 and 4 on duty 3. Submit with submit 3. Type help for all commands. Shift time runs while working. At dawn, read your report.')

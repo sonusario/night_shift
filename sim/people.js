@@ -48,7 +48,7 @@ export function people(g,W){
   if((settle-=dt)>0)return;settle=.5
   const P=g.ent('player').pos
   for(const [id,e] of g.q('cit','pos')){
-   if(e.goal||e.path?.length||!e.spot||e.spot.z!==e.pos.z)continue
+   if(e.act||e.goal||e.path?.length||!e.spot||e.spot.z!==e.pos.z)continue
    if(Math.hypot(e.pos.x-e.spot.x,e.pos.y-e.spot.y)<.2)continue
    if(P.z===e.pos.z&&Math.hypot(P.x-e.pos.x,P.y-e.pos.y)<2.5)continue
    e.goal={...e.spot};W.plan(id)

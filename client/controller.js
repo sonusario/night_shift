@@ -121,13 +121,9 @@ export function controller(storage,touch=false){
   const e=ui.g.ent(id),p=ui.g.ent('player').pos
   if(!e)return
   if(ui.send('use',{id,quest})){ui.target=null;return}
-  // Stop beside the actor, keeping the player visible even on a long route.
-  const z=ui.g.world.zone(e.pos.z)
-  for(const [dx,dy] of [[0,1],[-1,0],[1,0],[0,-1],[0,0]]){
-   const {x,y}=e.pos,at={x:x+dx,y:y+dy,z:e.pos.z}
-   if(!ui.g.world.visibleFrom(at.z,at.x,at.y,e.pos)||z.block(at.x,at.y)||z.portals.some(b=>b.x===Math.floor(at.x)&&b.y===Math.floor(at.y)))continue
-   if(ui.send('walkTo',at)){ui.walk={id,quest};return}
-  }
+  // Walk to the nearest spot within reach that can see them, by the cheapest
+  // route (not a fixed side of them), then use them on arrival.
+  if(ui.send('walkTo',{z:e.pos.z,x:e.pos.x,y:e.pos.y,near:ui.g.reg.rule('reach')-.15})){ui.walk={id,quest};return}
   ui.notify('No route from '+p.z)
  }
  ui.goZone=id=>{
@@ -309,6 +305,8 @@ export function controller(storage,touch=false){
    else ui.type(key)
    return
   }
+  // Backspace is a second back key: Esc also leaves full screen in browsers
+  if(key==='Backspace')return ui.back()
   const k=key.toLowerCase(),a=top()
   if(!ui.page&&!a){
    if(k==='m')ui.open('map')
@@ -351,6 +349,10 @@ export function controller(storage,touch=false){
   if(portal)return ui.goZoneOrExit(portal)
   const block=ui.view.zone.blocks?.find(b=>px>=b.x&&px<b.x+(b.w||7)&&py>=b.y&&py<b.y+(b.h||6))
   if(block)return ui.goZone(block.id)
+  // a tap on something you can use (a desk, a rack, a person) walks up to it and uses it
+  const thing=ui.view.ents.find(e=>e.use&&!e.driving&&!e.temp&&Math.floor(e.pos.x)===px&&Math.floor(e.pos.y)===py&&ui.g.world.visibleFrom(ui.view.zone.id,ui.view.player.pos.x,ui.view.player.pos.y,e.pos))
+  if(thing)return ui.go(thing.id)
+  // otherwise walk there, or as near as the floor allows when the spot is blocked
   ui.walk=ui.target=ui.resume=null;ui.send('walkTo',{x:px+.5,y:py+.5})
  }
  ui.goZoneOrExit=p=>{ui.walk=ui.target=ui.resume=null;ui.send('walkTo',{z:p.to,x:p.tx+.5,y:p.ty+.5})}
@@ -500,7 +502,9 @@ export function controller(storage,touch=false){
   v.rain=v.zone.outdoor&&(Number(ui.g.s.seed)%5+v.night+Math.floor(v.clock/150))%5===0
   for(const e of v.ents)if(e.cit)e.role=ui.g.reg.get('cit',e.cit)?.role
   v.season=ui.season;v.zoneName=id=>ui.g.reg.get('zone',id)?.name
-  audio.frame(ui.view,{dt,moving:ui.moving&&!ui.page,settings:ui.g.s.settings,activity:top()})
+  // sounds from things in the room pan to where they sit on screen
+  const cam=ui.map?.cam,panOf=cam?(x,y)=>{const q=cam.project(x,1,y);return (q[0]-W/2)/(W/2)}:null
+  audio.frame(ui.view,{dt,moving:ui.moving&&!ui.page,settings:ui.g.s.settings,activity:top(),panOf})
   display(ui,ctx,W,H,time)
   drawChords(ui,ctx,W,H)
  }

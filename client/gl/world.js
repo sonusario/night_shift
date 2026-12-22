@@ -123,6 +123,24 @@ export function rayBox(o,d,x0,y0,z0,x1,y1,z1){
  }
  return t0
 }
+// A speech bubble (tail) or thought bubble (two dots) above someone's head.
+function bubble(c,text,x,y,thought,labels,W,top){
+ c.font='11px monospace';c.textAlign='left';c.textBaseline='top'
+ const words=text.split(' '),lines=[];let line=''
+ for(const w of words){const t=line?line+' '+w:w;if(t.length>24&&line){lines.push(line);line=w}else line=t}
+ if(line)lines.push(line)
+ const tw=Math.max(...lines.map(l=>c.measureText(l).width)),bw=tw+12,bh=lines.length*13+8
+ let u=Math.max(3,Math.min(W-bw-3,x-bw/2)),l=y-bh-10
+ while(labels.some(b=>u<b.x+b.w&&u+bw>b.x&&l<b.y+b.h&&l+bh>b.y)&&l>top)l-=8
+ if(l<top)return
+ c.fillStyle=thought?'#c9d3e6':'#eef2fa'
+ c.fillRect(u,l,bw,bh)
+ if(thought){c.fillRect(x-3,l+bh+2,5,4);c.fillRect(x-1,l+bh+8,3,3)}
+ else{c.beginPath();c.moveTo(x-5,l+bh);c.lineTo(x+5,l+bh);c.lineTo(x,l+bh+7);c.fill()}
+ c.fillStyle=thought?'#3a4663':'#101729'
+ lines.forEach((t,i)=>c.fillText(t,u+6,l+5+i*13))
+ labels.push({x:u,y:l,w:bw,h:bh})
+}
 // Labels drawn over the world, and the tap targets that go with them.
 function overlay(ui,c,W,H,cam,mesh,sc){
  const v=ui.view,z=v.zone,out=z.outdoor,hits=[],labels=[],ink='#101729',gold='#ffd27c',mint='#65f0c8'
@@ -191,6 +209,15 @@ function overlay(ui,c,W,H,cam,mesh,sc){
   const [bx,by]=xy(e.pos.x,e.pos.y,0),[,ty]=xy(e.pos.x,e.pos.y,person?1.2:1)
   const s=cam.ppt*.8
   hits.push({x:bx-s/2,y:ty,w:s,h:Math.max(s,by-ty+s*.3),id:e.id})
+ }
+ // what people are saying and thinking (sim/life.js), nearest first, a few at a time
+ const P=v.player.pos
+ const talkers=v.ents.filter(e=>(e.say||e.think)&&(e.npc||e.cit)&&!e.driving&&!hidden(Math.floor(e.pos.x),Math.floor(e.pos.y))&&Math.hypot(e.pos.x-P.x,e.pos.y-P.y)<11)
+  .sort((a,b)=>Math.hypot(a.pos.x-P.x,a.pos.y-P.y)-Math.hypot(b.pos.x-P.x,b.pos.y-P.y)).slice(0,5)
+ for(const e of talkers){
+  const at=e.act?.at||e.pos,[x,y]=xy(at.x,at.y,1.55)
+  if(x<0||x>W||y<top+20||y>bottom)continue
+  bubble(c,e.say?e.say.text:e.think.text,x,y,!e.say,labels,W,top)
  }
  return hits
 }
