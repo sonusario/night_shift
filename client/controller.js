@@ -305,6 +305,8 @@ export function controller(storage,touch=false){
    else ui.type(key)
    return
   }
+  // Backspace is a second back key: Esc also leaves full screen in browsers
+  if(key==='Backspace')return ui.back()
   const k=key.toLowerCase(),a=top()
   if(!ui.page&&!a){
    if(k==='m')ui.open('map')

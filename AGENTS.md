@@ -13,6 +13,7 @@ sonus: auto-walk kept running into vehicles (manual dodging killed the trip esti
 - **Stairs** (`client/gl/build.js` `stairAway`): steps run away from the floor side; up stairs rise away, down stairs drop away, lit nosing on the near edge.
 - **Life** (`sim/life.js`, content `content/chatter.js`): citizens in the player's zone have needs (thirst, hunger, energy, social, fun) and pick weighted activities: idle, look, phone, stretch, yawn, wander, type, browse, sit (on the sofa/bench), watch TV, order then drink, eat, treadmill, weights, water plants, check kit, sleep, rest under trees, cheer at the arena, wave at the player, and two-person chats from 56 context-filtered scripts. Story NPCs keep their marks but fidget, turn to face the player and mutter. Nothing is saved (`g.save` strips `act/say/think/yaw`). Conversations include what they are doing and thinking.
 - **Client**: `posed(name,t)` in `scene.js` (limb swings, lean, lift, turn); seats render on the prop (`act.at`); speech and thought bubbles in `world.js` (`bubble`, five nearest).
+- **Back key**: Backspace backs out like Esc whenever you are not typing (Esc also leaves browser full screen). Desktop back buttons read `BKSP · BACK`; help text and README updated.
 - Tests: 29 sim (new: pathing/traffic, life, sound) + client + gl; `tools/shots.mjs --quick` clean. Build `night-shift-ck-4`.
 - For you, if sonus asks for a pass: proper seated legs (knee joint), head-only turns, more props worth using outdoors, and audio balance on a phone speaker.
 

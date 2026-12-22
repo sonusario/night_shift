@@ -24,7 +24,7 @@ Read Priya’s message and tap the gold objective. You’ll walk from your apart
 | Map / journal | M / J | Y / Select | Map / Menu |
 | Bike / car / walk (outdoors) | B | Click left stick | BIKE or RIDES, then PARK or FOLD |
 | Field phone | P | Click right stick | Call strip or Journal → Field phone |
-| Pause / back | Esc | Start / B | Menu / Back |
+| Pause / back | Esc or Backspace | Start / B | Menu / Back |
 | Choose | Arrows and Enter or number keys | D-pad and A | Tap |
 | Scroll | Page Up / Down | Bumpers | Swipe or wheel |
 | Terminal | Tab completes, Up recalls, Enter sends | X toggles keys, D-pad and A type | Tap suggestions and keys |
