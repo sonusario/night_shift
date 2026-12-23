@@ -36,16 +36,23 @@ export function unlock(){
   master=A.createGain();master.gain.value=0;master.connect(limiter);limiter.connect(A.destination)
   for(const k of ['amb','mus','sfx']){bus[k]=A.createGain();bus[k].connect(master)}
   for(const id of Object.keys(bus))bus[id].gain.value=0
-  noiseBuf=A.createBuffer(1,A.sampleRate*2,A.sampleRate)
+  noiseBuf=A.createBuffer(1,A.sampleRate*6,A.sampleRate)
   const d=noiseBuf.getChannelData(0);let b=0
   for(let i=0;i<d.length;i++){const w=Math.random()*2-1;b=(b+.02*w)/1.02;d[i]=b*3.5} // brown-ish
+  // Crossfade the tail into the lead-in. Looping resumes just past that
+  // lead-in so the seam follows the original waveform at full level.
+  const overlap=Math.floor(A.sampleRate*.25)
+  for(let i=0;i<overlap;i++){
+   const a=i/(overlap-1)*Math.PI/2,j=d.length-overlap+i
+   d[j]=d[j]*Math.cos(a)+d[i]*Math.sin(a)
+  }
  }
  if(A.state==='suspended'||A.state==='interrupted')A.resume().catch(()=>{})
 }
 
 
 // ---- building blocks ---------------------------------------------------------------------
-function noise(){const n=A.createBufferSource();n.buffer=noiseBuf;n.loop=true;n.start(now(),Math.random()*1.5);return n}
+function noise(){const n=A.createBufferSource();n.buffer=noiseBuf;n.loop=true;n.loopStart=Math.floor(A.sampleRate*.25)/A.sampleRate;n.start(now(),.25+Math.random()*5);return n}
 function filt(type,f,q=.7){const x=A.createBiquadFilter();x.type=type;x.frequency.value=f;x.Q.value=q;return x}
 function gain(v=0){const g=A.createGain();g.gain.value=v;return g}
 function tone(f,dur,{type='sine',vol=.15,at=0,to=bus.sfx,attack=.01,bend=0}={}){
@@ -71,9 +78,9 @@ const BEDS={
  rain:o=>{const n=noise(),f=filt('bandpass',1750,.48);n.connect(f);f.connect(o)},
  traffic:o=>{const n=noise(),f=filt('lowpass',380);n.connect(f);f.connect(o)},
  // wind in gusts: the level swells and drops on two slow cycles, the pitch rises with each gust
- wind:o=>{const n=noise(),f=filt('bandpass',520,.45),l=A.createOscillator(),lg=gain(110),g2=gain(.5);l.frequency.value=.04;l.connect(lg);lg.connect(f.frequency);l.start()
+ wind:o=>{const n=noise(),f=filt('bandpass',520,.45),l=A.createOscillator(),lg=gain(110),g2=gain(.43);l.frequency.value=.04;l.connect(lg);lg.connect(f.frequency);l.start()
   // slow, shallow swells that never pull the level near zero (deep, faster ones chopped it up)
-  for(const [r,d] of [[.031,.14],[.067,.07]]){const q=A.createOscillator(),qg=gain(d);q.frequency.value=r;q.connect(qg);qg.connect(g2.gain);q.start()}
+  for(const [r,d] of [[.031,.085],[.067,.04]]){const q=A.createOscillator(),qg=gain(d);q.frequency.value=r;q.connect(qg);qg.connect(g2.gain);q.start()}
   n.connect(f);f.connect(g2);g2.connect(o)},
  hvac:o=>{const n=noise(),f=filt('lowpass',220),h=A.createOscillator(),hg=gain(.04);h.frequency.value=58;h.connect(hg);hg.connect(o);h.start();n.connect(f);f.connect(o)},
  fans:o=>{const n=noise(),f=filt('bandpass',900,1.2),f2=filt('lowpass',1250);n.connect(f2);f2.connect(o);n.connect(f);f.connect(o)},
@@ -203,7 +210,7 @@ const DETAILS={
   if(k===0)for(let i=0;i<6;i++)tone(f*(1+.04*(i%2)),.05,{vol:.03,at:i*.06,to})
   else if(k===1){tone(f,.14,{vol:.035,to,bend:.85});tone(f*.8,.18,{vol:.03,at:.2,to,bend:1.1})}
   else for(let i=0;i<4;i++)tone(f*(1+i*.08),.07,{vol:.03,at:i*.09,to,bend:1.3})},
- quack:(to=bus.amb)=>{for(let i=0;i<1+Math.floor(Math.random()*3);i++){tone(380,.13,{type:'sawtooth',vol:.03,at:i*.22,to,bend:.8});burst(.1,{f:900,q:2,vol:.02,at:i*.22,to})}},
+ quack:(to=bus.amb)=>{const count=1+Math.floor(Math.random()*3);for(let i=0;i<count;i++){tone(380,.13,{type:'sawtooth',vol:.03,at:i*.22,to,bend:.8});burst(.1,{f:900,q:2,vol:.02,at:i*.22,to})}},
  bird:()=>{const f=1450+Math.random()*750;for(let i=0;i<2+Math.random()*3;i++)tone(f*(1+Math.random()*.2),.09,{vol:.025,at:i*.11,bend:1.25,to:bus.amb})},
  cricket:()=>{for(let i=0;i<6;i++)tone(2550,.06,{vol:.012,at:i*.06,to:bus.amb,type:'sine'})},
  car:()=>{const t=now(),n=A.createBufferSource(),f=filt('lowpass',300),g=gain();n.buffer=noiseBuf;n.loop=true;n.connect(f);f.connect(g)

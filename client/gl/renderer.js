@@ -14,7 +14,8 @@ import {visibleChunk} from './camera.js'
 import {LAYOUT} from './build.js'
 import {CUT_GLSL} from './cut.js'
 
-const LIGHTS=16,INST=21 // floats per instance: matrix, colour + glow, alpha
+import {INST} from './scene.js'
+const LIGHTS=16
 const HEAD=`#version 300 es
 precision highp float;precision highp int;precision highp usampler2D;
 `
@@ -56,7 +57,7 @@ void main(){
  else if(kind==2u){float r=floor(f.y*4.);c*=.9+.12*hash(vec2(r,float(t.y))+float(t.x));if(fract(f.y*4.)<.08)c*=.7;if(abs(f.x-hash(vec2(r,float(t.y))))<.02)c*=.75;} // planks
  else if(kind==3u){c*=.95+.05*n;if(fract(f.y*4.)<.06)c*=.85;
   if(!(tileAt(t+ivec2(0,-1)).r==T.r)&&f.y<.06||!(tileAt(t+ivec2(0,1)).r==T.r)&&f.y>.94||!(tileAt(t+ivec2(-1,0)).r==T.r)&&f.x<.06||!(tileAt(t+ivec2(1,0)).r==T.r)&&f.x>.94)c=vec3(.97,.94,.81);}
- else if(kind==4u||kind==5u){c*=.88+.2*n2;if(n2>.985)c=mix(c,vec3(1.,.82,.42),.7);}           // grass, park
+ else if(kind==4u||kind==5u){c*=.88+.2*n2;if(n2>.985&&u_snow<.15)c=mix(c,vec3(1.,.82,.42),.7);}           // grass, park
  else if(kind==6u){c*=.95+.06*n2;                                                           // road
   if((T.r&32u)!=0u&&f.y>.95&&fract(w.x*.5)<.6)c=vec3(1.,.82,.44);
   if((T.r&64u)!=0u&&f.x>.95&&fract(w.y*.5)<.6)c=vec3(1.,.82,.44);}
@@ -128,12 +129,16 @@ void main(){
  v_p=p;v_col=a_col;v_mat=a_meta.z;v_H=a_meta.x;v_al=al;gl_Position=u_m*vec4(p,1.);
 }`
 const SURFACE_FS=HEAD+`
+uniform usampler2D u_tiles;
 uniform float u_time,u_dark;
 in vec3 v_p;in vec4 v_col;flat in float v_mat,v_cut,v_H,v_al;out vec4 o;
 ${LIGHT_GLSL}
 void main(){
  vec3 n=normalize(cross(dFdx(v_p),dFdy(v_p)));
  vec3 c=v_col.rgb;float e=v_col.a;int m=int(v_mat+.5);
+ // Material 9 marks river instances. Clip at each bank of a bridge,
+ // including partial oars and hulls as they cross the edge.
+ if(m==9&&(texelFetch(u_tiles,ivec2(floor(v_p.xz)),0).r&31u)==11u)discard;
  bool side=abs(n.y)<.5;float u=abs(n.x)>.5?v_p.z:v_p.x;
  if(v_cut>.5&&n.y>.5){c*=.48;e=0.;}
  else if(m==1&&side){                                     // facade: floors of windows
@@ -154,11 +159,11 @@ void main(){
  o=vec4(shade(c,n,v_p,e),v_al);
 }`
 const INST_VS=HEAD+`
-uniform mat4 u_m;uniform float u_pass;in vec3 a_pos;in vec4 a_m0,a_m1,a_m2,a_m3,a_col;in float a_al;
+uniform mat4 u_m;uniform float u_pass;in vec3 a_pos;in vec4 a_m0,a_m1,a_m2,a_m3,a_col;in vec2 a_al;
 out vec3 v_p;out vec4 v_col;flat out float v_mat,v_cut,v_H,v_al;
 void main(){
- if((u_pass<.5)!=(a_al>.996)){gl_Position=vec4(2.,2.,2.,1.);return;}
- mat4 M=mat4(a_m0,a_m1,a_m2,a_m3);vec4 w=M*vec4(a_pos,1.);v_p=w.xyz;v_col=a_col;v_mat=0.;v_cut=0.;v_H=9.;v_al=a_al;gl_Position=u_m*w;}`
+ if((u_pass<.5)!=(a_al.x>.996)){gl_Position=vec4(2.,2.,2.,1.);return;}
+ mat4 M=mat4(a_m0,a_m1,a_m2,a_m3);vec4 w=M*vec4(a_pos,1.);v_p=w.xyz;v_col=a_col;v_mat=a_al.y*9.;v_cut=0.;v_H=9.;v_al=a_al.x;gl_Position=u_m*w;}`
 const DECAL_VS=HEAD+`
 uniform mat4 u_m;in vec2 a_pos;in vec4 a_d;in vec4 a_col;out vec2 v_uv;flat out vec4 v_c;flat out float v_shape;
 void main(){v_uv=a_pos;v_c=a_col;v_shape=floor(a_d.w);vec3 p=vec3(a_d.x+a_pos.x*a_d.z,.012+fract(a_d.w)*.5,a_d.y+a_pos.y*a_d.z);gl_Position=u_m*vec4(p,1.);}`
@@ -316,7 +321,7 @@ export function createRenderer(canvas){
    gl.bindBuffer(gl.ARRAY_BUFFER,instBuf)
    if(pass===0)gl.bufferData(gl.ARRAY_BUFFER,f.inst.data.subarray(0,f.inst.count*INST),gl.DYNAMIC_DRAW)
    for(let i=0;i<4;i++)attrib(P.inst,'a_m'+i,4,INST*4,i*16,1)
-   attrib(P.inst,'a_col',4,INST*4,64,1);attrib(P.inst,'a_al',1,INST*4,80,1)
+   attrib(P.inst,'a_col',4,INST*4,64,1);attrib(P.inst,'a_al',2,INST*4,80,1)
    gl.drawArraysInstanced(gl.TRIANGLES,0,36,f.inst.count)
   }
   statics(0);instances(0)

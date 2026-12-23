@@ -8,7 +8,7 @@ Three major branches, each permanent:
 | `secnet` | The canvas rewrite: open city, sim/content/client split, 2D pixel world. |
 | `cyberknight` | This branch. The secnet game in 3D: a 45° camera that turns in eighth turns. |
 
-sonus decides which one Pages serves. CyberKnight gets one Claude pass (this one) and one Codex follow-up pass. Each pass ships the whole game.
+sonus decides which one Pages serves. Claude and Codex alternate development and review on CyberKnight. Each pass ships the whole game.
 
 ## Lessons carried over
 
@@ -146,3 +146,9 @@ sonus's ck-7 notes: fence orientation, car parks (lines and how cars park), sitt
 
 - Balance is secnet's first-guess policy in `content/index.js`.
 - The 2D `scene()` was removed from `client/art.js`; it keeps only portraits.
+
+## Codex review (ck-9)
+
+Reviewed ck-3 through ck-8. Aligned beds, seats, bird perches and parking. Added a matching Brightwater back door, grouped wall fades, slipway details and bridge clipping for river traffic. Reduced per-frame allocations and smoothed wind loops. Added model and camera regression checks. The save schema remains `secnet.v1`.
+
+Check wind alongside music, bridge crossings and sustained performance in snow on a physical phone.

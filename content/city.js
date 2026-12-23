@@ -621,7 +621,7 @@ function generate(seed){
   }
   const ents=[...Object.entries(f.at||{}).filter(([,v])=>v.ent).map(([k,v])=>({...v.ent,x:marks[k].x,y:marks[k].y})),...(f.place||[]).filter(p=>p.ent).map(p=>({...p.ent,x:p.x,y:p.y}))]
   if(f.id===drift.zone)ents.push({...drift.inside.ent,x:drift.inside.x,y:drift.inside.y})
-  out.push({id:f.id,name:f.name,kind:f.kind,client:f.client,outdoor:!!f.outdoor,map,props,locks,portals,ents,solid:'#',building:f.building||f.id,addr:f.addr,rooms:f.rooms})
+  out.push({id:f.id,name:f.name,kind:f.kind,client:f.client,outdoor:!!f.outdoor,backWall:f.backWall,map,props,locks,portals,ents,solid:'#',building:f.building||f.id,addr:f.addr,rooms:f.rooms})
  }
  // the detective is a fixed person at the police desk
  const pol=zones.find(z=>z.kind==='police'),dp=pol.place.find(p=>p.npc==='detective')

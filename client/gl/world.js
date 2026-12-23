@@ -24,8 +24,8 @@ const faders=new WeakMap(),flocks=new WeakMap(),herds=new WeakMap()
 function perchesOf(z){
  const out=[]
  for(const r of z.parks||[])for(let i=0;i<4;i++){const x=r.x+1+((i*7+3)%Math.max(1,r.w-2)),y=r.y+1+((i*5+2)%Math.max(1,r.h-2));if(z.map[y]?.[x]==='.')out.push({x:x+.5,z:y+.5})}
- for(const b of z.blocks||[])if(b.w>=3&&b.kind!=='house')out.push({x:b.x+b.w/2,z:b.y+.5,roof:true,len:b.w-1})
- for(const pt of z.portals||[]){const b=(z.blocks||[]).find(q=>q.id===pt.to);if(b&&['cafe','grocery','netcafe'].includes(b.kind))out.push({x:pt.x+.5,z:pt.y+2.5})}
+ for(const b of z.blocks||[])if(b.w>=3&&b.kind!=='house')out.push({x:b.x+b.w/2,z:b.face==='up'?b.y+.08:b.y+b.h-.08,roof:true,len:b.w-1})
+ for(const pt of z.portals||[]){const b=(z.blocks||[]).find(q=>q.id===pt.to);if(b&&['cafe','grocery','netcafe'].includes(b.kind))out.push({x:pt.x+.5,z:pt.y+(b.face==='up'?-1.5:2.5)})}
  return out
 }
 export const faderFor=m=>{let f=faders.get(m);if(!f){f=createFader(m);faders.set(m,f)}return f}
@@ -40,10 +40,10 @@ export function environment(clock,indoor){
 }
 // Footprints: per zone, a ring of [x, y, time] dropped left and right of each
 // walker's line every half tile on snow (grass and parks), drawn as fading decals.
-const prints=new Map(),PRINT_LIFE=100,SNOW=new Set([',','.'])
+const prints=new WeakMap(),PRINT_LIFE=100,SNOW=new Set([',','.'])
 export function stepPrints(z,v,time,focus,cull,dark=0){
  const out=[]
- let st=prints.get(z.id);if(!st){st={list:[],last:new Map()};prints.set(z.id,st)}
+ let st=prints.get(z);if(!st){st={list:[],last:new Map(),worn:new Set((z.desire||[]).map(([x,y])=>y*z.map[0].length+x))};prints.set(z,st)}
  const ground=(x,y)=>z.map[Math.floor(y)]?.[Math.floor(x)]
  for(const e of v.ents){
   const person=e.id==='player'?!v.ride||v.ride==='bike':(e.cit||e.npc||e.temp)&&!e.driving
@@ -54,7 +54,7 @@ export function stepPrints(z,v,time,focus,cull,dark=0){
   if(d>3){st.last.set(e.id,{x,y,side:1});continue}
   const bike=e.id==='player'?v.ride==='bike':e.bike&&e.path?.length
   if(d<(bike?.22:.42))continue
-  if(SNOW.has(ground(x,y))||(z.desire||[]).some(([a,b])=>a===Math.floor(x)&&b===Math.floor(y))){
+  if(SNOW.has(ground(x,y))||st.worn.has(Math.floor(y)*z.map[0].length+Math.floor(x))){
    const ux=(x-l.x)/d,uy=(y-l.y)/d,off=bike?0:.09*l.side
    st.list.push([x-uy*off,y+ux*off,time,bike?1:0])
   }
@@ -121,7 +121,7 @@ export function worldView(ui,c,W,H,time,{renderer=null,glCanvas=null}={}){
  if(z.outdoor&&env.dark<.5){let fl=flocks.get(mesh);if(!fl){fl=createFlock(mesh,hashSeed(z.id),perchesOf(z));flocks.set(mesh,fl)}birds=fl.step(dt,focus,{x:p.x,z:p.y});ui.flock=fl}
  else ui.flock=null
  let critters=null
- if(z.outdoor&&(z.parks||[]).length){let cr=herds.get(mesh);if(!cr){cr=createCritters(z,hashSeed(z.id+'animals'));herds.set(mesh,cr)}critters=cr.step(Math.min(.1,dt),{x:p.x,z:p.y})}
+ if(z.outdoor&&(z.parks||[]).length){let cr=herds.get(z);if(!cr){cr=createCritters(z,hashSeed(z.id+'animals'));herds.set(z,cr)}critters=cr.step(Math.min(.1,dt),{x:p.x,z:p.y})}
  const sc=frameScene(v,{cutter,fade:fader.dyn,stride:cam.stride||0,birds,time,moving:cam.amp,face:ui.faceYaw??0,target:ui.target3d,focus,skip:ui.debugHide,cull:Math.max(W,H)/ppt*.9+6,dark:env.dark>.5,critters})
  cam.closed=sc.closed
  // footprints in the snow: everyone on foot leaves a trail that fills in over a minute or two
@@ -263,6 +263,11 @@ function overlay(ui,c,W,H,cam,mesh,sc){
  }
  // what people are saying and thinking (sim/life.js), nearest first, a few at a time
  const P=v.player.pos
+ if(v.ride==='boat'&&z.map[Math.floor(P.y)]?.[Math.floor(P.x)]==='_'){
+  const [x,y]=xy(P.x,P.y)
+  tag('Under bridge',x,y-8,ink,mint)
+  c.fillStyle=mint;c.fillRect(x-3,y-3,6,6)
+ }
  const talkers=v.ents.filter(e=>(e.say||e.think)&&(e.npc||e.cit)&&!e.driving&&!hidden(Math.floor(e.pos.x),Math.floor(e.pos.y))&&Math.hypot(e.pos.x-P.x,e.pos.y-P.y)<11)
   .sort((a,b)=>Math.hypot(a.pos.x-P.x,a.pos.y-P.y)-Math.hypot(b.pos.x-P.x,b.pos.y-P.y)).slice(0,5)
  for(const e of talkers){

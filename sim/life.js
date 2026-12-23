@@ -1,3 +1,4 @@
+import {SEATS} from './seats.js'
 // Life: what people do while they are where their day puts them, in the spirit
 // of park-sim guests. Each citizen in the player's zone runs a small state
 // machine driven by needs (food, sleep, community, exercise from sim/people.js; thirst and fun here) plus a little
@@ -116,8 +117,8 @@ export function life(g,W){
    const spots=[];for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const d=Math.hypot(dx,dy);if(d>=1.5&&d<=3.2&&ok(z,p.x+dx,p.y+dy)&&W.visibleFrom(z.def.id,p.x+dx+.5,p.y+dy+.5,{z:z.def.id,x:p.x+.5,y:p.y+.5}))spots.push({x:p.x+dx,y:p.y+dy})}
    stand=spots.length&&pick(spots)
   }else{const s=standFor(z,p);stand=s.length&&s.sort((u,v)=>Math.hypot(u.x-e.pos.x,u.y-e.pos.y)-Math.hypot(v.x-e.pos.x,v.y-e.pos.y))[0]}
-  // a bench or sofa is sat on from the front, facing the way it is built (seats.js)
-  const facing=a.seat&&(p.kind==='bench'||p.kind==='sofa')?W.seatFacing(z.def.id,p):null
+  // a bed, bench or sofa is sat on from the front, facing the way it is built (seats.js)
+  const facing=a.seat&&SEATS.has(p.kind)?W.seatFacing(z.def.id,p):null
   if(facing&&ok(z,p.x+facing.dx,p.y+facing.dy))stand={x:p.x+facing.dx,y:p.y+facing.dy}
   if(!stand)return false
   const claim=claimKey(z.def.id,p);claims.set(claim,id)

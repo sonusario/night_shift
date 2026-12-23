@@ -14,7 +14,7 @@
 //
 // Walls are 1×1 boxes per tile so the cutaway can decide per tile. Buildings
 // are a few big boxes; their windows are drawn by the facade material.
-import {seatFacing,seatCentre} from '../../sim/seats.js'
+import {SEATS,seatFacing,seatCentre} from '../../sim/seats.js'
 import {PROPS,MAT,car,CARS} from './models.js'
 import {RAY,DOLL,DETAIL,OVER} from './cut.js'
 
@@ -233,14 +233,35 @@ export function buildZone(z,{season=null,snowy=false,soldHouse=false,homePlace=n
   // the front-wall lamp above each exit, so doors read from across the room
   for(const p of z.portals||[]){const ch=at(p.x,p.y);if('DE'.includes(ch))lights.push({x:p.x+.5,y:1.9,z:p.y+.5,rgb:[.5,1,.85],r:2.2})}
  }
+ // An outdoor service entrance is cut into the plant wall. Keep the
+ // interactive portal clear and let each wall section fade independently.
+ const back=z.backWall&&z.portals.find(d=>d.y===h-1)
+ if(back){
+  // The higher industrial parapet fills the diagonal gap over the player's
+  // shoulder. Fade the door and its jambs as one unit from either side.
+  const {x,y}=back,height=WALL+.4,entrance='service-door'
+  for(let i=0;i<w;i++)if(i!==x){
+   const o={fp:[i,y,i+1,y+1],H:height,mode:RAY,kind:'plant-wall',g:Math.abs(i-x)===1?entrance:undefined}
+   cube(i,0,y+.28,i+1,height,y+.94,'#326174',{...o,mat:MAT.wall})
+   cube(i,height-.15,y+.21,i+1,height,y+.95,'#99c1bf',o)
+   cube(i,.06,y+.24,i+1,.33,y+.28,'#21354b',o)
+  }
+  const o={fp:[x,y,x+1,y+1],H:height,mode:RAY|OVER,kind:'plant-door',g:entrance}
+  cube(x,DOOR,y+.25,x+1,height,y+.94,'#326174',o)
+  for(const a of [x,x+.91])cube(a,0,y+.22,a+.09,DOOR,y+.91,'#f1c26b',o)
+  cube(x+.1,0,y+.84,x+.9,DOOR,y+.93,'#172839',o)
+  cube(x+.19,.85,y+.81,x+.81,1.46,y+.84,sky,{...o,mat:MAT.glass,e:.45})
+  cube(x+.12,1.82,y+.15,x+.88,1.95,y+.25,mint,{...o,e:1})
+  lights.push({x:x+.5,y:1.85,z:y-.18,r:2.4,rgb:[.4,1,.82]})
+ }
  // ---- props ---------------------------------------------------------------------
  // seats face the way sim/seats.js says (back to a wall, rows facing the room or
  // park); bench models face north, sofas south
  const isSolid=c=>c==null||solid.has(c)
  const seatYaw=p=>{
-  if(p.kind!=='bench'&&p.kind!=='sofa')return 0
+  if(!SEATS.has(p.kind))return 0
   const f=seatFacing(z.map,isSolid,z.props||[],p,seatCentre(z,isSolid,p))
-  return p.kind==='sofa'?Math.atan2(-f.dx,f.dy):Math.atan2(f.dx,-f.dy)
+  return p.kind==='bench'?Math.atan2(f.dx,-f.dy):Math.atan2(-f.dx,f.dy)
  }
  // fences run along x; a run going north–south turns a quarter, a corner gets both
  const fenceAt=new Set((z.props||[]).filter(p=>p.kind==='parkfence'||p.kind==='fence'||p.kind==='meshfence').map(p=>p.kind+p.x+','+p.y))
@@ -250,14 +271,15 @@ export function buildZone(z,{season=null,snowy=false,soldHouse=false,homePlace=n
   return ey&&ex?[0,Math.PI/2]:ey?[Math.PI/2]:null
  }
  for(const p of z.props||[]){
+  if(back&&p.y===back.y&&p.kind==='fence')continue
   const room=roomOf(p.x,p.y)
   if(!out&&['console','screen'].includes(p.kind))lights.push({x:p.x+.5,y:1.1,z:p.y+.85,rgb:p.kind==='console'?[.15,1,.8]:[.2,.63,1],r:2.1,room})
-  if(p.kind==='car'){model(car(p.color),p.x+.5,p.y+.5+(p.oy||0),{yaw:p.yaw??Math.PI/2,cx:0,cz:0,room,kind:'car'});continue}
+  if(p.kind==='car'){model(car(p.color),p.x+.5,p.y+.5+(p.oy||0),{yaw:p.yaw??Math.PI/2,cx:0,cz:0,scale:.95,room,kind:'car'});continue}
   const parts=PROPS[!out&&p.kind==='lamp'?'floorlamp':p.kind]||PROPS.crate
   const tall=Math.max(...parts.map(q=>q[4]))>1
   // seats put their back to the wall beside them, so people sit facing the room
   const sy=seatYaw(p);if(sy){model(parts,p.x,p.y,{room,kind:p.kind,yaw:sy});continue}
-  const ft=fenceTurns(p);if(ft){for(const yaw of ft)model(parts,p.x,p.y,{room,kind:p.kind,yaw});continue}
+  const ft=fenceTurns(p);if(ft){for(const yaw of ft)model(parts,p.x,p.y,{room,kind:p.kind,yaw,mode:tall?RAY:0});continue}
   model(snowy&&p.kind==='tree'?[...parts,[.1,2,.1,.9,2.12,.9,'#f4f8ff'],[.2,1.45,.2,.8,1.5,.8,'#f4f8ff']]:season==='spring'&&p.kind==='tree'?[...parts,[.32,2.35,.32,.68,2.45,.68,'#f5a3c7']]:parts,p.x,p.y,{room,mode:tall?RAY:0,kind:p.kind})
  }
  for(const d of z.decor||[]){
@@ -272,8 +294,16 @@ export function buildZone(z,{season=null,snowy=false,soldHouse=false,homePlace=n
   // so the water reads as lying below the street rather than as a wall.
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const ch=at(x,y);if(ch==='w'||ch==null)continue
+   if(ch==='r'){
+    // The slipway slopes west to the river. Mark its walkable lip.
+    for(let i=0;i<4;i++)cube(x+i*.25,0,y,x+(i+1)*.25,.012*(i+1),y+1,i===0?gold:'#75848f',{kind:'ramp'})
+   }
+   if(ch==='k'&&at(x+1,y)==='w')for(const d of [.04,.84]){
+    cube(x+.84,0,y+d,x+.96,.24,y+d+.12,ink,{kind:'mooring'})
+    cube(x+.82,.24,y+d,x+.98,.28,y+d+.12,gold,{kind:'mooring'})
+   }
    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-    if(at(x+dx,y+dy)!=='w')continue
+    if(ch==='k'||ch==='r'||at(x+dx,y+dy)!=='w')continue
     const bridge=ch==='_',t=bridge?.08:.14,x0=dx>0?x+1-t:dx<0?x:x,x1=dx>0?x+1:dx<0?x+t:x+1,z0=dy>0?y+1-t:dy<0?y:y,z1=dy>0?y+1:dy<0?y+t:y+1
     if(bridge){
      cube(x0,0,z0,x1,.42,z1,'#8a7563',{kind:'rail',mode:0})                    // the bridge's parapet rail
@@ -307,6 +337,12 @@ export function buildZone(z,{season=null,snowy=false,soldHouse=false,homePlace=n
   if(dx>x0)cube(x0,0,fr,dx,H,fr+1,col,{...o,mat:MAT.facade})
   if(dx+1<x1)cube(dx+1,0,fr,x1,H,fr+1,col,{...o,mat:MAT.facade})
   cube(dx,DOOR,fr,dx+1,H,fr+1,col,{...o,mat:MAT.facade})
+  if(z.yards?.some(q=>q.building===b.id)){
+   const rear=trim(x0,z0,true,fp,H),mid=b.w/2
+   rear(mid-.55,0,mid+.55,1.8,.05,ink)
+   rear(mid-.38,.85,mid+.38,1.46,.08,sky,.45)
+   rear(mid-.5,1.85,mid+.5,2,.18,mint,1)
+  }
   // the door at the back of its recess, a warm lamp over it
   const back=up?fr+.75:fr+.25,front=up?fr:fr+1
   cube(dx+.1,0,Math.min(back,back+(up?.08:-.08)),dx+.9,DOOR-.05,Math.max(back,back+(up?.08:-.08)),'#16324a',{mode:RAY|DETAIL,fp,H})

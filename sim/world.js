@@ -1,3 +1,4 @@
+import {honk} from './traffic.js'
 import {SEATS,seatFacing as facingOf,seatCentre} from './seats.js'
 // Open-world mechanism: zones (tile maps) joined by portals, movement with
 // collision, click-to-walk paths across zones, NPC schedules, and "use".
@@ -392,7 +393,7 @@ export function world(g){
     if(e.cit){const rx=P.pos.x-e.pos.x,ry=P.pos.y-e.pos.y,pd=Math.hypot(rx,ry),same=P.pos.z===e.pos.z
      const inWay=same&&!(g.s.ride==='bike'&&!e.driving)&&(e.driving?pd<1.8&&(rx*dx+ry*dy)/(d||1)>-.3&&Math.abs(rx*dy-ry*dx)/(d||1)<1:pd<.7)
      if(inWay){const was=e.wait||0;e.wait=was+dt
-      if(e.driving)for(const t of [.7,3.5])if(was<t&&e.wait>=t)g.emit('honk',{z:e.pos.z,x:e.pos.x,y:e.pos.y,long:t>1})
+      if(e.driving)honk(g,e,was,e.wait)
       if(e.wait<(e.driving?8:1.2))continue}else e.wait=0}
     let cap=Infinity
     if(!e.cit&&e.path.length===1&&npcAt(e.pos.z,px,py,gap)){if(d<=gap+.05){arrive();continue}cap=d-gap}

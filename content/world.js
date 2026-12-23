@@ -122,7 +122,7 @@ export const FLOORS=[
 
  // The pump station yard (S10 "Fences and Floodlights"): fence and bollards from the start; lighting
  // and motion sensors arrive once the floor-plan review is done.
- {id:'brightwater-yard',name:'Pump station yard',kind:'site',client:'brightwater',outdoor:true,exit:'brightwater',plan:[
+ {id:'brightwater-yard',name:'Pump station yard',kind:'site',client:'brightwater',outdoor:true,exit:'brightwater',backWall:true,plan:[
   'FFFFFFFFFFFFFFFFFFFFF',
   'F...................F',
   'F..tt.......1....tt.F',
