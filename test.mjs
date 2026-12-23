@@ -6,7 +6,7 @@ import {schedule,recall,typedMatch,distractors,pickCards,givesAway,maskAnswer} f
 import {rng} from './sim/core.js'
 import {packs} from './content/index.js'
 import {bot} from './tests/bot.mjs'
-import {hear,wallsBetween} from './client/audio.js'
+import {hear,wallsBetween,earPan,doppler,sourcesOf} from './client/audio.js'
 
 let n=0
 const test=(name,fn)=>{fn();n++;console.log('ok',name)}
@@ -66,9 +66,9 @@ test('physical access: solid NPCs, locked doors, visitor log, field notes',()=>{
  assert(hz.block(lock.x+.5,lock.y+.5)&&!hz.block(lock.x+.5,lock.y+.5,true))
  const log=g.ent(entBy('harbor-log'));put('harbor',log.pos.x+.6,log.pos.y)
  const ev=[];g.on('signedIn',e=>ev.push(e))
- assert(g.do({t:'use',id:entBy('harbor-log')}));assert.equal(g.s.visits.harbor,g.s.night);assert.equal(ev.length,1)
+ assert(g.do({t:'use',id:entBy('harbor-log')}));assert.equal(g.s.visits.harbor,g.s.day);assert.equal(ev.length,1)
  assert(!hz.block(lock.x+.5,lock.y+.5),'visitor badge did not open the door')
- g.do({t:'close'});g.s.night++;assert(hz.block(lock.x+.5,lock.y+.5),'visitor badge outlived the day')
+ g.do({t:"close"});g.s.day++;assert(hz.block(lock.x+.5,lock.y+.5),'visitor badge outlived the day')
  // inspecting a control asks its card once, then only describes it
  const cam=g.ent(entBy('harbor-camera'));put('harbor',cam.pos.x+.6,cam.pos.y)
  const notes=[];g.on('fieldNote',e=>notes.push(e))
@@ -172,7 +172,7 @@ test('city: generated per seed, padded, every building can be walked round',()=>
 
 test('portals: holding a direction through any door or stairs never bounces back',()=>{
  const g=game(),p=g.ent('player'),W=g.world
- for(const z of Object.values(W.zones))for(const l of z.def.locks||[])if(l.need.startsWith('visit:'))g.s.visits[l.need.slice(6)]=g.s.night;else g.s.flags[l.need]=true
+ for(const z of Object.values(W.zones))for(const l of z.def.locks||[])if(l.need.startsWith('visit:'))g.s.visits[l.need.slice(6)]=g.s.day;else g.s.flags[l.need]=true
  for(const [zid,z] of Object.entries(W.zones)){
   for(const portal of z.portals){
    if(zid==='city'&&!['lantern','home','flat-home','harbor'].includes(portal.to))continue
@@ -438,6 +438,99 @@ test('sound: server racks fall off with distance and are muffled by walls',()=>{
  assert(inside.cut>soc.cut*3,'walls do not muffle the racks');assert(!hall||hall.level<soc.level,'racks heard down the hall')
  assert.equal(wallsBetween(z,4.5,3.5,11.5,3.5),1)
  assert(!hear(z,4.5,3.5,racks).fans.detail)
+})
+
+test('sound: stereo follows the avatar facing, vehicles bend in pitch, places have their own sources',()=>{
+ // facing east (yaw 0) with y pointing south: south is the right ear, north the left
+ assert(earPan(0,0,0,0,5)>.99&&earPan(0,0,0,0,-5)<-.99&&Math.abs(earPan(0,0,0,5,0))<1e-9)
+ // turn to face south (toward the camera) and east is now the left ear
+ assert(earPan(0,0,Math.PI/2,5,0)<-.99&&earPan(0,0,Math.PI/2,-5,0)>.99)
+ assert(Math.abs(earPan(0,0,0,0,.3))<.3,'a source at your feet jumps to one ear')
+ assert(doppler(-8)>1&&doppler(8)<1&&doppler(0)===1&&doppler(-1e3)<=1.25&&doppler(1e3)>=.8)
+ const g=game(),city=sourcesOf(g.reg.get('zone','city'))
+ assert(city.some(s=>s.bed==='water'),'the river is silent');assert(city.some(s=>s.bed==='buzz'&&s.night),'street lamps do not buzz at night')
+ const cafe=g.reg.all('zone').find(z=>z.kind==='cafe'&&z.props?.some(p=>p.kind==='counter'))
+ if(cafe)assert(sourcesOf(cafe).some(s=>s.detail==='espresso'),'café counter makes no coffee')
+})
+
+test('week: two nights off, the clock rolls the calendar, a night off cannot be clocked into',()=>{
+ const g=game(),off=[0,1,2,3,4,5,6].filter(d=>g.calendar(d).off)
+ assert.equal(off.length,2);assert.equal(off[1]-off[0],1,'nights off are not consecutive')
+ const days=[];g.on('newDay',e=>days.push(g.s.day))
+ g.s.day=off[0];g.s.clock.min=12*60
+ assert.equal(g.do({t:'clockIn'}),false,'clocked in on a night off');assert(!g.s.shift)
+ g.do({t:'sleep'});assert.equal(g.s.day,off[0]+1,'sleeping on a night off did not skip to tomorrow');assert(!g.s.shift)
+ assert.equal(g.s.clock.min,g.reg.rule('dayStart'))
+ const work=[0,1,2,3,4,5,6].find(d=>!g.calendar(d).off);g.s.day=work;g.s.clock.min=12*60
+ assert.equal(g.do({t:'clockIn'}),true);assert(g.s.shift)
+ const re=JSON.parse(g.save());assert.equal(re.day,work)
+})
+
+test('needs: citizens have their own food, sleep, community and exercise, which drive where they go',()=>{
+ const g=game(),cits=g.reg.all('cit')
+ for(const c of cits.slice(0,40)){const L=g.people.lives(c);for(const k of ['food','sleep','community','exercise'])assert(L[k]>=0&&L[k]<=1,c.id+' '+k)}
+ const whys=t=>{g.s.clock.min=t;const w={};for(const c of cits){const x=g.people.target(c,true)?.why||'home';w[x]=(w[x]||0)+1}return w}
+ const work=[0,1,2,3,4].find(d=>g.calendar(d).dow<5);g.s.day=work
+ const noon=whys(12*60+30),night=whys(3*60)
+ assert((noon.work||0)>cits.length*.2,'few at work on a weekday: '+JSON.stringify(noon))
+ assert((night.sleep||night.bed||0)>cits.length*.5,'few asleep at 3am: '+JSON.stringify(night))
+ const sat=[0,1,2,3,4,5,6].find(d=>g.calendar(d).weekend);g.s.day=sat
+ const wk=whys(12*60+30);assert((wk.work||0)<(noon.work||0)*.6,'weekend as busy as a weekday: '+JSON.stringify(wk))
+ // needs grow and get met
+ const h=game();h.s.clock.min=9*60;const before=JSON.stringify(h.s.lives);for(let i=0;i<400;i++)h.step(.25)
+ assert.notEqual(JSON.stringify(h.s.lives),before,'needs never changed')
+})
+
+test('streets: people on foot cross at zebras and keep off the road',()=>{
+ const g=game(),W=g.world,z=W.zone('city'),m=z.def.map,cross=new Set((z.def.cross||[]).map(([x,y])=>x+','+y))
+ assert(cross.size>20,'no zebra crossings');assert((z.def.desire||[]).length>5,'no desire paths')
+ const pave=[];for(let y=0;y<z.h;y++)for(let x=0;x<z.w;x++)if(m[y][x]==='+')pave.push([x,y])
+ const r=rng(3);let road=0,cr=0,steps=0
+ for(let i=0;i<30;i++){
+  const a=pave[Math.floor(r()*pave.length)],b=pave[Math.floor(r()*pave.length)]
+  const p=W.path('city',a[0]+.5,a[1]+.5,b[0]+.5,b[1]+.5,true,false,'ped');if(!p)continue
+  for(const [x,y] of p){const k=Math.floor(x)+','+Math.floor(y),ch=m[Math.floor(y)][Math.floor(x)];steps++;if(cross.has(k))cr++;else if(ch==='=')road++}
+ }
+ assert(steps>100);assert(cr>0,'nobody used a crossing');assert(road<steps*.03,'pedestrians walk down the road: '+road+'/'+steps)
+})
+
+test('events: a daily programme, crowds and hosts appear while they run, Sec+ moments pay once',()=>{
+ const g=game(),EV=g.events,sat=[0,1,2,3,4,5,6].find(d=>g.calendar(d).weekend)
+ const plans=[0,1,2,3,4,5,6].map(d=>EV.plan(d));assert(plans.every(p=>p.length>=1));assert.equal(EV.plan(sat).length,3)
+ assert.equal(new Set(plans.flat().map(e=>e.id)).size>4,true,'the same few events every day')
+ const e=EV.plan(sat).find(x=>x.def.sec);assert(e,'no Sec+ moment on a weekend')
+ g.s.day=sat;g.s.clock.min=e.from*60+30;for(let i=0;i<30;i++)g.step(.5)
+ assert(g.s.e['ev:'+e.key+':host'],'no host');const sec=g.s.e['ev:'+e.key+':sec'];assert(sec,'no Sec+ moment')
+ const at=Object.values(g.s.e).filter(c=>c.cit&&(c.pos.z===e.venue.zone)).length;assert(at>=3,'no crowd: '+at)
+ assert(!/"ev:/.test(g.save()),'event entities saved')
+ const money=g.s.money;Object.assign(g.ent('player').pos,{z:sec.pos.z,x:sec.pos.x+.6,y:sec.pos.y})
+ g.do({t:'use',id:'ev:'+e.key+':sec'})
+ for(let i=0;i<20&&g.stack.length;i++){const a=g.stack.at(-1);if(a.kind==='ask'&&!a.done&&!a.feedback)g.do({t:'answer',value:a.questions[a.i].answer});else g.do({t:'next'})}
+ assert(g.s.events[e.key],'Sec+ moment not recorded');assert(g.s.money>money,'no reward')
+})
+
+test('mesh: a node on a roof covers homes, pays each morning, breaks and is fixed with a card',()=>{
+ const g=game(),hatch=g.reg.all('zone').flatMap(z=>(z.ents||[]).filter(e=>e.kind==='mesh').map(e=>[e.id,e]))[0]
+ assert(hatch,'no roof hatches');const pid=hatch[1].place;g.s.rep=99
+ assert.equal(g.mesh.options(pid).find(o=>o.id==='segmented')?.ready,false,'top tier open without mastery')
+ g.s.money=500;assert.equal(g.do({t:'mesh',place:pid,id:'node'}),'asking')
+ const a=g.stack.at(-1);g.do({t:'answer',value:a.questions[0].answer});while(g.stack.length)g.do({t:'next'})
+ assert.equal(g.s.mesh.nodes[pid]?.tier,'node');assert(g.mesh.homesFor(pid,'node')>0,'node covers no homes')
+ const money=g.s.money,days=[];g.on('meshDay',e=>days.push(e))
+ g.s.day=[0,1,2,3,4,5,6].find(d=>g.calendar(d).off);g.s.clock.min=12*60;g.do({t:'sleep'})
+ assert.equal(days.length,1);assert(g.s.money>money,'no mesh income')
+ g.s.mesh.nodes[pid].issue={id:g.reg.rule('mesh').issues[0].id,cut:1};assert(g.mesh.options(pid).some(o=>o.op==='fix'))
+ g.do({t:'mesh',place:pid,id:g.mesh.options(pid).find(o=>o.op==='fix').id})
+ const b=g.stack.at(-1);g.do({t:'answer',value:b.questions[0].answer});while(g.stack.length)g.do({t:'next'})
+ assert.equal(g.s.mesh.nodes[pid].issue,null,'fix did not clear the problem')
+ const text=g.save(),re=createGame({packs,save:text,now:()=>T0});assert.equal(re.save(),text)
+})
+
+test('content: every event and mesh card concept exists',()=>{
+ const g=game(),reg=g.reg,M=reg.rule('mesh')
+ for(const e of reg.all('event'))for(const c of e.sec?.cards||[])assert(reg.cardsBy.concept[c],e.id+' '+c)
+ for(const t of M.tiers)assert(reg.cardsBy.concept[t.card],t.id)
+ for(const i of M.issues)for(const c of i.cards)assert(reg.cardsBy.concept[c],i.id+' '+c)
 })
 
 test('legacy save: lantern.v2 study progress carries over by card order',()=>{

@@ -2,7 +2,7 @@
 // nothing but the HUD-facing maths), draws world labels on the 2D canvas and
 // returns the picker that ui.tap uses. Camera state lives in ui.cam.
 import {rig,yawOf,snapFocus,extent,approach,turn} from './camera.js'
-import {buildZone,WALL,heightOf,walkableFn} from './build.js'
+import {buildZone,WALL,heightOf,walkableFn,stairGoesUp} from './build.js'
 import {cutBox} from './cut.js'
 import {createFader} from './fade.js'
 import {createFlock} from './birds.js'
@@ -27,6 +27,37 @@ export function environment(clock,indoor){
  const mix=(a,b)=>a.map((v,i)=>v+(b[i]-v)*day)
  if(indoor)return {day,dark,amb:[.66,.64,.68],sun:[.4,.38,.36],sunDir:[-.38,.86,.34],glow:.55,clear:[.047,.075,.137],vig:.32,lamp:.55}
  return {day,dark,amb:mix([.2,.24,.42],[.64,.67,.72]),sun:mix([.1,.12,.24],[.72,.66,.56]),sunDir:[-.42,.82,.38],glow:.28+.72*dark,clear:mix([.027,.043,.09],[.1,.14,.22]),vig:.3+.2*dark,lamp:step(.15,.6,dark)}
+}
+// Footprints: per zone, a ring of [x, y, time] dropped left and right of each
+// walker's line every half tile on snow (grass and parks), drawn as fading decals.
+const prints=new Map(),PRINT_LIFE=100,SNOW=new Set([',','.'])
+export function stepPrints(z,v,time,focus,cull){
+ const out=[]
+ let st=prints.get(z.id);if(!st){st={list:[],last:new Map()};prints.set(z.id,st)}
+ const ground=(x,y)=>z.map[Math.floor(y)]?.[Math.floor(x)]
+ for(const e of v.ents){
+  const person=e.id==='player'?!v.ride||v.ride==='bike':(e.cit||e.npc||e.temp)&&!e.driving
+  if(!person)continue
+  const l=st.last.get(e.id),x=e.pos.x,y=e.pos.y
+  if(!l){st.last.set(e.id,{x,y,side:1});continue}
+  const d=Math.hypot(x-l.x,y-l.y)
+  if(d>3){st.last.set(e.id,{x,y,side:1});continue}
+  const bike=e.id==='player'?v.ride==='bike':e.bike&&e.path?.length
+  if(d<(bike?.22:.42))continue
+  if(SNOW.has(ground(x,y))||(z.desire||[]).some(([a,b])=>a===Math.floor(x)&&b===Math.floor(y))){
+   const ux=(x-l.x)/d,uy=(y-l.y)/d,off=bike?0:.09*l.side
+   st.list.push([x-uy*off,y+ux*off,time,bike?1:0])
+  }
+  st.last.set(e.id,{x,y,side:-l.side})
+ }
+ while(st.list.length&&(time-st.list[0][2]>PRINT_LIFE||st.list.length>900))st.list.shift()
+ for(const [x,y,t,bike] of st.list){
+  if(Math.abs(x-focus.x)>cull||Math.abs(y-focus.z)>cull)continue
+  // pressed snow: a crisp blue-grey dot that fades as fresh snow fills it
+  const a=.6*Math.min(1,1-(time-t)/PRINT_LIFE)
+  out.push(x,y,bike?.06:.085,2,.55,.62,.74,a)
+ }
+ return out
 }
 // pixels per tile on screen
 export function zoomFor(z,W,H,zoom=1){
@@ -75,6 +106,9 @@ export function worldView(ui,c,W,H,time,{renderer=null,glCanvas=null}={}){
  let birds=null
  if(z.outdoor&&env.dark<.5){let fl=flocks.get(mesh);if(!fl){fl=createFlock(mesh,hashSeed(z.id));flocks.set(mesh,fl)}birds=fl.step(dt,focus,{x:p.x,z:p.y})}
  const sc=frameScene(v,{cutter,fade:fader.dyn,stride:cam.stride||0,birds,time,moving:cam.amp,face:ui.faceYaw??0,target:ui.target3d,focus,skip:ui.debugHide,cull:Math.max(W,H)/ppt*.9+6,dark:env.dark>.5})
+ cam.closed=sc.closed
+ // footprints in the snow: everyone on foot leaves a trail that fills in over a minute or two
+ if(season==='winter'&&z.outdoor){const extra=stepPrints(z,v,time,focus,Math.max(W,H)/ppt*.9+6);if(extra.length){const d=new Float32Array(sc.decals.length+extra.length);d.set(extra);d.set(sc.decals,extra.length);sc.decals=d;sc.decalCount=d.length/8}}
  cam.closed=sc.closed
  // draw
  let drew=false
@@ -165,7 +199,7 @@ function overlay(ui,c,W,H,cam,mesh,sc){
  if(!(out&&z.id==='city'))for(const portal of z.portals){
   const ch=z.map[portal.y]?.[portal.x]
   const name=({'lantern-2':'Up · SOC',lantern:'Down · Lobby','brightwater-yard':'Up · Yard',brightwater:'Down · Plant'})[portal.to]
-   ||(ch==='H'?'Home':ch==='U'?'Up · '+floor(v.zoneName?.(portal.to)):ch==='S'?'Down · '+floor(v.zoneName?.(portal.to)):portal.to==='city'?'Exit':null)
+   ||(ch==='H'?'Home':ch==='U'||ch==='S'?(stairGoesUp(z,portal.x,portal.y)?'Up · ':'Down · ')+floor(v.zoneName?.(portal.to)):portal.to==='city'?'Exit':null)
   if(!name)continue
   const [x,y]=xy(portal.x+.5,portal.y+.5,2.3)
   if(x<0||x>W||y<top||y>bottom)continue

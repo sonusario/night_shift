@@ -14,6 +14,8 @@ import {calls} from './field.js'
 import {quests,exams} from './story.js'
 import {programs,slot as tvSlot} from './tv.js'
 import {chats,barks,thoughts} from './chatter.js'
+import {events} from './events.js'
+import {mesh} from './mesh.js'
 
 const CLIENTS=['harbor','copperline','brightwater','paperkite','ridgeway']
 const CAMPAIGN_IDS=['glasshouse','zer0cool','pruitt','openvalve','drift','tidewater']
@@ -39,6 +41,10 @@ export const rules=reg=>reg.add('rule',Object.entries({
  starterItems:['bike'],
  // timed onsite jobs: offered at these clock times, time allowed, how long the contact waits after
  callTimes:[9*60,13*60,17*60],callBudget:45,callStay:20,
+ // the week: Saturday and Sunday nights off (0 = Monday)
+ nightsOff:[5,6],
+ // Lantern Mesh, the daytime network you build (content/mesh.js)
+ mesh,
  ending:s=>{const t=Object.values(s.trust),avg=t.reduce((a,b)=>a+b,0)/t.length;return avg>=70?'trusted':avg>=40?'kept':'thin'}
 }).map(([id,value])=>({id,value})))
 
@@ -67,6 +73,7 @@ export const threats=reg=>{
  reg.add('chat',chats)
  reg.add('bark',Object.entries(barks).map(([id,lines])=>({id,lines})))
  reg.add('thought',Object.entries(thoughts).map(([id,lines])=>({id,lines})))
+ reg.add('event',events)
 }
 
 export const world=reg=>{

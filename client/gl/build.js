@@ -19,7 +19,7 @@ import {RAY,DOLL,DETAIL,OVER} from './cut.js'
 
 export const LAYOUT={stride:16,pos:0,color:3,fp:7,meta:11,group:15} // meta: H, mode, mat, room
 export const WALL=2.2,DOOR=1.7
-export const K={void:0,tile:1,wood:2,court:3,grass:4,park:5,road:6,pave:7,lot:8,drive:9,water:10,bridge:11,mat:12,up:13,down:14,lock:15,home:16}
+export const K={void:0,tile:1,wood:2,court:3,grass:4,park:5,road:6,pave:7,lot:8,drive:9,water:10,bridge:11,mat:12,up:13,down:14,lock:15,home:16,cross:17,worn:18}
 const rgb=h=>{const n=parseInt(h.slice(1,7),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
 const hex=h=>{const n=parseInt(h.slice(1,7),16);return [n>>16&255,n>>8&255,n&255]}
 const shade=(h,k)=>{const [r,g,b]=hex(h);return '#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v*k))).toString(16).padStart(2,'0')).join('')}
@@ -41,6 +41,10 @@ const STORY_H={lantern:6.2,harbor:4.4,copperline:4.8,brightwater:4.6,paperkite:5
 export const heightOf=b=>b.kind==='story'?STORY_H[b.id]||5:b.id==='flat-home'?6.6:HEIGHT[b.kind]||4
 const GROUND={'=':K.road,'_':K.bridge,'+':K.pave,',':K.grass,'.':K.park,':':K.lot,'v':K.drive,'w':K.water,'D':K.mat,'G':K.drive}
 
+// Floors stack by id: 'b12' is floor 1, 'b12-3' floor 3, 'lantern-2' is above 'lantern'.
+export const levelOf=id=>{const m=/-(\d+)$/.exec(id||'');return m?+m[1]:1}
+// a stair tile goes up when the floor it leads to is higher than this one
+export function stairGoesUp(z,x,y){const p=(z.portals||[]).find(q=>q.x===x&&q.y===y);return p?levelOf(p.to)>levelOf(z.id):z.map[y][x]==='U'}
 export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
  const rows=z.map,w=rows[0].length,h=rows.length,out=!!z.outdoor,pal=out?null:palette(z)
  const solid=new Set(z.solid??'#'),at=(x,y)=>rows[y]?.[x]
@@ -104,7 +108,7 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
  const tiles=new Uint8Array(w*h*4)
  const winter=season==='winter'
  const GCOL={[K.tile]:'#4e5c75',[K.wood]:'#8a5a4a',[K.court]:'#b9844f',[K.grass]:winter?'#d4dee9':'#3f7a68',[K.park]:winter?'#dbe4ee':'#6f8a5a',[K.road]:'#343e58',[K.pave]:'#7d8ba0',
-  [K.lot]:'#3b445b',[K.drive]:'#8d909a',[K.water]:'#245678',[K.bridge]:'#6b5a4c',[K.mat]:'#2c3a52',[K.up]:'#9fb3cd',[K.down]:'#5d6f8c',[K.lock]:'#34435d',[K.home]:'#4a3434',[K.void]:'#0c1323'}
+  [K.cross]:'#343e58',[K.worn]:winter?'#d4dee9':'#3f7a68',[K.lot]:'#3b445b',[K.drive]:'#8d909a',[K.water]:'#245678',[K.bridge]:'#6b5a4c',[K.mat]:'#2c3a52',[K.up]:'#9fb3cd',[K.down]:'#5d6f8c',[K.lock]:'#34435d',[K.home]:'#4a3434',[K.void]:'#0c1323'}
  // Flood each interior up to its doors. Keep named apartment rooms distinct
  // even when a doorway is an ordinary open tile.
  const rooms=new Int32Array(w*h).fill(-1)
@@ -124,12 +128,17 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
   }
  }
  const road=c=>c==='='
+ // zebra crossings ([x,y,along]: along 1 = people cross along x) and worn corner paths
+ const crossAt=new Map((z.cross||[]).map(([x,y,a])=>[y*w+x,a])),worn=new Set((z.desire||[]).map(([x,y])=>y*w+x))
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   let ch=at(x,y),kind,flags=0
   const prop=propAt.get(y*w+x)
   if(prop)ch=prop.ground||(out?',':'.')
-  if(out)kind=GROUND[ch]??(inBlock[y*w+x]?K.pave:K.grass)
-  else kind=ch==='S'?K.down:ch==='U'?K.up:ch==='H'?K.home:ch==='L'?K.lock:'DE'.includes(ch)?K.mat:ch===','?K.court:pal.floor
+  if(out){
+   kind=GROUND[ch]??(inBlock[y*w+x]?K.pave:K.grass)
+   if(crossAt.has(y*w+x)){kind=K.cross;if(crossAt.get(y*w+x))flags|=32}
+   else if(worn.has(y*w+x))kind=K.worn
+  }else kind=ch==='S'||ch==='U'?(stairGoesUp(z,x,y)?K.up:K.down):ch==='H'?K.home:ch==='L'?K.lock:'DE'.includes(ch)?K.mat:ch===','?K.court:pal.floor
   if(out&&kind===K.road){
    // centre line: the edge between the two lanes of a two-tile road
    const hz=road(at(x-1,y))||road(at(x+1,y)),vt=road(at(x,y-1))||road(at(x,y+1))
@@ -146,10 +155,44 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
  // ---- interiors: walls, door frames, stairs -----------------------------------
  if(!out){
   const wallCol=pal.wall
+  const stairUp=(x,y)=>stairGoesUp(z,x,y)
   // the direction from the walkable side of a stair tile into the stairwell
   const stairAway=(x,y)=>{
    for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){const c=at(x+dx,y+dy);if(c!==undefined&&!solid.has(c)&&!'DESUHL'.includes(c))return [-dx,-dy]}
    return [0,-1]
+  }
+  // Stairs. Up: five steps climbing away from the floor you walk in from, between
+  // two cheek walls. Down: a stairwell sunk below the floor (the ground shader
+  // leaves the tile open), five steps dropping away, walls round the well and a
+  // lit nosing on the top step.
+  function stair(x,y,up){
+   const [ax,ay]=stairAway(x,y),n=5,len=1/n
+   // u along the flight (0 at the floor side), v across it: tile-local box → world box
+   const box=(u0,u1,v0,v1,y0,y1,col,o={})=>{
+    const xs=ax?(ax>0?[x+u0,x+u1]:[x+1-u1,x+1-u0]):[x+v0,x+v1],zs=ay?(ay>0?[y+u0,y+u1]:[y+1-u1,y+1-u0]):[y+v0,y+v1]
+    cube(xs[0],y0,zs[0],xs[1],y1,zs[1],col,{ghost:true,fp:[x,y,x+1,y+1],...o})
+   }
+   if(up){
+    for(let i=0;i<n;i++){
+     const top=.12*(i+1)
+     // lighter as they climb, a lit nosing on every edge
+     box(i*len,1,.08,.92,0,top,shade('#8fa6c4',.8+.07*i))
+     box(i*len,i*len+.035,.08,.92,top,top+.018,mint,{e:.5})
+    }
+    for(const [v0,v1] of [[0,.08],[.92,1]])box(0,1,v0,v1,0,.68,shade(wallCol,.8),{mode:DOLL|DETAIL,H:.68})
+   }else{
+    for(let i=0;i<n;i++){
+     const top=-.13*(i+1)
+     // darker as they drop into the well, a pale nosing on every edge
+     box(i*len,(i+1)*len,.08,.92,-.95,top,shade('#8396bb',1-.17*i))
+     box(i*len,i*len+.035,.08,.92,top,top+.012,i?'#c9b27a':gold,{e:i?.15:.6})
+    }
+    for(const [v0,v1] of [[0,.08],[.92,1]])box(0,1,v0,v1,-.95,0,shade(wallCol,.55))
+    box(.96,1,.08,.92,-.95,0,shade(wallCol,.45))
+    // the top edge you step off, and a low rail along each side
+    box(0,.05,.08,.92,-.012,0,gold,{e:.7})
+    for(const [v0,v1] of [[0,.05],[.95,1]]){box(.08,.9,v0,v1,.5,.55,pal.accent,{mode:DOLL|DETAIL,H:.55});for(const u of [.08,.85])box(u,u+.05,v0,v1,0,.5,pal.accent,{mode:DOLL|DETAIL,H:.55})}
+   }
   }
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const ch=at(x,y),room=roomOf(x,y)
@@ -175,19 +218,7 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
      cube(x+.04,.01,y+.04,x+.96,.04,y+.96,'#1f354c',{ghost:true})
      cube(x+.26,.04,y+.45,x+.74,.06,y+.55,mint,{e:.8,ghost:true})
     }
-    if(ch==='U'||ch==='S'){
-     // steps run away from the floor you walk in from: up stairs climb away from
-     // you, down stairs drop away from you (tallest at your feet)
-     const [ax,ay]=stairAway(x,y)
-     for(let i=0;i<4;i++){
-      const top=.092*(ch==='U'?i+1:4-i),u=i*.24,a=ax?(ax>0?x+u:x+1-u-.24):x+.08,b=ay?(ay>0?y+u:y+1-u-.24):y+.08
-      const sx=ax?.24:.84,sz=ay?.24:.84
-      cube(a,0,b,a+sx,top,b+sz,ch==='U'?'#9db5cf':'#495b80',{ghost:true})
-      // the nosing: a lit strip on the edge you step onto
-      const nx=ax>0?a:ax<0?a+sx-.04:a,nz=ay>0?b:ay<0?b+sz-.04:b
-      cube(nx,top,nz,ax?nx+.04:nx+sx,top+.018,ay?nz+.04:nz+sz,ch==='U'?mint:gold,{ghost:true,e:.5})
-     }
-    }
+    if(ch==='U'||ch==='S')stair(x,y,stairUp(x,y))
     if(ch==='H')cube(x+.05,DOOR-.08,y+.3,x+.95,DOOR,y+.7,gold,{e:.8,mode:RAY|DOLL|DETAIL,fp:[x,y,x+1,y+1],H:WALL,ghost:true})
    }
   }

@@ -6,7 +6,9 @@
 // leaves the body toward the camera, rising one tile per tile (the camera is
 // pitched 45°). A group (a building, a wall tile, a tree, a device) blocks a line
 // when one of its boxes crosses it.
-//   · Every line blocked (by anything)  → every group on those lines fades.
+//   · Every line blocked (by anything)  → the fewest groups that leave the player
+//     not fully hidden fade (the biggest blockers first); a rack behind the
+//     one that hides you stays solid.
 //   · A group already fading keeps fading while it still blocks any line.
 //   · Everything else returns to solid.
 // Alpha moves at a fixed rate, so fades in and out are smooth, never a cut.
@@ -19,6 +21,8 @@ const ALL=(1<<BODY.length)-1
 export const sightLines=(px,pz,r)=>BODY.map(([k,h])=>[px+r[0]*k,h,pz+r[1]*k])
 // does the line from o toward the camera (horizontal -fh, rising 1:1) pass through box b?
 export function crosses(b,o,fh){
+ // a box the body point stands inside (a doorway, a device on the tile) is not in front of it
+ if(o[0]>b[0]&&o[0]<b[3]&&o[2]>b[2]&&o[2]<b[5]&&o[1]>b[1]&&o[1]<b[4])return false
  const dx=-fh[0],dz=-fh[1]
  let t0=0,t1=1e9
  if(Math.abs(dx)<1e-6){if(o[0]<=b[0]||o[0]>=b[3])return false}
@@ -31,10 +35,11 @@ export function crosses(b,o,fh){
 const CELL=8
 // Mask of sight lines each nearby occluder blocks. Static groups come from the
 // mesh (mesh.groups, mesh.cells); extra holds dynamic ones (key → boxes).
-// Returns {hits: Map(id → mask), all: mask of lines blocked by anything}.
+// Returns {hits: Map(id → mask), all: mask of lines blocked by anything,
+// fixed: mask of lines blocked by things that cannot fade}.
 export function occlusion(mesh,player,cam,{walk=null,closed=0,extra=null}={}){
  const lines=sightLines(player.x,player.z,cam.r),hits=new Map()
- let all=0
+ let all=0,fixed=0
  const reach=(mesh.top||8)+1
  const xa=Math.min(player.x,player.x-cam.fh[0]*reach)-1,xb=Math.max(player.x,player.x-cam.fh[0]*reach)+1
  const za=Math.min(player.z,player.z-cam.fh[1]*reach)-1,zb=Math.max(player.z,player.z-cam.fh[1]*reach)+1
@@ -50,11 +55,24 @@ export function occlusion(mesh,player,cam,{walk=null,closed=0,extra=null}={}){
    const m=test(g.boxes)
    if(!m)continue
    all|=m
-   if(id>0)hits.set(id,m)
+   if(id>0)hits.set(id,m);else fixed|=m
   }
  }
  if(extra)for(const [key,boxes] of extra){const m=test(boxes);if(m){all|=m;hits.set(key,m)}}
- return {hits,all,full:all===ALL}
+ return {hits,all,fixed,full:all===ALL}
+}
+const bits=m=>{let n=0;for(;m;m&=m-1)n++;return n}
+// The groups to fade when the player is fully hidden: biggest blockers first,
+// until what is left no longer hides every line.
+export function needed(o){
+ if(!o.full)return []
+ const list=[...o.hits].sort((a,b)=>bits(b[1])-bits(a[1])),out=[]
+ for(let i=0;i<list.length;i++){
+  let rest=o.fixed;for(let j=i;j<list.length;j++)rest|=list[j][1]
+  if(rest!==ALL)break
+  out.push(list[i][0])
+ }
+ return out
 }
 // Per-zone fade state. alpha (Uint8Array, one byte per group, 255 = solid) is the
 // texture the renderer samples; dyn(key, boxes) answers a dynamic object's alpha
@@ -74,9 +92,10 @@ export function createFader(mesh){
    dynBoxes.clear()
    const step=Math.min(1,Math.max(0,dt)/FADE)*(1-GHOST)
    const want=new Map()
-   for(const [id,m] of o.hits){
+   for(const id of needed(o))want.set(id,GHOST)
+   for(const [id] of o.hits){
     const cur=typeof id==='number'?level[id]:dynLevel.get(id)??1
-    if(o.full||cur<1)want.set(id,GHOST)
+    if(cur<1)want.set(id,GHOST)
    }
    for(const id of want.keys())active.add(id)
    for(const id of [...active]){

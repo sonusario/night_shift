@@ -100,9 +100,10 @@ export const barks={
 // Thoughts: what someone's top need makes them think (shown as a thought bubble now and then, and in conversation).
 export const thoughts={
  thirst:['I’m thirsty.','I could do with a coffee.'],
- hunger:['I’m hungry.','Is it lunch yet?'],
- energy:['I’m tired.','I need to sit down.'],
- social:['I’d like someone to talk to.','Quiet today.'],
+ food:['I’m hungry.','Is it lunch yet?','I could eat a horse.'],
+ sleep:['I’m tired.','I need to sit down.','Bed soon.'],
+ community:['I’d like someone to talk to.','Quiet today.','Is there anything on this week?'],
+ exercise:['I should get out for a run.','I’ve been sitting all day.','My back needs a walk.'],
  fun:['I’m bored.','Something interesting, please.'],
  happy:['Good day, this.','Feeling good.','I like it here.']
 }

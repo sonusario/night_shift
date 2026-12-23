@@ -6,6 +6,10 @@
 // renders: dialog · ask · terminal · report · shop · travel · notice.
 // Clock: day minutes run at dayMinPerSec; 22:00 starts the shift wherever the
 // player is (be at the console); the shift ends at 06:00.
+// Calendar: s.day counts days from a Monday (day 0). Nights off (rule
+// 'nightsOff', weekday numbers 0 = Monday) have no shift: the clock runs on
+// through midnight and the city has its evening. g.calendar() says where in the
+// week we are; 'newDay' fires each morning.
 import {engine,hash} from './core.js'
 import {registry} from './registry.js'
 import {world} from './world.js'
@@ -19,6 +23,8 @@ import {field} from './field.js'
 import {debug} from './debug.js'
 import {traffic} from './traffic.js'
 import {life} from './life.js'
+import {events} from './events.js'
+import {mesh} from './mesh.js'
 
 export const SAVE_VERSION=3
 
@@ -31,15 +37,19 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  if(reg.all('gen').length)reg.freeze()
  // JSON encodes the disabled duty timer (Infinity) as null.
  if(s.shift?.dutyAt===null)s.shift.dutyAt=Infinity
- for(const [k,v] of Object.entries({visits:{},notes:{},coach:{},keys:{},traced:{},seized:{},buffs:{},parked:{}}))s[k]??=v
+ for(const [k,v] of Object.entries({visits:{},notes:{},coach:{},keys:{},traced:{},seized:{},buffs:{},parked:{},lives:{},events:{},mesh:{nodes:{},log:[]}}))s[k]??=v
+ // older saves: one day per night worked so far
+ s.day??=Math.max(0,s.night-1)
  // the starter bike (older saves get it too)
  for(const i of reg.rule('starterItems'))if(!s.owned.includes(i))s.owned.push(i)
  const g=engine(s);g.reg=reg;g.now=now;g.stack=[]
+ const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']
+ g.calendar=(day=s.day)=>{const dow=day%7;return {day,dow,name:DAYS[dow],short:DAYS[dow].slice(0,3),off:reg.rule('nightsOff').includes(dow),weekend:dow>=5}}
  const top=()=>g.stack.at(-1)
  g.paused=()=>g.stack.some(a=>a.pause)
  sync(g)
- const W=world(g),N=net(g),T=terminal(g,N),P=people(g,W),TR=travel(g,W)
- g.travel=TR
+ const W=world(g),N=net(g),T=terminal(g,N),EV=events(g,W),P=people(g,W),TR=travel(g,W)
+ g.travel=TR;g.events=EV;g.people=P
  P.spawn()
  traffic(g,W).spawn()
  const L=life(g,W);g.life=L
@@ -69,6 +79,7 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
   notice(text){push({kind:'notice',pause:true,text})}
  }
  const Q=quests(g,ui)
+ const MS=mesh(g,ui,W);g.mesh=MS
  const F=field(g,ui,W,T,N);g.field=F
  function openTerminal(){const t=top()?.kind==='terminal'?top():push({kind:'terminal',pause:false,lines:['Lantern SOC · type help'],input:''});t.lines.push(...pending.splice(0));return t}
  // First-time guidance, once per save, written into the console (and as an event for toasts).
@@ -96,11 +107,14 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
   if(g.paused())return
   if(s.shift){s.clock.min=reg.rule('shiftStart')+s.shift.t;return}
   const before=s.clock.min;s.clock.min+=dt*reg.rule('dayMinPerSec')
-  if(before<reg.rule('shiftStart')&&s.clock.min>=reg.rule('shiftStart'))startShift()
+  if(before<reg.rule('shiftStart')&&s.clock.min>=reg.rule('shiftStart')){if(g.calendar().off)g.emit('nightOff',{day:s.day});else startShift()}
+  if(s.clock.min>=1440)newDay(s.clock.min-1440)
  },0)
  function startShift(){s.clock.min=reg.rule('shiftStart');N.start()}
+ // a new calendar day starts at midnight on a night off, or when the shift ends
+ function newDay(min){s.clock.min=min;s.day++;g.emit('newDay',{day:s.day,...g.calendar()})}
  g.on('shiftEnd',sum=>{
-  s.clock.min=6*60
+  newDay(6*60)
   checkExit()
   // dawn closes the console and any tag prompt; paused story activities stay
   g.stack=g.stack.filter(a=>a.pause&&!a.questions?.some(q=>q.kind==='tag'))
@@ -124,6 +138,8 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
   else if(kind==='visitor')signIn(ev.ref)
   else if(kind==='travel')push({kind:'travel',pause:true,zones:busList()})
   else if(kind==='tv')watch()
+  else if(kind==='event')EV.use(ev.ref,ui)
+  else if(kind==='mesh')MS.open(entDef(ev.ref)?.place)
  })
  // Television: what's on now, the same on every set. A program with a card asks it once.
  const program=()=>{const list=reg.all('program');return list.length?list[Math.floor(s.clock.min/reg.rule('tvSlot'))%list.length]:null}
@@ -160,8 +176,8 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  // Client reception: sign the visitor log for a day badge to the staff side.
  function signIn(ref){
   const d=entDef(ref),c=d.client
-  if(s.visits[c]===s.night)return ui.notice('You are signed in for today. Your visitor badge opens the staff doors.')
-  s.visits[c]=s.night;g.emit('signedIn',{client:c})
+  if(s.visits[c]===s.day)return ui.notice('You are signed in for today. Your visitor badge opens the staff doors.')
+  s.visits[c]=s.day;g.emit('signedIn',{client:c})
   ui.notice(d.note||'You sign the visitor log and clip on a day badge. Staff doors will open for you until tomorrow.')
  }
  const entDef=ref=>{for(const z of reg.all('zone'))for(const e of z.ents||[])if(e.id===ref)return e}
@@ -171,9 +187,11 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  }
  function sleep(){
   if(s.shift)return ui.notice('You are on shift.')
-  // before the shift: skip to 22:00 and the shift starts; after: skip to morning
-  if(s.clock.min>=reg.rule('dayStart')&&s.clock.min<reg.rule('shiftStart'))startShift()
-  else s.clock.min=reg.rule('dayStart')
+  // before the shift: skip to 22:00 and the shift starts; after (or on a night off): skip to morning
+  const start=reg.rule('dayStart')
+  if(s.clock.min>=start&&s.clock.min<reg.rule('shiftStart')&&!g.calendar().off)startShift()
+  else if(s.clock.min>=start)newDay(start)
+  else s.clock.min=start
   g.emit('slept',{})
  }
  const shopItems=ref=>ref==='controls'
@@ -254,7 +272,10 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
   return min
  })
  g.handle('sleep',()=>sleep())
- g.handle('clockIn',()=>{if(!s.shift&&s.clock.min<reg.rule('shiftStart')){startShift();return true}return false})
+ g.handle('clockIn',()=>{
+  if(s.shift||s.clock.min>=reg.rule('shiftStart'))return false
+  if(g.calendar().off){g.emit('nightOff',{day:s.day,asked:true});return false}
+  startShift();return true})
 
  // --- read side --------------------------------------------------------------
  g.view=()=>{
@@ -265,10 +286,10 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
    shift:s.shift?{t:s.shift.t,open:N.list().length}:null,
    activity:top()||null,tracker:[...Q.tracker(),...F.tracker()],ride:s.ride||null,rides:Object.entries(reg.rule('vehicles')).filter(([,v])=>s.owned.includes(v.item)).map(([k])=>k),
    parked:Object.entries(reg.rule('vehicles')).filter(([m,v])=>s.owned.includes(v.item)&&s.ride!==m&&!W.carried(m)).map(([mode])=>({mode,...W.vehicleAt(mode)})).filter(p=>p.z===z),
-   home:g.home(),owned:s.owned,tv:program(),nearest:W.nearest(z,p.pos.x,p.pos.y),ending:s.flags.ending||null,access:need=>W.access(need)}
+   home:g.home(),owned:s.owned,tv:program(),cal:g.calendar(),events:EV.today(),mesh:MS.view(),nearest:W.nearest(z,p.pos.x,p.pos.y),ending:s.flags.ending||null,access:need=>W.access(need)}
  }
  // citizens and waiting people are rebuilt from the seed and clock, so they are not saved
- g.save=()=>{const e={};for(const id in s.e)if(!/^(cit|fx|veh|car):/.test(id)){const o=s.e[id];if(o.act||o.say||o.yaw!=null){const {act,say,think,yaw,...rest}=o;e[id]=rest}else e[id]=o}return JSON.stringify({...s,e})}
+ g.save=()=>{const e={};for(const id in s.e)if(!/^(cit|fx|veh|car|ev):/.test(id)){const o=s.e[id];if(o.act||o.say||o.yaw!=null){const {act,say,think,yaw,...rest}=o;e[id]=rest}else e[id]=o}return JSON.stringify({...s,e})}
  Object.assign(g,{ui,world:W,net:N,term:T,quests:Q,people:P,mastery:o=>mastery(g,o)})
  debug(g,{N,Q,sync,people:P,W,T})
  for(const t of ['flag','questDone'])g.on(t,()=>sync(g))
@@ -280,8 +301,8 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
 function fresh(seed,reg){
  const start=reg.rule('start')
  return {v:SAVE_VERSION,seed,nextId:0,e:{player:{pos:{...start,x:start.x+.5,y:start.y+.5},body:{r:.3},name:'You',look:'player'}},
-  clock:{min:reg.rule('dayStart')},night:1,act:0,money:0,rep:0,trust:Object.fromEntries(reg.all('client').map(c=>[c.id,70])),
-  seen:{},quests:{},flags:{},camp:{},visits:{},notes:{},coach:{},keys:{},traced:{},seized:{},buffs:{},parked:{},controls:[],owned:[],ride:null,exams:[],examTries:{},history:[],shift:null,settings:{}}
+  clock:{min:reg.rule('dayStart')},day:0,night:1,act:0,money:0,rep:0,trust:Object.fromEntries(reg.all('client').map(c=>[c.id,70])),
+  seen:{},quests:{},flags:{},camp:{},visits:{},notes:{},coach:{},keys:{},traced:{},seized:{},buffs:{},parked:{},lives:{},events:{},mesh:{nodes:{},log:[]},controls:[],owned:[],ride:null,exams:[],examTries:{},history:[],shift:null,settings:{}}
 }
 export function load(text){
  const s=typeof text==='string'?JSON.parse(text):text

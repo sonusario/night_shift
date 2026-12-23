@@ -75,8 +75,8 @@ export function display(ui,c,W,H,time){
  c.textBaseline='middle'
  if(!ui.page&&!a){
   box(0,0,W,51,bg);box(0,50,W,2,rim)
-  text('N'+v.night+'  '+clock(v.clock),12,15,mint,15,'left',104,true,true)
-  text('$'+v.money+'   REP '+v.rep,12,36,muted,12,'left',110,true,true)
+  text(v.cal.short+'  '+clock(v.clock),12,15,mint,15,'left',104,true,true)
+  text(v.cal.off&&!v.shift?'NIGHT OFF  $'+v.money:'$'+v.money+'   REP '+v.rep,12,36,v.cal.off&&!v.shift?gold:muted,12,'left',110,true,true)
   text(v.zone.name,124,25,white,14,'left',W-211,true)
   button('menu','MENU',W-77,4,72,43,()=>menu('menu'))
   // camera: turn 45° either way; the needle points north
@@ -181,7 +181,7 @@ export function display(ui,c,W,H,time){
  const L=x+16,B=width-32
  box(0,0,W,H,'#050a15aa');box(x,top,width,bottom-top,bg)
  box(x,top,width,46,slate);box(x,top,width,3,radio?gold:mint)
- const titles={rides:'Your vehicles',phone:'Field phone  /  '+clock(v.clock),debug:'Debug',intro:'NIGHT SHIFT   /   01',ending:'DAYBREAK',menu:'LANTERN   /   PAUSE',notes:'Field notes',sound:'Sound mixer',journal:'Field journal',map:'Lantern City',save:'Save station',reset:'Reset progress?',restore:'Replace progress?',about:'About Night Shift',help:'Field guide',terminal:'SOC   '+clock(v.clock)+'   '+(v.shift?v.shift.open+' open · '+v.focus+' focus':'Standby'),travel:'City bus',shop:'Supply desk   $'+v.money,notice:'Dispatch',dialog:a?.quest?g.reg.get('quest',a.quest)?.title:'Conversation',report:a?.title,ask:a?.title,brief:'Clock in',recovery:'Save recovery'}
+ const titles={rides:'Your vehicles',phone:'Field phone  /  '+clock(v.clock),debug:'Debug',intro:'NIGHT SHIFT   /   01',ending:'DAYBREAK',menu:'LANTERN   /   PAUSE',notes:'Field notes',sound:'Sound mixer',journal:'Field journal',map:'Lantern City',save:'Save station',reset:'Reset progress?',restore:'Replace progress?',about:'About Night Shift',help:'Field guide',terminal:'SOC   '+clock(v.clock)+'   '+(v.shift?v.shift.open+' open · '+v.focus+' focus':'Standby'),travel:'City bus',shop:'Supply desk   $'+v.money,notice:'Dispatch',dialog:a?.quest?g.reg.get('quest',a.quest)?.title:'Conversation',report:a?.title,ask:a?.title,brief:'Clock in',recovery:'Save recovery',mesh:'Lantern Mesh   $'+v.money}
  const canClose=!['intro','dialog','report','notice','recovery'].includes(page)&&!(page==='ask'&&a.done)
  text(titles[page]||page,L,top+24,radio?gold:mint,16,'left',B-(canClose?60:0),true,true)
  if(canClose)button('back',ui.touch?'BACK':'BKSP · BACK',x+width-(ui.touch?69:115),top+4,ui.touch?64:110,40,()=>ui.back())
@@ -267,6 +267,22 @@ export function display(ui,c,W,H,time){
   }
   break
  case 'notice':para(a.text);next();break
+ case 'mesh':{
+  para(a.name,gold,18)
+  if(a.hostRep==null){para('Nobody here can host a node.',muted);break}
+  if(a.node){
+   cap(a.node.tier.toUpperCase()+'  /  reaches '+a.node.homes+' homes  /  since '+g.calendar(a.node.since).short+' (day '+(a.node.since+1)+')')
+   para(a.node.issue?'Needs a visit: the fix below.':'Running fine.',a.node.issue?rose:mint,15)
+  }else para('A ladder up to the roof. With the host’s say-so, a node here would bring the co-op’s Wi-Fi to every home nearby. Each covered home pays $'+g.reg.rule('mesh').pay+' every morning.',white,15)
+  cap('Answer the set-up question to install. A miss costs nothing.')
+  for(const o of a.options){
+   const label=(o.op==='fix'?o.name:'$'+o.price+'  '+o.name)+'\n'+o.note+(o.why?'\n'+o.why:'')
+   row('mesh-'+o.id,label,()=>ui.mesh(a.place,o.id),o.ready&&o.op==='fix',o.ready?null:rim)
+  }
+  const m=v.mesh
+  cap('THE CO-OP  /  '+m.nodes.length+(m.nodes.length===1?' node':' nodes')+'  /  '+m.homes+' of '+m.total+' homes'+(m.last?'  /  last morning $'+m.last.pay:''))
+  break
+ }
  case 'report':
   for(const [name,value] of a.rows){text(name,L,y+14,muted);text(String(value),L+B,y+14,gold,16,'right',130,true,true);y+=30}
   next()
@@ -286,7 +302,8 @@ export function display(ui,c,W,H,time){
    row(z.id,(z.id===stop?'CALL · ':'')+z.name+'   ~'+z.min+' min\n'+z.addr,()=>ui.board(z.id),z.id===stop||z.kind==='story')
   break
  case 'terminal':{
-  if(!live)row('start','Start the night shift at 22:00',()=>send('clockIn'),true)
+  if(!live&&v.cal?.off)row('start','Tonight is your night off\nRest until '+g.calendar(v.cal.day+1).name+' morning',()=>send('sleep'),true)
+  else if(!live)row('start','Start the night shift at 22:00',()=>send('clockIn'),true)
   const run=line=>ui.command(line,true)
   if(!live||ui.pane==='log'){
    if(!live&&a.lines.length===1)para('Type help for commands. The queue opens at 22:00.',muted,14)
@@ -442,6 +459,13 @@ export function display(ui,c,W,H,time){
    }
    for(const other of calls)if(other!==call)row('call-'+other.id,clock(other.due)+' · '+other.title,()=>ui.phone(other.id))
   }else para('No active calls. Daytime jobs appear here.',muted)
+  cap('TODAY  /  '+v.cal.name+(v.cal.off?'  /  night off':'  /  shift at 22:00'))
+  if(!v.events.length)para('Nothing on in the city today.',muted,14)
+  for(const e of v.events)row('event-'+e.key,(e.live?'ON NOW  ':String(e.from).padStart(2,'0')+':00  ')+e.name+(e.sec&&!e.done?'  ·  help needed':e.done?'  ·  helped':'')+'\n'+e.place+'  ·  until '+String(e.to).padStart(2,'0')+':00',()=>ui.goEvent(e),e.live,e.past?rim:e.sec&&!e.done?gold:null)
+  const m=v.mesh
+  cap('LANTERN MESH  /  '+m.nodes.length+(m.nodes.length===1?' node':' nodes')+'  /  '+m.homes+' homes'+(m.last?'  /  $'+m.last.pay+' this morning':''))
+  if(!m.nodes.length)para('Build a neighbourhood Wi-Fi co-op: climb the roof hatch in a café, shop or block of flats and install a node. Every home it reaches pays each morning.',muted,14)
+  for(const n of m.nodes)if(n.issue)row('node-'+n.place,'!  '+n.issue+'\n'+n.name,()=>ui.goZone(n.place),false,rose)
   const past=g.s.field.calls.filter(c=>!calls.includes(c))
   if(past.length)cap('RECENT CALLS')
   for(const c of past)para(c.title+' · '+(c.state==='open'?'overdue':c.state),muted,14)
@@ -464,16 +488,21 @@ export function display(ui,c,W,H,time){
   const city=g.reg.get('zone','city'),cols=city.map[0].length,scale=Math.max(1,Math.min(9,B/cols))
   const h=ui.cam.heading
   cap('North up  ·  Camera '+['↑ N','↗ NE','→ E','↘ SE','↓ S','↙ SW','← W','↖ NW'][h]+'  ·  Tap a number')
-  for(const [i,[label,color]] of [['You',gold],['⌂ Home',white],['Bus','#76cbff'],['! Call',rose],['Park','#86bf83']].entries()){
-   const u=L+i*B/5
-   box(u,y+4,9,9,color);text(label,u+14,y+9,white,13,'left',B/5-16)
+  for(const [i,[label,color]] of [['You',gold],['⌂ Home',white],['Bus','#76cbff'],['! Call',rose],['Park','#86bf83'],['E Event',gold],['Mesh',mint]].entries()){
+   const u=L+(i%5)*B/5,yy=y+Math.floor(i/5)*20
+   box(u,yy+4,9,9,color);text(label,u+14,yy+9,white,13,'left',B/5-16)
   }
-  y+=26
+  y+=46
   const mh=city.map.length*scale
   box(L,y,cols*scale,mh,'#204047')
   const colour={'=':'#2b3550','+':'#5c6c80','v':'#5c6c80',':':'#2f384c','_':'#6b5a4c','w':'#25577b','#':'#16253b','G':'#16253b','.':'#86bf83'}
   city.map.forEach((line,j)=>{let run=null,start=0;for(let i=0;i<=line.length;i++){const k=colour[line[i]]||null;if(k!==run){if(run)box(L+start*scale,y+j*scale,(i-start)*scale,scale,run);run=k;start=i}}})
   for(const e of city.ents)if(e.kind==='travel')box(L+e.x*scale-1,y+e.y*scale-1,3,3,'#76cbff')
+  // the mesh: a soft ring for each node's reach
+  for(const n of v.mesh.nodes)if(n.door){
+   c.beginPath();c.arc(L+(n.door.x+.5)*scale,y+(n.door.y+.5)*scale,n.range*scale,0,Math.PI*2);c.fillStyle=n.issue?'#fa776f22':'#66f6ca22';c.fill();c.strokeStyle=n.issue?'#fa776f88':'#66f6ca88';c.lineWidth=1.5;c.stroke()
+   box(L+n.door.x*scale-2,y+n.door.y*scale-2,5,5,n.issue?rose:mint)
+  }
   const homePlace=g.reg.get('place',v.home.place)
   // Map destinations use the current ride. Only the phone offers a transfer.
   const trip=id=>g.travel.best(v.player.pos,id,[v.ride||'walk'])
@@ -496,6 +525,7 @@ export function display(ui,c,W,H,time){
   if(homePlace)pin(homePlace,'⌂',white,()=>ui.goHome())
   for(const c of calls)pin(g.reg.get('place',c.place),'!'+(calls.length>1?c.id.slice(1):''),rose,()=>ui.phone(c.id))
   key.forEach((p,i)=>pin(p,String(i+1),slate,()=>ui.goZone(p.id)))
+  for(const e of v.events)if(!e.past){const at=e.at||g.reg.get('place',e.zone)?.city;if(at)pin({city:at},'E',e.live?gold:slate,()=>ui.goEvent(e))}
   for(const mode of v.rides)if(mode!==v.ride&&!g.world.carried(mode)){
    const at=g.world.vehicleAt(mode)
    if(at?.z==='city')pin({city:at},mode==='bike'?'B':'C',mint,()=>ui.pickup(mode))
@@ -514,6 +544,7 @@ export function display(ui,c,W,H,time){
   }
   y+=mh+10
   for(const c of calls)row('map-'+c.id,'!  '+clock(c.due)+' · '+c.title+'\n'+g.reg.get('place',c.place).name,()=>ui.phone(c.id),true)
+  for(const e of v.events)if(!e.past)row('mapev-'+e.key,'E  '+(e.live?'On now':String(e.from).padStart(2,'0')+':00')+' · '+e.name+'\n'+e.place,()=>ui.goEvent(e),e.live)
   if(homePlace)row('home','⌂  Home  ·  '+homePlace.name+'\n'+homePlace.addr+'  ·  '+(t=>t.mode+' ~'+t.min+' min')(trip(homePlace.id)),()=>ui.goHome(),true)
   for(const mode of v.rides)if(mode!==v.ride&&!g.world.carried(mode))
    row('get-'+mode,mode==='bike'?'B  ·  Get your bike':'C  ·  Get your car',()=>ui.pickup(mode))
@@ -539,6 +570,9 @@ export function display(ui,c,W,H,time){
   para('On a controller, hold LT, RT or both and every button and label on screen shows a face button or d-pad direction. Press it to click that thing, no stick needed. LT holds the first eight in reading order, RT the next eight, both triggers the eight after that. LB and RB page through longer lists while a trigger is held.')
   para('At the SOC console, clock in to skip to 22:00. Use ls to list alerts and open 1 to inspect alert 1. Try logs 1, trace 1 or hash 1 when available. Use tag 1, then open 1 again and respond 1 2 to send option 2.')
   para('For a duty, flag 3 1 4 toggles rows 1 and 4 on duty 3. Submit with submit 3. Type help for all commands. Shift time runs while working. At dawn, read your report.')
+  para('The week has two nights off, Saturday and Sunday. On a night off the console offers rest until the next morning instead of a shift.')
+  para('Every day the phone lists community events: markets, matches, quiz nights, clean-ups and more. Crowds turn up, and many have a security problem to sort out for money and reputation.')
+  para('Lantern Mesh is the co-op Wi-Fi. Climb a roof hatch to put up a node: answer its question to install it. Every home in range pays each morning. Nodes break now and then; fix them with another question. Better nodes need mastery of their objective.')
   para('Study at desks. Use the laptop for home gear and Procurement for security controls. Speak to your contact to retry a failed step. Exam retries require another shift.')
   break
  case 'save':

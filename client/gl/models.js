@@ -68,10 +68,21 @@ export const PROPS={
  cell:[...[.1,.35,.6,.85].map(x=>P(x,0,.45,x+.05,1.8,.55,'#94a6b6')),P(0,1.75,.44,1,1.85,.56,ink)],
  crate:[P(.1,0,.1,.9,.8,.9,'#8a6a50')],
  pumpkin:[P(.3,0,.3,.7,.32,.7,'#f08a2c'),P(.46,.32,.46,.54,.4,.54,'#3f7a3a')],
- wreath:[P(.3,.3,0,.7,.7,.06,'#2f8d5a'),P(.46,.55,.05,.54,.65,.08,red)]
+ wreath:[P(.3,.3,0,.7,.7,.06,'#2f8d5a'),P(.46,.55,.05,.54,.65,.08,red)],
+ // a ladder up the back wall to the roof (Lantern Mesh hosts)
+ hatch:[P(.22,0,.02,.28,2.1,.08,'#9aa4b5',{mat:MAT.metal}),P(.72,0,.02,.78,2.1,.08,'#9aa4b5',{mat:MAT.metal}),...[.3,.6,.9,1.2,1.5,1.8].map(y=>P(.28,y,.03,.72,y+.05,.07,'#c9d2df')),P(.2,2.05,0,.8,2.2,.3,'#3b4256'),P(.44,1.3,.08,.56,1.42,.1,mint,{e:.9})],
+ // community events
+ stall:[...[[.04,.04],[.9,.04],[.04,.9],[.9,.9]].map(([x,z])=>P(x,0,z,x+.06,1.5,z+.06,'#6d4630')),P(.02,.62,.02,.98,.72,.98,'#8a5a3c'),P(0,1.48,0,1,1.56,1,'#df5d4d'),P(.12,1.56,0,.24,1.6,1,snow),P(.36,1.56,0,.48,1.6,1,snow),P(.6,1.56,0,.72,1.6,1,snow),P(.84,1.56,0,.96,1.6,1,snow),P(.12,.72,.2,.3,.86,.4,gold),P(.4,.72,.5,.58,.82,.7,'#4abb78'),P(.66,.72,.25,.86,.9,.45,red)],
+ banner:[P(.06,0,.46,.12,1.9,.54,'#2a3346'),P(.88,0,.46,.94,1.9,.54,'#2a3346'),P(.1,1.3,.47,.9,1.85,.53,gold,{e:.3}),P(.16,1.4,.46,.84,1.75,.47,ink),P(.22,1.5,.455,.78,1.65,.46,snow,{e:.4})],
+ speaker:[P(.2,0,.25,.8,1.1,.75,'#1b2233'),P(.3,.15,.75,.7,.55,.77,'#3b4256'),P(.38,.7,.75,.62,.95,.77,'#3b4256'),P(.46,.3,.77,.54,.4,.78,mint,{e:.8})],
+ arch:[P(0,0,.42,.14,2.2,.58,red),P(.86,0,.42,1,2.2,.58,red),P(0,2.05,.42,1,2.3,.58,red),P(.15,2.1,.41,.85,2.25,.42,snow,{e:.4})],
+ kiosk:[P(.3,0,.4,.36,1.4,.46,'#2a3346'),P(.08,.9,.44,.92,1.45,.5,snow),P(.14,.98,.5,.86,1.38,.51,sky,{e:.5}),P(.4,1.05,.51,.6,1.3,.52,ink)],
+ // a Lantern Mesh node on a roof: mast, router box, status light
+ meshnode:[P(.45,0,.45,.55,1.1,.55,'#9aa4b5',{mat:MAT.metal}),P(.3,.5,.3,.7,.8,.7,snow),P(.36,.62,.7,.44,.68,.71,mint,{e:1}),P(.47,1.1,.47,.53,1.5,.53,'#c9d2df'),P(.42,1.45,.42,.58,1.52,.58,mint,{e:1,light:[.4,1,.8,1.6]})],
+ meshnodeDown:[P(.45,0,.45,.55,1.1,.55,'#9aa4b5',{mat:MAT.metal}),P(.3,.5,.3,.7,.8,.7,snow),P(.36,.62,.7,.44,.68,.71,red,{e:1}),P(.47,1.1,.47,.53,1.5,.53,'#c9d2df'),P(.42,1.45,.42,.58,1.52,.58,red,{e:1})]
 }
 // Zone entity looks that are drawn as props (devices); other looks are people.
-export const DEVICES=new Set(['camera','reader','sensor','lamp','clipboard','coffee','fence','bollard','ups','generator','locker','pc','tv','books','stop'])
+export const DEVICES=new Set(['camera','reader','sensor','lamp','clipboard','coffee','fence','bollard','ups','generator','locker','pc','tv','books','stop','hatch','stall','banner','speaker','arch','kiosk','table','box','board'])
 
 // ---- vehicles (origin at the centre on the ground, facing +x) ----------------
 export const CARS=['#ee785f','#4f8fc0','#e8d070','#6fb58a','#c9cdd6','#8b5fb0']
