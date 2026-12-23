@@ -36,7 +36,8 @@ addEventListener('blur',clear)
 ui.isFullscreen=()=>!!document.fullscreenElement
 ui.fullscreen=()=>{
  if(document.fullscreenElement)document.exitFullscreen?.()
- else document.documentElement.requestFullscreen?.({navigationUI:'hide'}).catch(()=>{})
+ // Keyboard Lock keeps Esc as the game's back key in full screen (hold Esc to leave)
+ else document.documentElement.requestFullscreen?.({navigationUI:'hide'}).then(()=>navigator.keyboard?.lock?.(['Escape']).catch(()=>{})).catch(()=>{})
 }
 addEventListener('keydown',e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return

@@ -98,6 +98,19 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
   const al=H>1&&fade?fade(e.id,[[tx+.3,0,ty+.3,tx+.7,H,ty+.7]]):1
   emit(parts,T(e.pos.x-.5,0,e.pos.y-.5),0,0,Infinity,al)
  }
+ // a race course: posts and rope between the closed lane and the open road, an arch at the start
+ if(out)for(const ev of v.events||[]){
+  const c=ev.course;if(!c||c.z!==z.id)continue
+  for(const [x,y,dx,dy] of c.ropes){
+   if(!near(x+.5,y+.5,1))continue
+   const red=(x+y)%2?'#ff6b6b':'#f4f1ea',post='#d9dde6'
+   // the edge in tile-local coordinates: a line along z (dx) or along x (dy)
+   const parts=dx?[[dx>0?.94:0,0,0,dx>0?1:.06,.55,.06,post],[dx>0?.95:.01,.44,0,dx>0?.99:.05,.48,1,red]]
+                 :[[0,0,dy>0?.94:0,.06,.55,dy>0?1:.06,post],[0,.44,dy>0?.95:.01,1,.48,dy>0?.99:.05,red]]
+   emit(parts,T(x,0,y))
+  }
+  const [sx,sy]=c.tiles[0];if(near(sx+.5,sy+.5,2))emit(PROPS.arch,T(sx,0,sy))
+ }
  // Lantern Mesh nodes on the roofs of the buildings that host them (red light: needs a visit)
  if(out)for(const n of v.mesh?.nodes||[]){
   const b=(z.blocks||[]).find(q=>q.id===n.place);if(!b||!near(b.x+b.w/2,b.y+b.h/2,4))continue

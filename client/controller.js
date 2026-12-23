@@ -61,7 +61,9 @@ export function controller(storage,touch=false){
    ui.open(['help','save','about','sound'].includes(ui.page)?'menu':null)
   }else if(top()?.kind==='terminal'&&ui.pane!=='queue'&&ui.g.s.shift)ui.consolePane('queue')
   else if(!top())ui.open('menu')
-  else if(['terminal','shop','travel','ask'].includes(top().kind))ui.send('close')
+  // every activity with a back button closes the same way (mesh, shop, travel …);
+  // dialogs, notices, reports and a finished ask have no back button: they advance
+  else if(!['dialog','report','notice'].includes(top().kind)&&!(top().kind==='ask'&&top().done))ui.send('close')
  }
  ui.consolePane=(pane,id=ui.sel)=>{
   ui.pane=pane;ui.sel=id;ui.scroll=0;ui.follow=pane==='log'
@@ -314,6 +316,8 @@ export function controller(storage,touch=false){
     ui.hist=Math.max(0,Math.min(ui.history.length,ui.hist+(key==='ArrowUp'?-1:1)))
     ui.input=ui.history[ui.hist]||''
    }else if(key==='PageUp'||key==='PageDown')ui.scrollBy(key==='PageUp'?-140:140)
+   // Backspace with nothing typed is a back key here too
+   else if(key==='Backspace'&&!ui.input)ui.back()
    else ui.type(key)
    return
   }

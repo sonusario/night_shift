@@ -533,6 +533,50 @@ test('content: every event and mesh card concept exists',()=>{
  for(const i of M.issues)for(const c of i.cards)assert(reg.cardsBy.concept[c],i.id+' '+c)
 })
 
+test('fun run: a roped course round the park, closed to traffic only during the race, runners not saved',()=>{
+ const g=game(),EV=g.events
+ const d=[...Array(28).keys()].find(d=>EV.plan(d).some(e=>e.id==='run'));assert(d!=null,'no fun run in four weeks')
+ const e=EV.plan(d).find(x=>x.id==='run'),c=EV.course(e);assert(c&&c.len>=16,'no course')
+ const m=g.reg.get('zone','city').map;assert(c.tiles.every(([x,y])=>m[y][x]==='='),'course leaves the road')
+ for(let i=0;i<c.len;i++){const [ax,ay]=c.path[i],[bx,by]=c.path[(i+1)%c.len];assert(Math.max(Math.abs(ax-bx),Math.abs(ay-by))===1,'course is not one loop')}
+ g.s.day=d;const [x,y]=c.tiles[5]
+ g.s.clock.min=e.from*60+5;g.step(.1);assert(!g.world.closed('city',x+.5,y+.5),'closed before the race')
+ g.s.clock.min=e.from*60+45;for(let i=0;i<5;i++)g.step(.1)
+ assert(g.world.closed('city',x+.5,y+.5),'not closed during the race')
+ const runners=Object.values(g.s.e).filter(o=>o.runner);assert(runners.length>=8,'no runners')
+ const a=runners.map(o=>({...o.pos}));for(let i=0;i<10;i++)g.step(.1)
+ assert(runners.some((o,i)=>Math.hypot(o.pos.x-a[i].x,o.pos.y-a[i].y)>.3),'runners stand still')
+ const [r1,r2]=[c.ropes[0],c.ropes[Math.floor(c.ropes.length/2)]],p=g.world.path('city',r1[0]+r1[2]+.5,r1[1]+r1[3]+.5,r2[0]+r2[2]+.5,r2[1]+r2[3]+.5,true,false,'car')
+ assert(p,'the open lane is cut off')
+ assert(!p||p.every(([px,py])=>!g.world.closed('city',px,py)),'a car route crosses the course')
+ assert(!/runner/.test(g.save()))
+ g.s.clock.min=e.to*60+5;for(let i=0;i<5;i++)g.step(.1)
+ assert(!g.world.closed('city',x+.5,y+.5),'road not reopened');assert(!Object.values(g.s.e).some(o=>o.runner),'runners left behind')
+})
+
+test('parking: kerbside bays off the road, and cars park in a bay or car park, not on the road',()=>{
+ const g=game(),z=g.reg.get('zone','city'),m=z.map
+ const bays=[];for(let y=0;y<m.length;y++)for(let x=0;x<m[y].length;x++)if(m[y][x]==='b')bays.push([x,y])
+ assert(bays.length>20,'no street bays: '+bays.length)
+ for(const [x,y] of bays)assert([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>m[y+dy][x+dx]==='=')&&[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>m[y+dy][x+dx]==='+'),'bay off the kerb at '+x+','+y)
+ g.s.clock.min=7*60+30;const parkedOn=new Map()
+ for(let i=0;i<1500;i++){g.step(.2);for(const [id,o] of Object.entries(g.s.e))if(id.startsWith('car:')&&o.pos.z==='city')parkedOn.set(id,m[Math.floor(o.pos.y)][Math.floor(o.pos.x)])}
+ assert(parkedOn.size>0,'nobody parked in town')
+ const onRoad=[...parkedOn.values()].filter(c=>c==='='||c==='_').length
+ assert(onRoad<=parkedOn.size*.25,'cars left on the road: '+onRoad+'/'+parkedOn.size)
+})
+
+test('crowds: people standing together keep a little apart',()=>{
+ const g=game(),p=g.ent('player'),cits=Object.entries(g.s.e).filter(([k,e])=>k.startsWith('cit:')).slice(0,6)
+ const z=g.world.zone('city'),m=z.def.map;let spot=null
+ for(let y=10;y<m.length-10&&!spot;y++)for(let x=10;x<m[y].length-10;x++)if(m[y].slice(x-3,x+4)===',,,,,,,'&&m[y-2].slice(x-3,x+4)===',,,,,,,'&&m[y+2].slice(x-3,x+4)===',,,,,,,'){spot={x:x+.5,y:y+.5};break}
+ p.pos={z:'city',x:spot.x+3,y:spot.y}
+ for(const [,c] of cits){c.pos={z:'city',x:spot.x,y:spot.y};delete c.path;delete c.goal;delete c.act;c.spot={z:'city',...spot}}
+ g.s.clock.min=12*60;for(let i=0;i<60;i++){for(const [,c] of cits){delete c.path;delete c.goal}g.step(.05)}
+ let close=0;for(let i=0;i<cits.length;i++)for(let j=i+1;j<cits.length;j++){const a=cits[i][1].pos,b=cits[j][1].pos;if(Math.hypot(a.x-b.x,a.y-b.y)<.45)close++}
+ assert.equal(close,0,'people still on top of each other')
+})
+
 test('legacy save: lantern.v2 study progress carries over by card order',()=>{
  const g=game(),n=importLegacy(g,{seen:{0:{interval:4,due:T0+4*DAY,last:T0,count:2,grade:2},689:{interval:1,due:T0,last:T0-DAY,count:1}}})
  assert.equal(n,2);assert.equal(g.s.seen[g.reg.all('card')[0].id].S,4)

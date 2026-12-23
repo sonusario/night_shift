@@ -18,8 +18,8 @@
 //     Some drive (houses have garages and driveways), some cycle.
 //
 // Outdoor tiles: '#' solid, 'w' water, '=' road, '_' bridge, '+' pavement and
-// front walks, ',' grass, '.' park, ':' parking, 'v' driveway, 'D' door,
-// 'G' garage door (solid). Cars may use '=', '_', ':' and 'v' only.
+// front walks, ',' grass, '.' park, ':' parking, 'b' street parking bay, 'v' driveway,
+// 'D' door, 'G' garage door (solid). Cars may use '=', '_', ':', 'b' and 'v' only.
 // Houses are mostly private (locked, residents hold keys); one is for sale and
 // becomes the player's home when they buy the 'house' item.
 //
@@ -294,6 +294,26 @@ function generate(seed){
    if(m[y]?.[x]==='+'&&m[y+dy]?.[x+dx]==='='){best={x,y,near:bl,road:{x:x+dx,y:y+dy}};break}
   }
   if(best)stops.push(best)
+ }
+ // Street parking: here and there the road widens into a lane of parallel bays ('b')
+ // and the pavement steps back onto the grass, so a parked car never blocks traffic.
+ {
+  const stopTiles=new Set(stops.map(s=>s.y*W+s.x)),decorAt=new Set(city.decor.map(d=>d.y*W+d.x)),worn=new Set(desire.map(([x,y])=>y*W+x))
+  const nearCross=(x,y)=>{for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(crossSet.has((y+dy)*W+x+dx))return true}
+  // a pavement tile with road on one side and plain grass behind it, clear of crossings, stops and walks
+  const ok=(x,y,dx,dy)=>m[y]?.[x]==='+'&&m[y+dy]?.[x+dx]==='='&&m[y-dy]?.[x-dx]===','&&!stopTiles.has(y*W+x)&&!decorAt.has((y-dy)*W+x-dx)&&!worn.has((y-dy)*W+x-dx)&&!nearCross(x,y)&&!around(x,y,'D')&&!around(x,y,'v')
+  for(const [dx,dy] of [[0,1],[0,-1],[1,0],[-1,0]]){
+   const ax=dy?1:0,ay=dx?1:0 // the direction along the kerb
+   for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){
+    if(!ok(x,y,dx,dy)||ok(x-ax,y-ay,dx,dy))continue // only at the start of a run
+    let n=0;while(n<8&&ok(x+ax*n,y+ay*n,dx,dy))n++
+    if(n<4||r()>.4)continue
+    const len=Math.min(n,4+Math.floor(r()*3)),bx=x+ax*Math.floor((n-len)/2),by=y+ay*Math.floor((n-len)/2)
+    // the pavement moves back a tile, one tile further at each end so it joins up
+    for(let i=-1;i<=len;i++){const px=bx+ax*i-dx,py=by+ay*i-dy;if(m[py]?.[px]===',')m[py][px]='+'}
+    for(let i=0;i<len;i++)m[by+ay*i][bx+ax*i]='b'
+   }
+  }
  }
  stops.sort((a,b)=>dist(a.near,home)-dist(b.near,home))
  stops.forEach((s,i)=>city.ents.push({id:i?'bus-'+i:'bus',kind:'travel',x:s.x,y:s.y,name:'Bus stop',road:s.road}))

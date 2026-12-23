@@ -497,3 +497,16 @@ console.log('ok indoor folding bike route resumes outside')
  phone.g.s.settings.gfx='sharp';phone.autoLow=false;frames(90,.05);assert(!phone.autoLow)
 }
 console.log('ok pinch, twist, cancellation and session picture fallback')
+
+// Every closable menu backs out with Esc, Backspace and its back button: roof hatches too
+{
+ const t=controller({getItem:()=>null,setItem:noop});t.begin();t.frame(ctx,390,844,time,0)
+ const hatch=t.g.reg.all('zone').flatMap(z=>(z.ents||[]).filter(e=>e.kind==='mesh'))[0]
+ for(const how of ['Escape','Backspace','button']){
+  t.g.mesh.open(hatch.place);t.frame(ctx,390,844,time,0)
+  assert.equal(t.g.stack.at(-1)?.kind,'mesh')
+  if(how==='button')t.buttons.find(b=>b.id==='back').fn();else t.key(how)
+  assert.notEqual(t.g.stack.at(-1)?.kind,'mesh','mesh menu stuck after '+how)
+ }
+}
+console.log('ok every menu backs out with Esc, Backspace or its back button')

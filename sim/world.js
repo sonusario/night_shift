@@ -69,12 +69,33 @@ export function world(g){
  // (open, no people) are cached: they walk the same legs every day.
  // Citizen routes are cached across games of the same seed (a reload, the test bots).
  const memo=MEMO,seedKey=g.s.seed+'|',costs={}
- const WALK={'+':1,'v':1,':':1.05,'.':1.1,',':1.15,'_':1,'=':1.7,'D':1}
+ const WALK={'+':1,'v':1,':':1.05,'b':1.1,'.':1.1,',':1.15,'_':1,'=':1.7,'D':1}
  // Citizens on foot ('ped') keep to pavements and parks, cross roads only at zebra
  // crossings (zone.cross) and cut a corner only where a desire path is worn (zone.desire).
- const PED={'+':1,'v':1.05,':':1.3,'.':1.15,',':4,'_':1.1,'=':Infinity,'D':1}
+ const PED={'+':1,'v':1.05,':':1.3,'b':2.5,'.':1.15,',':4,'_':1.1,'=':Infinity,'D':1}
+ // Road closures (a fun run's course): tiles vehicles may not enter for a while.
+ // Changing them re-plans any vehicle whose route crossed a closed tile.
+ const closures=new Map();let closeVer=0
+ function closeRoad(key,tiles){
+  if(closures.has(key))return
+  closures.set(key,{z:tiles.z,set:new Set(tiles.list.map(([x,y])=>y*zone(tiles.z).w+x))});closeVer++
+  const z=zone(tiles.z),hit=closures.get(key).set
+  for(const id in g.s.e){const o=g.s.e[id];if(!(o.veh||o.cit&&o.driving||id==='player'&&g.s.ride==='car')||o.pos.z!==tiles.z||!o.path)continue
+   if(o.path.some(([x,y])=>hit.has(Math.floor(y)*z.w+Math.floor(x)))){delete o.path;if(o.cit||id==='player'){if(o.goal)plan(id)}}}
+ }
+ function openRoad(key){if(closures.delete(key))closeVer++}
+ const closed=(zid,x,y)=>{for(const c of closures.values())if(c.z===zid&&c.set.has(Math.floor(y)*zone(zid).w+Math.floor(x)))return true;return false}
  function costOf(zid,mode){
-  const key=zid+'|'+mode;if(costs[key])return costs[key]
+  const vk=zid+'|'+mode,base=costs[vk]||baseCost(zid,mode)
+  if(!closures.size||mode==='walk'||mode==='ped'||!mode)return base
+  const key=vk+'|'+closeVer;if(costs[key])return costs[key]
+  for(const k in costs)if(k.startsWith(vk+'|'))delete costs[k]
+  const c=new Float32Array(base);c.min=base.min
+  for(const cl of closures.values())if(cl.z===zid)for(const i of cl.set)c[i]=Infinity
+  return costs[key]=c
+ }
+ function baseCost(zid,mode){
+  const key=zid+'|'+mode
   const z=zone(zid),c=new Float32Array(z.w*z.h),v=mode&&mode!=='walk'&&mode!=='ped'?vehicles()[mode]:null,T=mode==='ped'?PED:WALK
   for(let y=0;y<z.h;y++)for(let x=0;x<z.w;x++){const ch=z.def.map[y][x];c[y*z.w+x]=v?(v.only&&!v.only.includes(ch)?Infinity:1/(v.speed[ch]??v.base??1)):T[ch]??1}
   if(mode==='ped'){for(const [x,y] of z.def.cross||[])c[y*z.w+x]=1.15;for(const [x,y] of z.def.desire||[])c[y*z.w+x]=1.2}
@@ -90,7 +111,7 @@ export function world(g){
   const z=zone(zid),w=z.w,sx=Math.floor(fx),sy=Math.floor(fy),ex=Math.floor(tx),ey=Math.floor(ty),near=opt.near
   if(z.block(ex,ey,open)&&!near&&!opt.closest)return null
   const md=modeFor(zid,mode),cost=md?costOf(zid,md):null
-  const mk=!people&&open&&!near&&!opt.closest&&!opt.dyn?seedKey+zid+'|'+md+'|'+sx+'|'+sy+'|'+ex+'|'+ey:null
+  const mk=!people&&open&&!near&&!opt.closest&&!opt.dyn?seedKey+zid+'|'+md+'|'+(closures.size?'c'+closeVer+'|':'')+sx+'|'+sy+'|'+ex+'|'+ey:null
   if(mk&&memo.has(mk)){const p=memo.get(mk);return p&&p.map(q=>[...q])}
   const ppl=people?npcTiles(zid):new Set(),start=sy*w+sx,N=w*z.h
   if(opt.dyn)for(const t of opt.dyn)if(t!==start)ppl.add(t)
@@ -178,19 +199,28 @@ export function world(g){
   return null
  }
  const ground=(z,x,y)=>z.def.map[Math.floor(y)]?.[Math.floor(x)]
+ // the nearest street bay or car-park space with no car in it, within a short walk
+ function freeBay(zid,x,y,self){
+  const taken=new Set(),key=(px,py)=>Math.floor(px)+','+Math.floor(py)
+  for(const id in g.s.e){const o=g.s.e[id];if(o.parked&&o.pos.z===zid)taken.add(key(o.pos.x,o.pos.y));else if(id!==self&&o.cit&&o.leg==='park'&&o.parkAt)taken.add(o.parkAt)}
+  const own=g.s.parked?.car;if(own?.z===zid&&self!=='player')taken.add(key(own.x,own.y))
+  const d=nearestTile(zid,x,y,(c,cx,cy)=>(c==='b'||c===':')&&!taken.has(cx+','+cy),900)
+  return d&&Math.hypot(d.x-x,d.y-y)<=14?d:null
+ }
  function plan(id){
   const e=g.ent(id),goal=e.goal;if(!goal)return
   const open=!!e.cit,z=zone(e.pos.z)
   const target=o=>{const r=goal.z===e.pos.z?[]:route(e.pos.z,goal.z,o);if(!r)return null;const hop=r[0];return {hop,t:hop?[hop.x+.5,hop.y+.5]:[goal.x,goal.y]}}
   const go=target(open)
-  let mode=modeOf(id,e);delete e.leg
+  let mode=modeOf(id,e);delete e.leg;delete e.parkAt
   if(go&&z.def.outdoor){
    const only=mode&&vehicles()[mode]?.only
    if(only&&!only.includes(ground(z,...go.t))){
-    // drive to the road tile nearest where you are going, park there, walk the rest
-    const d=nearestTile(e.pos.z,...go.t,c=>only.includes(c)),far=d&&Math.hypot(d.x+.5-e.pos.x,d.y+.5-e.pos.y)>1.5
+    // a car parks in a free bay or car park near where you are going (never on the
+    // road itself, where it would block traffic); a bike stops at the nearest kerb
+    const d=(mode==='car'&&freeBay(e.pos.z,...go.t,id))||nearestTile(e.pos.z,...go.t,c=>only.includes(c)),far=d&&Math.hypot(d.x+.5-e.pos.x,d.y+.5-e.pos.y)>1.5
     const dp=far&&only.includes(ground(z,e.pos.x,e.pos.y))&&path(e.pos.z,e.pos.x,e.pos.y,d.x+.5,d.y+.5,open,false,mode)
-    if(dp&&dp.length){e.path=dp;e.leg='park';return}
+    if(dp&&dp.length){e.path=dp;e.leg='park';e.parkAt=d.x+','+d.y;return}
     park(id,e);mode=modeOf(id,e)
    }else if(e.cit&&e.car&&!e.driving&&Math.hypot(go.t[0]-e.pos.x,go.t[1]-e.pos.y)>14){
     // a driver walks to their car first (where they left it, or the nearest kerb)
@@ -223,7 +253,7 @@ export function world(g){
  }
  // end of a vehicle leg: get in (citizens) or park and walk on
  function legDone(id,e){
-  const leg=e.leg;delete e.leg
+  const leg=e.leg;delete e.leg;delete e.parkAt
   if(leg==='drive'){e.driving=true;delete e.carAt;delete g.s.e['car:'+e.cit]}
   else if(leg==='park')park(id,e)
   plan(id)
@@ -433,7 +463,7 @@ export function world(g){
   delete P.path;delete P.goal
   delete g.s.parked[mode];g.s.ride=mode;g.emit('ride',{mode});return true
  })
- return {zones,zone,path,route,plan,access,portalAt,park,vehicleAt,carried,homePlace,nearestTile,visibleFrom,
+ return {zones,zone,path,route,plan,access,portalAt,park,vehicleAt,carried,homePlace,nearestTile,visibleFrom,closeRoad,openRoad,closed,
   nearest:(z,x,y)=>{let b=null,bd=1e9;for(const [id,e] of g.q('use','pos'))if(visibleFrom(z,x,y,e.pos)){const d=Math.hypot(e.pos.x-x,e.pos.y-y);if(d<bd){bd=d;b=id}}return b}}
 }
 const DX8=[1,-1,0,0,1,1,-1,-1],DY8=[0,0,1,-1,1,-1,1,-1],DIR4=[[1,0],[-1,0],[0,1],[0,-1]]

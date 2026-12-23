@@ -36,7 +36,7 @@ export const rules=reg=>reg.add('rule',Object.entries({
  examRetryNights:1,travelCost:5,busWait:8,busSpeed:7,studyN:10,
  // vehicles: speed × walking by the tile underfoot outdoors; avg is for trip estimates
  // `only`: the tiles a vehicle may use (cars keep to roads, car parks and driveways)
- vehicles:{bike:{item:'bike',carry:'foldbike',avg:2.2,base:1.6,speed:{'=':2.6,'_':2.4,'+':2.3,'v':2.3,':':2.2,'.':1.5,',':1.2}},car:{item:'car',avg:3.6,base:1,only:'=_:v',speed:{'=':5,'_':4.6,':':1.6,'v':1.6}}},
+ vehicles:{bike:{item:'bike',carry:'foldbike',avg:2.2,base:1.6,speed:{'=':2.6,'_':2.4,'+':2.3,'v':2.3,':':2.2,'b':2.2,'.':1.5,',':1.2}},car:{item:'car',avg:3.6,base:1,only:'=_:vb',speed:{'=':5,'_':4.6,':':1.6,'v':1.6,'b':1.4}}},
  buses:3,busDwell:3,tvSlot,
  starterItems:['bike'],
  // timed onsite jobs: offered at these clock times, time allowed, how long the contact waits after

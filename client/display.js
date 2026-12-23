@@ -461,7 +461,8 @@ export function display(ui,c,W,H,time){
   }else para('No active calls. Daytime jobs appear here.',muted)
   cap('TODAY  /  '+v.cal.name+(v.cal.off?'  /  night off':'  /  shift at 22:00'))
   if(!v.events.length)para('Nothing on in the city today.',muted,14)
-  for(const e of v.events)row('event-'+e.key,(e.live?'ON NOW  ':String(e.from).padStart(2,'0')+':00  ')+e.name+(e.sec&&!e.done?'  ·  help needed':e.done?'  ·  helped':'')+'\n'+e.place+'  ·  until '+String(e.to).padStart(2,'0')+':00',()=>ui.goEvent(e),e.live,e.past?rim:e.sec&&!e.done?gold:null)
+  const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+  for(const e of v.events)row('event-'+e.key,(e.live?'ON NOW  ':String(e.from).padStart(2,'0')+':00  ')+e.name+(e.sec&&!e.done?'  ·  help needed':e.done?'  ·  helped':'')+'\n'+e.place+'  ·  until '+String(e.to).padStart(2,'0')+':00'+(e.race?'  ·  race '+hm(e.race.from)+'–'+hm(e.race.to):''),()=>ui.goEvent(e),e.live,e.past?rim:e.sec&&!e.done?gold:null)
   const m=v.mesh
   cap('LANTERN MESH  /  '+m.nodes.length+(m.nodes.length===1?' node':' nodes')+'  /  '+m.homes+' homes'+(m.last?'  /  $'+m.last.pay+' this morning':''))
   if(!m.nodes.length)para('Build a neighbourhood Wi-Fi co-op: climb the roof hatch in a café, shop or block of flats and install a node. Every home it reaches pays each morning.',muted,14)
@@ -495,7 +496,7 @@ export function display(ui,c,W,H,time){
   y+=46
   const mh=city.map.length*scale
   box(L,y,cols*scale,mh,'#204047')
-  const colour={'=':'#2b3550','+':'#5c6c80','v':'#5c6c80',':':'#2f384c','_':'#6b5a4c','w':'#25577b','#':'#16253b','G':'#16253b','.':'#86bf83'}
+  const colour={'=':'#2b3550','+':'#5c6c80','v':'#5c6c80',':':'#2f384c','b':'#2f384c','_':'#6b5a4c','w':'#25577b','#':'#16253b','G':'#16253b','.':'#86bf83'}
   city.map.forEach((line,j)=>{let run=null,start=0;for(let i=0;i<=line.length;i++){const k=colour[line[i]]||null;if(k!==run){if(run)box(L+start*scale,y+j*scale,(i-start)*scale,scale,run);run=k;start=i}}})
   for(const e of city.ents)if(e.kind==='travel')box(L+e.x*scale-1,y+e.y*scale-1,3,3,'#76cbff')
   // the mesh: a soft ring for each node's reach
