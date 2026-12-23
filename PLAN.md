@@ -104,6 +104,16 @@ The map stays north-up with a gold camera arrow. Storefronts, doors, steps, apar
 
 sonus's notes on ck-2: see-through instead of vanishing, only when fully hidden, with smooth fades; boids birds that avoid buildings; no pedalling on a stopped bike; cameras placed next to what their names say; controller chords so everything on screen is clickable without the stick. Done as above. The player's legs and pedals now follow distance covered (`stride` in `scene.js`), easing to rest when stopped.
 
+## Claude pass (ck-5)
+
+sonus: sound on more things with a subtle doppler, bikes through pedestrians, pedestrians on pavements and crossings with worn corners, snow footprints, rotating community events with crowds and Sec+ moments, a week with two nights off, citizen needs (food, sleep, community, exercise), a second daytime loop that Sec+ work helps, another stairs pass, wrongly transparent interiors, stereo by avatar facing.
+
+- Calendar: `s.day` counts days (visits, field jobs and events key off it), `g.calendar(day)`, rule `nightsOff`.
+- Needs live in the save (`s.lives`) so routines survive reloads; `sim/people.js` `target()` picks work, bed, events or the most pressing need.
+- Events (`content/events.js`, `sim/events.js`) are planned per day from the seed; their entities are `ev:*` and are not saved.
+- Lantern Mesh (`content/mesh.js`, `sim/mesh.js`): roof hatches in hostable buildings; tiers gated by objective mastery, so studying pays twice.
+- Pedestrians path with mode `ped`; crossings and desire paths are generated in `content/city.js`.
+
 ## Open
 
 - Balance is secnet's first-guess policy in `content/index.js`.

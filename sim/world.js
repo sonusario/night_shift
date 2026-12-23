@@ -31,7 +31,7 @@ export function world(g){
  const {reg}=g,zones={}
  const access=need=>{
   if(!need)return true
-  if(need.startsWith('visit:'))return g.s.visits?.[need.slice(6)]===g.s.night
+  if(need.startsWith('visit:'))return g.s.visits?.[need.slice(6)]===g.s.day
   if(need.startsWith('owned:'))return g.s.owned.includes(need.slice(6))
   const k=g.s.keys?.[need]
   return !!g.s.flags[need]||k===true||(typeof k==='number'&&k>=g.s.night)
@@ -70,10 +70,14 @@ export function world(g){
  // Citizen routes are cached across games of the same seed (a reload, the test bots).
  const memo=MEMO,seedKey=g.s.seed+'|',costs={}
  const WALK={'+':1,'v':1,':':1.05,'.':1.1,',':1.15,'_':1,'=':1.7,'D':1}
+ // Citizens on foot ('ped') keep to pavements and parks, cross roads only at zebra
+ // crossings (zone.cross) and cut a corner only where a desire path is worn (zone.desire).
+ const PED={'+':1,'v':1.05,':':1.3,'.':1.15,',':4,'_':1.1,'=':Infinity,'D':1}
  function costOf(zid,mode){
   const key=zid+'|'+mode;if(costs[key])return costs[key]
-  const z=zone(zid),c=new Float32Array(z.w*z.h),v=mode&&mode!=='walk'?vehicles()[mode]:null
-  for(let y=0;y<z.h;y++)for(let x=0;x<z.w;x++){const ch=z.def.map[y][x];c[y*z.w+x]=v?(v.only&&!v.only.includes(ch)?Infinity:1/(v.speed[ch]??v.base??1)):WALK[ch]??1}
+  const z=zone(zid),c=new Float32Array(z.w*z.h),v=mode&&mode!=='walk'&&mode!=='ped'?vehicles()[mode]:null,T=mode==='ped'?PED:WALK
+  for(let y=0;y<z.h;y++)for(let x=0;x<z.w;x++){const ch=z.def.map[y][x];c[y*z.w+x]=v?(v.only&&!v.only.includes(ch)?Infinity:1/(v.speed[ch]??v.base??1)):T[ch]??1}
+  if(mode==='ped'){for(const [x,y] of z.def.cross||[])c[y*z.w+x]=1.15;for(const [x,y] of z.def.desire||[])c[y*z.w+x]=1.2}
   let min=Infinity;for(const v of c)if(v<min)min=v
   c.min=min===Infinity?1:min
   return costs[key]=c
@@ -191,14 +195,16 @@ export function world(g){
    }else if(e.cit&&e.car&&!e.driving&&Math.hypot(go.t[0]-e.pos.x,go.t[1]-e.pos.y)>14){
     // a driver walks to their car first (where they left it, or the nearest kerb)
     const carOnly=vehicles().car.only,car=e.carAt?.z===e.pos.z?e.carAt:nearestTile(e.pos.z,e.pos.x,e.pos.y,c=>carOnly.includes(c),800)
-    const wp=car&&path(e.pos.z,e.pos.x,e.pos.y,car.x+.5,car.y+.5,true,false,null)
+    const wp=car&&(path(e.pos.z,e.pos.x,e.pos.y,car.x+.5,car.y+.5,true,false,'ped')||path(e.pos.z,e.pos.x,e.pos.y,car.x+.5,car.y+.5,true,false,null))
     if(wp){e.path=wp;e.leg='drive';if(!wp.length)legDone(id,e);return}
    }
   }
   // the last leg: `near` stops within reach of what you are walking to, on a tile that can see it
   const last=go&&!go.hop,dyn=e.avoid?trafficTiles(e):null
   const near=last&&goal.near?{r:goal.near,ok:(x,y)=>visibleFrom(goal.z,x+.5,y+.5,goal)}:null
-  e.path=go&&path(e.pos.z,e.pos.x,e.pos.y,...go.t,open,!open,mode,{near,dyn})
+  const pm=mode||(e.cit&&z.def.outdoor?'ped':null)
+  e.path=go&&path(e.pos.z,e.pos.x,e.pos.y,...go.t,open,!open,pm,{near,dyn})
+  if(!e.path&&pm==='ped')e.path=path(e.pos.z,e.pos.x,e.pos.y,...go.t,open,!open,null,{near,dyn})
   // traffic in the way of every route: go as near as you can and try again from there
   if(!e.path&&dyn)e.path=path(e.pos.z,e.pos.x,e.pos.y,...go.t,open,!open,mode,{near})
   if(e.path&&!e.path.length){delete e.goal;g.emit('arrived',{id})}
@@ -327,7 +333,7 @@ export function world(g){
     // a driver stops for the player in front of the car (and creeps past after a long wait)
     const [px,py]=e.path[0];dx=px-e.pos.x;dy=py-e.pos.y;const d=Math.hypot(dx,dy)
     if(e.cit){const rx=P.pos.x-e.pos.x,ry=P.pos.y-e.pos.y,pd=Math.hypot(rx,ry),same=P.pos.z===e.pos.z
-     const inWay=same&&(e.driving?pd<1.8&&(rx*dx+ry*dy)/(d||1)>-.3&&Math.abs(rx*dy-ry*dx)/(d||1)<1:pd<.7)
+     const inWay=same&&!(g.s.ride==='bike'&&!e.driving)&&(e.driving?pd<1.8&&(rx*dx+ry*dy)/(d||1)>-.3&&Math.abs(rx*dy-ry*dx)/(d||1)<1:pd<.7)
      if(inWay){if((e.wait=(e.wait||0)+dt)<(e.driving?8:1.2))continue}else e.wait=0}
     let cap=Infinity
     if(!e.cit&&e.path.length===1&&npcAt(e.pos.z,px,py,gap)){if(d<=gap+.05){arrive();continue}cap=d-gap}
@@ -362,10 +368,12 @@ export function world(g){
    // if a citizen can't step aside (a one-wide stair), squeeze past after a moment
    if(e.ghost>0)e.ghost-=dt
    const onFoot=id==='player'&&g.s.ride!=='car'&&z.def.outdoor
-   const person=(x,y)=>{const o=closer(npcAt(e.pos.z,x,y,gap),x,y);if(o)return o;if(onFoot){const v=closer(carAt(e.pos.z,x,y,r),x,y);if(v)return v}if(e.ghost>0)return null;const c=closer(citAt(e.pos.z,x,y,gap),x,y);if(c){nudge(c);if((e.stuck=(e.stuck||0)+dt)>.8){e.stuck=0;e.ghost=.7}return c}return null}
+   // on a bike you weave through people on foot (story people and citizens alike)
+   const weave=id==='player'&&g.s.ride==='bike'&&z.def.outdoor
+   const person=(x,y)=>{if(weave){const v=onFoot?closer(carAt(e.pos.z,x,y,r),x,y):null;return v||null}const o=closer(npcAt(e.pos.z,x,y,gap),x,y);if(o)return o;if(onFoot){const v=closer(carAt(e.pos.z,x,y,r),x,y);if(v)return v}if(e.ghost>0)return null;const c=closer(citAt(e.pos.z,x,y,gap),x,y);if(c){nudge(c);if((e.stuck=(e.stuck||0)+dt)>.8){e.stuck=0;e.ghost=.7}return c}return null}
    let bumped=null
    // following a route: take the straight diagonal step when it is clear (corners would stop an axis-by-axis move)
-   if(dx&&dy&&!e.walk){const nx=e.pos.x+dx*step,ny=e.pos.y+dy*step;if(!hits(z,nx,ny,r)&&!npcAt(e.pos.z,nx,ny,gap)&&!citAt(e.pos.z,nx,ny,gap)&&!(onFoot&&carAt(e.pos.z,nx,ny,r))){e.pos.x=nx;e.pos.y=ny;dx=dy=0}}
+   if(dx&&dy&&!e.walk){const nx=e.pos.x+dx*step,ny=e.pos.y+dy*step;if(!hits(z,nx,ny,r)&&(weave||!npcAt(e.pos.z,nx,ny,gap)&&!citAt(e.pos.z,nx,ny,gap))&&!(onFoot&&carAt(e.pos.z,nx,ny,r))){e.pos.x=nx;e.pos.y=ny;dx=dy=0}}
    if(dx){const nx=e.pos.x+dx*step;if(bumped=person(nx,e.pos.y));else if(hits(z,nx,e.pos.y,r)){if(!dy)slip('x','y',dx)}else e.pos.x=nx}
    if(dy){const ny=e.pos.y+dy*step;if(bumped=bumped||person(e.pos.x,ny));else if(hits(z,e.pos.x,ny,r)){if(!dx)slip('y','x',dy)}else e.pos.y=ny}
    // stuck behind a story person who stepped into the route: plan round them (at most every 2 s)

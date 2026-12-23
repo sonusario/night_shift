@@ -2,7 +2,7 @@
 // instanced boxes, plus ground decals (shadows, the objective ring, path dots).
 // Pure: takes the sim view and returns typed arrays, so Node can test it.
 import {PROPS,DEVICES,person,car,bus,bike,CARS} from './models.js'
-import {DOOR,WALL} from './build.js'
+import {DOOR,WALL,heightOf} from './build.js'
 import {DOLL,STUB} from './cut.js'
 
 const hexc=new Map()
@@ -98,6 +98,12 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
   const al=H>1&&fade?fade(e.id,[[tx+.3,0,ty+.3,tx+.7,H,ty+.7]]):1
   emit(parts,T(e.pos.x-.5,0,e.pos.y-.5),0,0,Infinity,al)
  }
+ // Lantern Mesh nodes on the roofs of the buildings that host them (red light: needs a visit)
+ if(out)for(const n of v.mesh?.nodes||[]){
+  const b=(z.blocks||[]).find(q=>q.id===n.place);if(!b||!near(b.x+b.w/2,b.y+b.h/2,4))continue
+  emit(PROPS[n.issue?'meshnodeDown':'meshnode'],T(b.x+b.w-1.4,heightOf(b),b.y+.6))
+  if(dark&&!n.issue)lights.push({x:b.x+b.w-.9,y:heightOf(b)+1.5,z:b.y+1.1,r:1.6,rgb:[.4,1,.8]})
+ }
  // Two overlapping pools ahead of the bumper, aligned with travel.
  function headlights(x,z,a,front){
   if(!dark||!out)return
@@ -158,7 +164,8 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
   const open=v.access(l.need),wallX=(z.map[l.y]?.[l.x-1]==='#')||(z.map[l.y]?.[l.x+1]==='#')
   const base=wallX?T(l.x,0,l.y):mul(T(l.x+1,0,l.y),Ry(Math.PI/2))
   const cut=cutter?.([l.x,l.y,l.x+1,l.y+1],WALL,DOLL)
-  const al=!cut&&fade?fade('lock:'+l.x+','+l.y,[[l.x,0,l.y,l.x+1,WALL,l.y+1]]):1
+  // an open door is a frame you walk through: only a shut one can stand in the way
+  const al=!cut&&!open&&fade?fade('lock:'+l.x+','+l.y,[[l.x,0,l.y,l.x+1,DOOR,l.y+1]]):1
   emit(open?[[0,0,.42,.08,DOOR,.58,mint,{e:.6}],[.92,0,.42,1,DOOR,.58,mint,{e:.6}],[.0,DOOR-.08,.42,1,DOOR,.58,mint,{e:.8}]]
    :[[.04,0,.44,.96,DOOR-.02,.56,'#623445'],[.1,1.3,.42,.9,1.4,.44,red,{e:1}],[.4,.7,.42,.6,.95,.43,gold,{e:.5}],[.4,.7,.56,.6,.95,.58,gold,{e:.5}]],base,0,0,cut?STUB:Infinity,al)
  }

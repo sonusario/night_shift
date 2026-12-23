@@ -80,18 +80,56 @@ const BEDS={
  hum:o=>{for(const [f,v] of [[120,.05],[240,.02],[360,.008]]){const h=A.createOscillator(),g=gain(v);h.frequency.value=f;h.connect(g);g.connect(o);h.start()}},
  rumble:o=>{const s=A.createOscillator(),f=filt('lowpass',120),l=A.createOscillator(),lg=gain(.2),g2=gain(.55);s.type='sawtooth';s.frequency.value=31;l.frequency.value=4.3;l.connect(lg);lg.connect(g2.gain);s.connect(f);f.connect(g2);g2.connect(o);s.start();l.start();const n=noise(),nf=filt('lowpass',260);n.connect(nf);nf.connect(o)},
  tv:o=>{const n=noise(),f=filt('bandpass',780,1.6),l=A.createOscillator(),lg=gain(.45),g2=gain(.55),l2=A.createOscillator(),l2g=gain(300);l.frequency.value=3.1;l.connect(lg);lg.connect(g2.gain);l2.frequency.value=.9;l2.connect(l2g);l2g.connect(f.frequency);l.start();l2.start();n.connect(f);f.connect(g2);g2.connect(o)},
- engine:o=>{const n=noise(),f=filt('lowpass',320),s=A.createOscillator(),sg=gain(.03);s.type='sawtooth';s.frequency.value=38;s.connect(sg);sg.connect(o);s.start();n.connect(f);f.connect(o)}
+ // a busy treadmill belt, a street lamp's mains buzz, a river, a speaker playing a tune
+ belt:o=>{const n=noise(),f=filt('bandpass',140,1.4),l=A.createOscillator(),lg=gain(.5),g2=gain(.5);l.frequency.value=2.3;l.connect(lg);lg.connect(g2.gain);l.start();n.connect(f);f.connect(g2);g2.connect(o)},
+ buzz:o=>{const s=A.createOscillator(),f=filt('bandpass',240,3),g=gain(.05);s.type='sawtooth';s.frequency.value=120;s.connect(f);f.connect(g);g.connect(o);s.start()},
+ water:o=>{const n=noise(),f=filt('bandpass',520,.5),l=A.createOscillator(),lg=gain(180);l.frequency.value=.23;l.connect(lg);lg.connect(f.frequency);l.start();n.connect(f);f.connect(o);const n2=noise(),f2=filt('highpass',2400);n2.connect(f2);const g2=gain(.25);f2.connect(g2);g2.connect(o)},
+ tune:o=>{
+  // four bars of a simple loop, scheduled on a repeating clock so it never drifts
+  const notes=[262,330,392,330,294,349,440,349,262,330,392,494,440,392,330,294],step=.32,len=notes.length*step,t0=now()
+  const bass=A.createOscillator(),bg=gain(0);bass.type='triangle';bass.connect(bg);bg.connect(o);bass.start()
+  const lead=A.createOscillator(),lg=gain(0);lead.type='square';const lf=filt('lowpass',1400);lead.connect(lf);lf.connect(lg);lg.connect(o);lead.start()
+  let k=0
+  const plan=()=>{k=Math.max(k,Math.ceil((now()-t0)/len));const at=t0+k*len;if(at-now()>4)return;for(let i=0;i<notes.length;i++){const t=at+i*step
+    lead.frequency.setValueAtTime(notes[i],t);lg.gain.setValueAtTime(.05,t);lg.gain.exponentialRampToValueAtTime(.006,t+step*.9)
+    if(i%4===0){bass.frequency.setValueAtTime(notes[i]/4,t);bg.gain.setValueAtTime(.12,t);bg.gain.exponentialRampToValueAtTime(.02,t+step*3.8)}}
+   k++;plan()}
+  plan();o.tick=plan
+ }
 }
+// A vehicle you can hear: an engine tone (none for a bike) plus road noise, panned
+// and muffled like any other source, its pitch bent by its speed toward or away from you.
+const VEHICLE={bus:{f:48,tone:.05,noise:.7,nf:260,level:.6},car:{f:62,tone:.035,noise:.55,nf:340,level:.38},bike:{f:0,tone:0,noise:.5,nf:1900,level:.16}}
+const SOUND_SPEED=40 // tiles a second: slow enough that a passing bus bends audibly, not comically
+// Stereo position from the avatar's facing (yaw = atan2 of its heading in map
+// coordinates, y pointing south): -1 is fully left, 1 fully right. Close sources
+// sit nearer the middle so walking past a machine doesn't flip it ear to ear.
+export function earPan(px,py,yaw,x,y){
+ const dx=x-px,dy=y-py,d=Math.hypot(dx,dy);if(d<.01)return 0
+ return (dx*-Math.sin(yaw)+dy*Math.cos(yaw))/d*Math.min(1,d/1.2)
+}
+export function doppler(vr){return Math.max(.8,Math.min(1.25,SOUND_SPEED/(SOUND_SPEED+vr)))}
 // Sound that comes from something in the room: server racks, UPS cabinets,
 // generators, tanks, TVs, and traffic outside. Each kind is one bed whose level
 // is the sum over its sources, each falling off with distance and with every
 // wall between it and you (walls also muffle it), panned to where it is on screen.
 const SOURCES={rack:{bed:'fans',level:.34},ups:{bed:'hum',level:.4},generator:{bed:'rumble',level:.42},tank:{bed:'pumps',level:.3},tv:{bed:'tv',level:.26},
- console:{detail:'beepSoft',level:1},screen:{detail:'beepSoft',level:.6},med:{detail:'monitor',level:1}}
+ console:{detail:'beepSoft',level:1},screen:{detail:'beepSoft',level:.6},med:{detail:'monitor',level:1},
+ treadmill:{bed:'belt',level:.3},lamp:{bed:'buzz',level:.18,night:true}}
+// props that sound different by place: a café counter makes espresso, a grocery counter scans
+const BY_PLACE={cafe:{counter:{detail:'espresso',level:1}},netcafe:{counter:{detail:'espresso',level:.7}},grocery:{counter:{detail:'scan',level:1}}}
+// things that come and go: the break-room coffee machine, event speakers, an event host's crowd
+const LOOKS={coffee:{detail:'brew',level:1},speaker:{bed:'tune',level:.5},kiosk:{detail:'scan',level:.6}}
 const zoneSources=new WeakMap(),propSets=new WeakMap()
-function sourcesOf(z){
+export function sourcesOf(z){
  let list=zoneSources.get(z)
- if(!list){list=(z.props||[]).filter(p=>SOURCES[p.kind]).map(p=>({x:p.x+.5,y:p.y+.5,...SOURCES[p.kind]}));zoneSources.set(z,list)}
+ if(!list){
+  const local=BY_PLACE[z.kind]||{}
+  list=(z.props||[]).filter(p=>local[p.kind]||SOURCES[p.kind]).map(p=>({x:p.x+.5,y:p.y+.5,...(local[p.kind]||SOURCES[p.kind])}))
+  // a river: one source every few water tiles is enough for a wide, even wash
+  if(z.outdoor)for(let y=1;y<z.map.length;y+=4)for(let x=1;x<z.map[y].length;x+=4)if(z.map[y][x]==='w')list.push({x:x+.5,y:y+.5,bed:'water',level:.09})
+  zoneSources.set(z,list)
+ }
  return list
 }
 // walls (not furniture) crossed by the straight line from a to b
@@ -136,7 +174,7 @@ const PLACES={
  netcafe:{beds:{fans:.28,murmur:.22},detail:()=>['keys']},
  library:{beds:{hush:.35},detail:()=>['page']},
  warehouse:{beds:{wind:.12,hvac:.28},detail:()=>['clank']},
- city:{beds:{traffic:.3,wind:.15},detail:(day)=>day?['bird','car']:['cricket','car']},
+ city:{beds:{traffic:.22,wind:.15},detail:(day)=>day?['bird']:['cricket']},
  yard:{beds:{wind:.45,pumps:.08},detail:day=>day?['bird']:['cricket']},
  home:{beds:{hush:.35,traffic:.08},detail:()=>['clock']},
  office:{beds:{hvac:.5},detail:()=>['keys']},
@@ -164,20 +202,29 @@ const DETAILS={
  monitor:(to=bus.amb)=>tone(980,.12,{vol:.03,to}),
  clank:()=>{tone(180,.4,{type:'triangle',vol:.05,to:bus.amb});burst(.15,{f:1200,vol:.05,to:bus.amb})},
  clock:()=>burst(.015,{f:5000,vol:.03,to:bus.amb}),
+ // a coffee machine: grind, then a long hiss and a gurgle
+ brew:(to=bus.amb)=>{burst(.9,{f:900,q:.8,vol:.05,to});burst(2.2,{f:3200,q:.6,vol:.03,at:1,to});for(let i=0;i<5;i++)tone(220+Math.random()*120,.08,{vol:.02,at:1.4+i*.3,to,bend:1.4})},
+ espresso:(to=bus.amb)=>{burst(.7,{f:800,q:.9,vol:.045,to});burst(1.6,{f:3600,q:.7,vol:.028,at:.9,to});tone(1100,.05,{vol:.015,at:2.7,to})},
+ scan:(to=bus.amb)=>{for(let i=0;i<1+Math.floor(Math.random()*3);i++)tone(1870,.07,{vol:.025,at:i*(.5+Math.random()*.6),to,type:'square'})},
  page:()=>burst(.25,{f:2500,q:.5,vol:.03,to:bus.amb})
 }
-const PERIOD={bird:4,cricket:1.3,car:9,keys:5,beepSoft:7,monitor:2.2,clank:6,clock:1,page:12}
+const PERIOD={brew:14,espresso:11,scan:3.5,bird:4,cricket:1.3,car:9,keys:5,beepSoft:7,monitor:2.2,clank:6,clock:1,page:12}
 let heard={}
 // positional beds and details for this frame
-function sources(view,panOf){
- const z=view.zone,p=view.player.pos,list=[...sourcesOf(z)]
- if(z.outdoor)for(const e of view.ents)if(e.veh||e.cit&&e.driving)list.push({x:e.pos.x,y:e.pos.y,bed:'engine',level:e.veh?.5:.3})
+function sources(view,panOf,day){
+ const z=view.zone,p=view.player.pos,list=sourcesOf(z).filter(s=>!s.night||!day)
+ for(const e of view.ents||[]){
+  const l=LOOKS[e.look];if(l)list.push({x:e.pos.x,y:e.pos.y,...l})
+  if(e.temp&&e.id.endsWith(':host'))list.push({x:e.pos.x,y:e.pos.y,bed:'murmur',level:.5})
+ }
+ vehicles(view,panOf)
  heard=hear(z,p.x,p.y,list,panOf)
  for(const id of new Set([...Object.keys(spots),...Object.keys(heard)])){
   const h=heard[id],s=spot(id,BEDS[id]&&!h?.detail?o=>BEDS[id](o):null)
   if(h?.detail){fade(s.out,h.level*1,.25);continue}
   fade(s.out,h?h.level*(SOURCE_BED[id]||.4):0,.25)
   if(h){s.lp.frequency.setTargetAtTime(h.cut,now(),.25);s.pan?.pan.setTargetAtTime(Math.max(-.85,Math.min(.85,h.pan)),now(),.25)}
+  if(h&&s.out.tick)s.out.tick()
  }
  // sporadic positional details (console beeps, patient monitors)
  for(const [id,h] of Object.entries(heard))if(h.detail&&DETAILS[id]){
@@ -185,7 +232,60 @@ function sources(view,panOf){
   if(last[k]<=0){DETAILS[id](spots[id].out);last[k]=PERIOD[id]*(.5+Math.random())}
  }
 }
-const SOURCE_BED={fans:.55,hum:.9,rumble:.9,pumps:.9,tv:.9,engine:.9}
+const SOURCE_BED={fans:.55,hum:.9,rumble:.9,pumps:.9,tv:.9,belt:.7,buzz:.5,water:.8,tune:.9,murmur:.6}
+
+// Up to four vehicles at once, nearest first, plus the one you are riding. Each
+// voice keeps its slot while its vehicle stays near, so a passing bus never jumps.
+const voices=[],vlast=new Map()
+function voiceChain(){
+ const out=gain(),lp=filt('lowpass',9000),pan=A.createStereoPanner?A.createStereoPanner():null
+ const osc=A.createOscillator(),og=gain(0),n=noise(),nf=filt('lowpass',300),ng=gain(0)
+ osc.type='sawtooth';osc.frequency.value=60;osc.connect(og);og.connect(out);osc.start()
+ n.connect(nf);nf.connect(ng);ng.connect(out)
+ out.connect(lp);if(pan){lp.connect(pan);pan.connect(bus.amb)}else lp.connect(bus.amb)
+ return {out,lp,pan,osc,og,nf,ng,id:null}
+}
+function vehicles(view,panOf){
+ const z=view.zone,P=view.player.pos,dt=Math.max(.001,view.dt||.016),near=[]
+ if(z.outdoor)for(const e of view.ents||[]){
+  const kind=e.veh?'bus':e.cit&&e.driving?'car':e.cit&&e.bike&&e.path?.length?'bike':null
+  if(!kind)continue
+  const d=Math.hypot(e.pos.x-P.x,e.pos.y-P.y);if(d>22)continue
+  const was=vlast.get(e.id),speed=was?Math.hypot(e.pos.x-was.x,e.pos.y-was.y)/dt:0
+  // closing speed, smoothed: positive while it pulls away
+  const vr=was?was.vr+(Math.max(-30,Math.min(30,(d-was.d)/dt))-was.vr)*Math.min(1,dt*6):0
+  vlast.set(e.id,{x:e.pos.x,y:e.pos.y,d,vr,speed:was?was.speed+(speed-was.speed)*Math.min(1,dt*4):0})
+  near.push({id:e.id,kind,d,x:e.pos.x,y:e.pos.y,vr,speed:vlast.get(e.id).speed})
+ }
+ if(vlast.size>80)for(const id of vlast.keys())if(!near.some(n=>n.id===id))vlast.delete(id)
+ near.sort((a,b)=>a.d-b.d)
+ const keep=near.slice(0,4)
+ // the player's own ride, at your position: no doppler, centred
+ if(z.outdoor&&view.ride){const was=vlast.get('player'),sp=was?Math.hypot(P.x-was.x,P.y-was.y)/dt:0,speed=was?was.speed+(sp-was.speed)*Math.min(1,dt*4):0
+  vlast.set('player',{x:P.x,y:P.y,d:0,vr:0,speed});keep.push({id:'player',kind:view.ride==='car'?'car':'bike',d:0,x:P.x,y:P.y,vr:0,speed,own:true})
+  if(view.ride==='bike'){ // freewheel ticks while you coast to a stop
+   if(speed>.4)last.rolling=1.2;else if((last.rolling||0)>0){last.rolling-=dt;last.tick=(last.tick||0)-dt;if(last.tick<=0){burst(.012,{f:4200,q:3,vol:.025,to:bus.amb});last.tick=.07+(1.2-last.rolling)*.12}}
+  }
+ }
+ while(voices.length<5)voices.push(voiceChain())
+ const free=voices.filter(v=>!keep.some(k=>k.id===v.id))
+ for(const k of keep){if(!voices.some(v=>v.id===k.id)){const v=free.shift();if(v)v.id=k.id}}
+ const t=now()
+ for(const v of voices){
+  const k=keep.find(k=>k.id===v.id)
+  if(!k){v.id=null;fade(v.out,0,.2);continue}
+  const def=VEHICLE[k.kind],w=k.own?0:wallsBetween(z,P.x,P.y,k.x,k.y)
+  const moving=Math.min(1,k.speed/4),level=(k.own?.55:1/(1+(k.d/2.6)**2))*def.level*Math.pow(.2,w)
+  // a bike makes no sound standing still; engines idle
+  fade(v.out,(k.kind==='bike'?moving:.45+.55*moving)*level,.12)
+  const bend=doppler(k.vr)
+  v.osc.frequency.setTargetAtTime(Math.max(20,def.f*(1+.35*moving))*bend,t,.08)
+  v.og.gain.setTargetAtTime(def.tone,t,.1);v.ng.gain.setTargetAtTime(def.noise,t,.1)
+  v.nf.frequency.setTargetAtTime(def.nf*(.7+.5*moving)*bend,t,.08)
+  v.lp.frequency.setTargetAtTime(Math.max(320,9000*Math.pow(.18,w)),t,.2)
+  v.pan?.pan.setTargetAtTime(k.own||!panOf?0:Math.max(-.85,Math.min(.85,panOf(k.x,k.y))),t,.1)
+ }
+}
 
 // ---- 2. music ------------------------------------------------------------------------------
 // Day: slow suspended chords. Night shift: a minor pulse, faster and brighter as the queue fills.
@@ -277,7 +377,7 @@ export function frame(view,{dt,moving,settings,activity,panOf=null}){
   if(want&&!beds[id])bed(id,BEDS[id])
   if(beds[id])fade(beds[id].out,want,.45)
  }
- sources({...view,dt},panOf)
+ sources({...view,dt},panOf,day)
  // sporadic details
  for(const d of place.detail(day)){last[d]=(last[d]??Math.random()*PERIOD[d])-dt;if(last[d]<=0){DETAILS[d]();last[d]=PERIOD[d]*(.5+Math.random())}}
  musicTick(view,dt)

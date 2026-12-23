@@ -47,6 +47,7 @@ bool solidAt(ivec2 t){return (tileAt(t).r&128u)!=0u;}
 void main(){
  vec2 w=v_p.xz;ivec2 t=ivec2(floor(w));vec2 f=fract(w);
  uvec4 T=tileAt(t);uint kind=T.r&31u;vec3 c=vec3(T.gba)/255.;
+ if(kind==14u)discard; // a stairwell going down: its steps are drawn below the floor
  float n=hash(vec2(t)),n2=hash(floor(w*8.)+vec2(t)*.37);
  if(kind==1u){c*=.94+.08*n;if(f.x<.04||f.y<.04)c*=.78;}                                  // tile floor
  else if(kind==2u){float r=floor(f.y*4.);c*=.9+.12*hash(vec2(r,float(t.y))+float(t.x));if(fract(f.y*4.)<.08)c*=.7;if(abs(f.x-hash(vec2(r,float(t.y))))<.02)c*=.75;} // planks
@@ -63,7 +64,9 @@ void main(){
  else if(kind==11u){if(fract(f.x*4.)<.1)c*=.78;}
  else if(kind==12u){float g=1.-smoothstep(.0,.5,abs(f.x-.5)*1.4+abs(f.y-.5)*.8);c=mix(c,vec3(.4,.96,.8),g*.55);}   // exits glow mint
  else if(kind==16u){float g=1.-smoothstep(.0,.5,abs(f.x-.5)+abs(f.y-.5)*.6);c=mix(c,vec3(1.,.82,.44),g*.6);}  // your door glows gold
- else if(kind==13u||kind==14u){float s=fract(f.y*4.);c*=kind==13u?(.75+.25*(1.-f.y)):(.55+.4*f.y);if(s<.12)c*=.6;}
+ else if(kind==17u){c*=.95+.06*n2;float u=(T.r&32u)!=0u?f.x:f.y;if(fract(u*3.+.25)<.5)c=mix(c,vec3(.86,.88,.9),.82);}   // zebra crossing
+ else if(kind==18u){vec3 dirt=c.r>.7?c*.8:vec3(.47,.42,.3);float b=1.-smoothstep(.34,.7,length(f-.5)+.12*n2);c=mix(c*(.88+.2*n2),dirt*(.9+.15*n2),b*.85);}    // worn path across the grass
+ else if(kind==13u){float s=fract(f.y*4.);c*=.75+.25*(1.-f.y);if(s<.12)c*=.6;}
  // ambient occlusion where floor meets anything solid
  float ao=1.;
  for(int i=0;i<4;i++){

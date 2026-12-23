@@ -47,6 +47,10 @@ On shift, use `trace` on a campaign alert to identify the source machine. Visit 
 
 Inspect a physical control and finish its question to add it to **Menu → Journal → Field notes**. Completed TV lessons appear in Field notes with their episode titles and answers. The bus takes you to public entrances. Sign in at each client’s reception for access during your shift.
 
+Weeks run Monday to Sunday with Saturday and Sunday nights off. On those nights the console offers rest until morning. The phone lists today’s community events, and the map marks them with **E**. Many events have a security moment to handle for a reward. Roof hatches set up **Lantern Mesh** nodes. Answer the node’s question to install it. Every covered home pays each morning, and the map shows coverage. Nodes sometimes break and need another question to fix. Better nodes need objective mastery.
+
+Sounds come from what makes them: vehicles (pitch bends as they pass), your own bike or car, coffee machines, café and shop counters, treadmills, event speakers, street lamps at night and the river. They pan by the way your character faces.
+
 Use **Menu → Sound mixer** to mute the game or adjust effects and voices, music and ambience separately.
 
 At the console use `ls` to see open alerts. For alert 1, try `open 1`, check the available tools, then use `tag 1` for choices. After tagging, `respond 1 2` selects response 2. For a duty, `flag 3 1 4` toggles rows 1 and 4 on duty 3 and `submit 3` sends the review. The terminal and tag prompt keep running on shift time. Type `help` for more.

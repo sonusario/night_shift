@@ -134,6 +134,18 @@ export function controller(storage,touch=false){
  }
  // home follows the housing you have: the flat, or your house once bought
  ui.goHome=()=>ui.goZone(ui.g.home().zone)
+ // community events: walk to the organiser if it is on, else to the venue
+ ui.goEvent=e=>{
+  const host='ev:'+e.key+':host'
+  if(e.live&&ui.g.ent(host))return ui.go(host)
+  if(e.zone!=='city')return ui.goZone(e.zone)
+  ui.autoRide=null;ui.open(null);ui.walk=ui.target=ui.resume=null
+  ui.send('walkTo',{z:'city',x:e.at.x+.5,y:e.at.y+.5,near:2})
+ }
+ ui.mesh=(place,id)=>{
+  const r=ui.send('mesh',{place,id})
+  if(r!=='asking')ui.notify({money:'Not enough money',locked:'Not yet: see the note under it',none:'Nothing to do here'}[r]||'')
+ }
  ui.phone=id=>{
   ui.callId=id
   ui.open('phone')
@@ -454,6 +466,13 @@ export function controller(storage,touch=false){
    case 'offroad':ui.notify('Cars stay on roads, car parks and driveways. Tap the ride button to park.');break
    case 'ride':if(e.parked)ui.notify((e.parked==='bike'?'Bike':'Car')+' parked here');else if(e.folded)ui.notify('Bike folded and carried');break
    case 'rode':ui.notify('Bus  ·  '+e.min+' min');break
+   case 'newDay':ui.notify(e.name+(e.off?'  ·  night off tonight':'  ·  shift at 22:00'),'#65f0c8');break
+   case 'nightOff':ui.notify(e.asked?'Night off. The weekend crew has the console.':'22:00  ·  Night off. The city is yours.','#ffd170');break
+   case 'meshDay':ui.notify('Lantern Mesh  ·  $'+e.pay+' from '+e.homes+' homes'+(e.issues.length?'  ·  '+e.issues.length+' node'+(e.issues.length>1?'s need':' needs')+' a visit':''),'#65f0c8');break
+   case 'meshBuilt':ui.outcome(true,'Node live  ·  reaches '+e.homes+' homes');break
+   case 'meshFixed':ui.outcome(true,'Node fixed');break
+   case 'meshFailed':ui.outcome(false,'Not quite  ·  the node still needs work');break
+   case 'eventDone':ui.outcome(e.ok,e.ok?'Helped out  ·  $'+e.reward.money+' + '+e.reward.rep+' rep':'Not quite  ·  try again');break
    }
   }
  }
@@ -502,8 +521,8 @@ export function controller(storage,touch=false){
   v.rain=v.zone.outdoor&&(Number(ui.g.s.seed)%5+v.night+Math.floor(v.clock/150))%5===0
   for(const e of v.ents)if(e.cit)e.role=ui.g.reg.get('cit',e.cit)?.role
   v.season=ui.season;v.zoneName=id=>ui.g.reg.get('zone',id)?.name
-  // sounds from things in the room pan to where they sit on screen
-  const cam=ui.map?.cam,panOf=cam?(x,y)=>{const q=cam.project(x,1,y);return (q[0]-W/2)/(W/2)}:null
+  // sounds pan by which ear faces them: your avatar's heading, not the camera's
+  const me=v.player.pos,yaw=ui.faceYaw??Math.PI/2,panOf=(x,y)=>audio.earPan(me.x,me.y,yaw,x,y)
   audio.frame(ui.view,{dt,moving:ui.moving&&!ui.page,settings:ui.g.s.settings,activity:top(),panOf})
   display(ui,ctx,W,H,time)
   drawChords(ui,ctx,W,H)

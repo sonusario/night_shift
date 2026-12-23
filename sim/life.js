@@ -1,6 +1,6 @@
 // Life: what people do while they are where their day puts them, in the spirit
 // of park-sim guests. Each citizen in the player's zone runs a small state
-// machine driven by needs (thirst, hunger, energy, social, fun) plus a little
+// machine driven by needs (food, sleep, community, exercise from sim/people.js; thirst and fun here) plus a little
 // chance: stand about, wander, sit on a sofa or bench, order at a counter, eat
 // at a table, watch TV, type at a desk, browse shelves, work out, check the
 // kit, sleep, wave at the player, or walk over to someone and chat.
@@ -19,25 +19,26 @@ const ACTS={
  idle:{pose:'idle',dur:[3,7]},
  look:{pose:'look',dur:[2,4]},
  phone:{pose:'phone',dur:[4,10],needs:{fun:-.25}},
- stretch:{pose:'stretch',dur:[1.6,2.6],needs:{energy:-.08}},
+ stretch:{pose:'stretch',dur:[1.6,2.6],needs:{exercise:-.05}},
  yawn:{pose:'yawn',dur:[1.4,2.2]},
  type:{props:['desk','laptop','pc','console','screen'],pose:'type',dur:[8,20],needs:{fun:.05}},
  browse:{props:['books','shelf','board'],pose:'browse',dur:[5,11],needs:{fun:-.4}},
- sit:{props:['sofa','bench'],seat:true,pose:'sit',dur:[8,22],needs:{energy:-.6}},
+ sit:{props:['sofa','bench'],seat:true,pose:'sit',dur:[8,22],needs:{sleep:-.08,fun:-.1}},
  watch:{props:['tv'],pose:'watch',dur:[8,18],needs:{fun:-.55},far:true},
- order:{props:['counter'],pose:'order',dur:[3,5],needs:{thirst:-.7,hunger:-.3},then:'drink'},
+ order:{props:['counter'],pose:'order',dur:[3,5],needs:{thirst:-.7,food:-.3},then:'drink'},
  drink:{pose:'drink',dur:[4,8],needs:{thirst:-.3}},
- eat:{props:['table'],pose:'eat',dur:[6,12],needs:{hunger:-.7,social:-.1}},
- run:{props:['treadmill'],seat:true,pose:'run',dur:[8,16],needs:{fun:-.4,energy:.15}},
- lift:{props:['weights'],pose:'lift',dur:[6,10],needs:{fun:-.3,energy:.1}},
+ eat:{props:['table'],pose:'eat',dur:[6,12],needs:{food:-.7,community:-.1}},
+ run:{props:['treadmill'],seat:true,pose:'run',dur:[8,16],needs:{fun:-.3,exercise:-.45,sleep:.03}},
+ lift:{props:['weights'],pose:'lift',dur:[6,10],needs:{fun:-.2,exercise:-.35}},
  water:{props:['plant'],pose:'water',dur:[3,5]},
  check:{props:['rack','ups','generator','tank','box','locker'],pose:'check',dur:[4,8]},
- sleep:{props:['bed'],seat:true,pose:'sleep',dur:[40,90],needs:{energy:-1}},
- rest:{props:['tree'],pose:'look',dur:[5,10],needs:{energy:-.2}},
- cheer:{pose:'cheer',dur:[2,4],needs:{fun:-.3}}
+ sleep:{props:['bed'],seat:true,pose:'sleep',dur:[40,90],needs:{sleep:-.3}},
+ rest:{props:['tree'],pose:'look',dur:[5,10],needs:{sleep:-.05}},
+ cheer:{pose:'cheer',dur:[2,4],needs:{fun:-.3,community:-.15}}
 }
-// how fast needs grow per second (0 fine … 1 urgent)
-const DRIFT={thirst:.008,hunger:.004,energy:.003,social:.006,fun:.005}
+// how fast the moment-to-moment needs grow per second (0 fine … 1 urgent); food,
+// sleep, community and exercise move with the clock in sim/people.js
+const DRIFT={thirst:.008,fun:.005}
 const BUSY=new Set(['sleep','chat','order','run','lift'])
 
 export function life(g,W){
@@ -97,7 +98,7 @@ export function life(g,W){
  // walk somewhere, then do `next`
  function walkTo(id,e,x,y,next){
   const z=W.zone(e.pos.z)
-  const p=W.path(e.pos.z,e.pos.x,e.pos.y,x+.5,y+.5,true,false)
+  const p=W.path(e.pos.z,e.pos.x,e.pos.y,x+.5,y+.5,true,false,z.def.outdoor?'ped':null)
   if(!p||p.length>14){if(next.claim)claims.delete(next.claim);return false}
   e.act={kind:'walk',pose:'walk',left:20,next}
   e.goal={z:z.def.id,x:x+.5,y:y+.5,life:true};W.plan(id)
@@ -133,6 +134,7 @@ export function life(g,W){
   for(let i=0;i<8;i++){
    const x=Math.floor(a.x+(R()*2-1)*r),y=Math.floor(a.y+(R()*2-1)*r)
    if(!ok(z,x,y)||(Math.floor(e.pos.x)===x&&Math.floor(e.pos.y)===y))continue
+   if(z.def.outdoor&&!'+.v'.includes(z.def.map[y][x]))continue
    if(!W.visibleFrom(z.def.id,x+.5,y+.5,a))continue
    if(walkTo(id,e,x,y,{kind:R()<.5?'look':'idle'}))return true
   }
@@ -174,7 +176,7 @@ export function life(g,W){
   if((a.left-=dt)>0)return
   if(a.i>=a.script.length){
    // a good chat lifts both moods
-   for(const p of [e,o]){p.needs.social=0;p.needs.fun=Math.max(0,p.needs.fun-.2)}
+   for(const p of [e,o]){p.needs.community=Math.max(0,p.needs.community-.35);p.needs.fun=Math.max(0,p.needs.fun-.2)}
    o.act={kind:'idle',pose:'idle',left:1+R()*3};begin(e,R()<.5?'idle':'look');return
   }
   const line=a.script[a.i++],who=line.who==='a'?e:o,other=who===e?o:e
@@ -187,26 +189,26 @@ export function life(g,W){
   const n=e.needs,c=context(e,z),h=hour(),out=!!z.def.outdoor
   const away=e.spot&&Math.hypot(e.pos.x-e.spot.x,e.pos.y-e.spot.y)
   if(away>5&&walkTo(id,e,Math.floor(e.spot.x),Math.floor(e.spot.y),{kind:'idle'}))return
-  const atHome=c.kind==='flats'||c.kind==='house',worker=e.spot&&reg.get('cit',e.cit)?.work===z.def.building
+  const atHome=c.kind==='flats'||c.kind==='house',def=reg.get('cit',e.cit),worker=e.spot&&def?.work===z.def.building,sleepy=e.why==='sleep'||def&&g.people?.asleep(def,h)
   const has=act=>propsFor(e,act,z,ACTS[act].far?7:6).length>0
   const w={
-   idle:1,look:.7,phone:.6+n.fun*1.5,stretch:.2+n.energy*.6,yawn:n.energy>.6?.8:0,
+   idle:1,look:.7,phone:.6+n.fun*1.5,stretch:.2+n.exercise*.8,yawn:n.sleep>.6?.8:0,
    wander:out?1.6:.9,
-   chat:.2+n.social*2.2,
+   chat:.2+n.community*2.2,
    type:has('type')?(worker?3:.6)+n.fun*.3:0,
    browse:has('browse')?.6+n.fun*2:0,
-   sit:has('sit')?.4+n.energy*3:0,
+   sit:has('sit')?.4+n.sleep*3:0,
    watch:has('watch')?.4+n.fun*2.5:0,
-   order:has('order')&&!worker?.2+n.thirst*3+n.hunger*1.5:0,
-   eat:has('eat')?.2+n.hunger*3:0,
-   run:has('run')?.8+n.fun*1.5:0,lift:has('lift')?.6+n.fun:0,
+   order:has('order')&&!worker?.2+n.thirst*3+n.food*1.5:0,
+   eat:has('eat')?.2+n.food*3:0,
+   run:has('run')?.8+n.fun+n.exercise*3:0,lift:has('lift')?.6+n.fun*.6+n.exercise*2.4:0,
    water:has('water')?.15:0,
    check:has('check')&&(worker||/tech|engineer|operator|loader|stocker|guard/i.test(c.role))?1.2:0,
-   sleep:atHome&&(h>=22||h<6)&&has('sleep')?8:0,
-   rest:out&&has('rest')?.3+n.energy:0,
+   sleep:atHome&&sleepy&&has('sleep')?8:0,
+   rest:out&&has('rest')?.3+n.sleep:0,
    cheer:c.kind==='arena'?2.5:0
   }
-  if(atHome&&(h>=22||h<6)){w.wander=.1;w.chat=.1}
+  if(atHome&&sleepy){w.wander=.1;w.chat=.1}
   let sum=0;for(const k in w)sum+=w[k]
   let r=R()*sum,kind='idle';for(const k in w){r-=w[k];if(r<=0){kind=k;break}}
   if(kind==='wander'&&wander(id,e,z))return
@@ -262,8 +264,8 @@ export function life(g,W){
    if(e.driving||e.leg){stop(id,e);continue}
    // the day moves them on: a walk that life did not start wins
    if(e.goal&&!e.goal.life){if(e.act)stop(id,e);continue}
-   e.needs??={thirst:R()*.6,hunger:R()*.5,energy:R()*.5,social:R()*.6,fun:R()*.6}
-   for(const k in DRIFT)e.needs[k]=Math.min(1,e.needs[k]+DRIFT[k]*dt*(k==='energy'&&(hour()>=21||hour()<6)?2.5:1))
+   e.needs??={food:R()*.5,sleep:R()*.5,community:R()*.6,exercise:R()*.5}
+   for(const k in DRIFT){e.needs[k]??=R()*.6;e.needs[k]=Math.min(1,e.needs[k]+DRIFT[k]*dt)}
    ponder(e,dt)
    const a=e.act
    if(!a){choose(id,e,z,people,P);continue}

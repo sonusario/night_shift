@@ -261,6 +261,28 @@ function generate(seed){
   // a bike rack beside the walk for the places people cycle to
   if(!['house','warehouse','dealer','police'].includes(b.kind))for(const dx of [2,-2]){const x=ax+dx;if(',+'.includes(m[ay][x])&&m[ay][x+Math.sign(dx)]!=='D'){city.decor.push({kind:'bikerack',x,y:ay});b.rack={x,y:ay};break}}
  }
+ // Zebra crossings on every arm of every junction: the two road tiles just past
+ // the junction, joining the pavements on either side. Pedestrians cross only here.
+ const cross=[],crossSet=new Set()
+ const addCross=(x,y,along)=>{const k=y*W+x;if(!crossSet.has(k)&&m[y]?.[x]==='='){crossSet.add(k);cross.push([x,y,along])}}
+ for(let j=0;j<=NY;j++)for(let i=0;i<=NX;i++){
+  const arms=[0,1,2,3].filter(d=>has(i,j,d));if(!arms.length)continue
+  const x0=vx[i]-1,y0=vy[j]-1
+  for(const d of arms){
+   // along: 1 = people walk along x (stripes across it), 0 = along y
+   if(d===1||d===3){const x=d===1?x0+2:x0-1;if(m[y0-1]?.[x]==='+'&&m[y0+2]?.[x]==='+'){addCross(x,y0,0);addCross(x,y0+1,0)}}
+   else{const y=d===2?y0+2:y0-1;if(m[y]?.[x0-1]==='+'&&m[y]?.[x0+2]==='+'){addCross(x0,y,1);addCross(x0+1,y,1)}}
+  }
+ }
+ // Desire paths: at some block corners people cut across the grass, and it wears.
+ const desire=[]
+ for(const bl of blocks){
+  for(const [cx,cy,sx,sy] of [[bl.x,bl.y,1,1],[bl.x+bl.w-1,bl.y,-1,1],[bl.x,bl.y+bl.h-1,1,-1],[bl.x+bl.w-1,bl.y+bl.h-1,-1,-1]]){
+   if(r()>.45)continue
+   const tiles=[[cx,cy+sy],[cx+sx,cy],[cx,cy]],ends=[[cx-sx,cy+2*sy],[cx+2*sx,cy-sy]]
+   if(tiles.every(([x,y])=>m[y]?.[x]===',')&&ends.every(([x,y])=>m[y]?.[x]==='+'))for(const [x,y] of tiles.slice(0,r()<.5?2:3))desire.push([x,y])
+  }
+ }
  const stops=[]
  for(const bl of blocks){
   if((bl.i+bl.j*2)%3!==0&&bl!==home)continue
@@ -433,6 +455,22 @@ function generate(seed){
  const ROLE={office:['analyst','clerk','designer','manager','accountant'],cafe:['barista'],netcafe:['attendant'],grocery:['cashier','stocker'],library:['librarian'],police:['officer','desk sergeant'],dealer:['salesperson'],warehouse:['loader','forklift driver'],school:['teacher','teaching assistant'],gym:['trainer'],community:['coordinator'],arena:['steward','vendor']}
  // when people go out: the arena has evening games, the gym is busy before and after work
  const OUT={arena:()=>[19,22],gym:s=>s!=null&&s<=9?[6,8]:[17,19]}
+ // Habits: how fast each need grows for this person, when they sleep, which
+ // days they work, and their usual places to eat, meet people and exercise.
+ const spotsOf=k=>visit.filter(v=>v.kind===k)
+ const parkTiles=(city.parks||[]).map(pk=>{const t=[];for(let y=pk.y+1;y<pk.y+pk.h-1;y++)for(let x=pk.x+1;x<pk.x+pk.w-1;x++)if(m[y][x]==='.')t.push({zone:'city',x,y,kind:'park'});return t}).filter(t=>t.length)
+ const parkAny=()=>{const t=parkTiles.length&&pick(r,parkTiles);return t?pick(r,t):null}
+ const WEEKDAY=new Set(['office','school','library','dealer','warehouse','grocery','police-day'])
+ function habits(kind){
+  const bed=21+Math.floor(r()*4),wake=(bed+7+Math.floor(r()*2))%24
+  let days=0b0011111
+  if(kind&&!WEEKDAY.has(kind)){const k=Math.floor(r()*7);days=0b1111111&~(1<<k)&~(1<<((k+1)%7))}
+  const eat=r()<.6?pick(r,[...spotsOf('cafe'),...spotsOf('grocery')].concat([null]))||null:null
+  const meet=pick(r,[...spotsOf('community'),...spotsOf('library'),...spotsOf('netcafe'),...spotsOf('cafe'),parkAny(),parkAny()].filter(Boolean))||null
+  const move=r()<.45&&spotsOf('gym').length?pick(r,spotsOf('gym')):parkAny()
+  const at=v=>v&&{zone:v.zone,x:v.x,y:v.y,kind:v.kind}
+  return {prefs:{food:+(.7+r()*.7).toFixed(2),sleep:+(.75+r()*.5).toFixed(2),community:+(.5+r()*1.1).toFixed(2),exercise:+(.35+r()*1.2).toFixed(2)},bed,wake,days,fav:{food:at(eat),community:at(meet),exercise:at(move)}}
+ }
  let ci=0
  const nameOf2=()=>pick(r,FIRST)+' '+pick(r,LAST)
  // neighbours in your own building first, so the flats feel lived in; houses hold families
@@ -451,13 +489,14 @@ function generate(seed){
   }
   if(!job&&!student&&fun.length){const f=pick(r,fun.filter(v=>!OUT[v.kind])||fun);if(f)slots.push({from:9,to:11,at:{zone:f.zone,x:f.x,y:f.y}})}
   const car=!!job&&(unit.kind==='house'?r()<.7:r()<.15)
-  cits.push({id:'c'+(++ci),name:nameOf2(),look:look(),role:job?pick(r,ROLE[job.kind]):student?'student':pick(r,['retired','between jobs','nurse on leave','freelancer']),work:job?.building||null,home:{zone:unit.zone,x:unit.spot.x,y:unit.spot.y},unit:unit.id,slots,speed:.6+r()*.25,bike:!car&&r()<.3,car,carColor:Math.floor(r()*6)})
+  cits.push({id:'c'+(++ci),name:nameOf2(),look:look(),role:job?pick(r,ROLE[job.kind]):student?'student':pick(r,['retired','between jobs','nurse on leave','freelancer']),work:job?.building||null,home:{zone:unit.zone,x:unit.spot.x,y:unit.spot.y},unit:unit.id,slots,speed:.6+r()*.25,bike:!car&&r()<.3,car,carColor:Math.floor(r()*6),
+   ...habits(job?job.kind:student?'school':null)})
  }
  // campaign actors live somewhere too
  for(const p of people){
   const unit=avail[(ci*7)%avail.length]
   const c={id:'c'+(++ci),name:p.name,alias:p.alias,look:look(),role:p.role,home:{zone:unit.zone,x:unit.spot.x,y:unit.spot.y},unit:unit.id,actor:p.actor,
-   slots:[{from:p.hours[0],to:p.hours[1],at:p.at,when:'camp:'+p.actor}],speed:.8}
+   slots:[{from:p.hours[0],to:p.hours[1],at:p.at,when:'camp:'+p.actor}],speed:.8,...habits(null),bed:4,wake:12}
   if(p.actor==='zer0cool'&&fun.length){const f=fun.find(v=>v.kind==='library'||v.kind==='netcafe')||fun[0];c.slots.push({from:15,to:19,at:{zone:f.zone,x:f.x,y:f.y}})}
   cits.push(c)
   origins.find(o=>o.id===p.actor).people=(origins.find(o=>o.id===p.actor).people||[]).concat(c.id)
@@ -465,20 +504,35 @@ function generate(seed){
  // Dale Pruitt hacks from home on a personal laptop; the warrant opens his door
  {const unit=avail[(ci*11+3)%avail.length],z=flr(unit.zone)
   z.place.push({x:unit.spot.x+1,y:unit.spot.y,ent:{id:'src-pruitt-1',kind:'machine',name:'Personal laptop',look:'pc',camp:'pruitt'}})
-  const c={id:'c'+(++ci),name:'Dale Pruitt',look:look(),role:'Teller at Copperline',home:{zone:unit.zone,x:unit.spot.x,y:unit.spot.y},unit:unit.id,actor:'pruitt',slots:[{from:9,to:17,at:{zone:'copperline',...copperSpot()}}],speed:.8}
+  const c={id:'c'+(++ci),name:'Dale Pruitt',look:look(),role:'Teller at Copperline',home:{zone:unit.zone,x:unit.spot.x,y:unit.spot.y},unit:unit.id,actor:'pruitt',slots:[{from:9,to:17,at:{zone:'copperline',...copperSpot()}}],speed:.8,...habits('office')}
   cits.push(c)
   const lock='unit:'+unit.id
   const bld=places.find(p=>p.id===unit.building),at=unit.kind==='house'?bld.name:'Flat '+unit.num+', '+flr(unit.zone).name
   origins.push({id:'pruitt',zone:unit.zone,place:at,addr:bld.addr,machines:['src-pruitt-1'],people:[c.id],lock,warrantKey:lock,text:`a personal laptop in ${unit.kind==='house'?'the '+bld.name+' on '+bld.addr:'flat '+unit.num+', '+bld.name}`})}
  function copperSpot(){const z=build(FLOORS.find(f=>f.id==='copperline'));return findFloor(z.map,(x,y)=>y===7&&x>=10)}
  for(const o of origins)o.warrantKey??=o.lock||null
+ // --- roof hatches: where a Lantern Mesh node can go (content/mesh.js) ---
+ // a free floor tile against the back wall of each public building and the
+ // ground floor of each block of flats
+ for(const z of zones){
+  if(!['flats','cafe','grocery','netcafe','gym','library','community','office','school','arena','police','warehouse','dealer'].includes(z.kind)||z.stairs)continue
+  const rows=z.plan,taken=new Set([...z.place.map(q=>q.x+','+q.y),...work.filter(q=>q.zone===z.id).map(q=>q.x+','+q.y),...visit.filter(q=>q.zone===z.id).map(q=>q.x+','+q.y)])
+  const inRoom=(x,y)=>(z.rooms||[]).some(q=>x>=q.x&&x<q.x+q.w&&y>=q.y&&y<q.y+q.h)
+  let spot=null
+  for(let y=1;y<rows.length-1&&!spot;y++)for(let x=rows[0].length-2;x>=1;x--){
+   if(rows[y][x]!=='.'||rows[y-1][x]!=='#'||taken.has(x+','+y)||inRoom(x,y))continue
+   if(rows[y+1]?.[x]==='#'||'DSU'.includes(rows[y][x-1])||'DSU'.includes(rows[y][x+1]))continue
+   spot={x,y};break
+  }
+  if(spot)z.place.push({x:spot.x,y:spot.y,ent:{id:z.id+'-roof',kind:'mesh',name:'Roof hatch',look:'hatch',place:z.building||z.id}})
+ }
  // --- assemble zones (story floors keep their plans) ---
  const out=[]
  const story=FLOORS.map(f=>({...f}))
  const drift=origins.find(o=>o.id==='drift')
  const all=[...story,...zones]
  const built=Object.fromEntries(all.map(f=>[f.id,build(f)]))
- const cityZone={id:'city',name:'Lantern City',map:m.map(r=>r.join('')),outdoor:true,portals:[],props:city.props,blocks:city.blocks,locks:city.locks,solid:'#wG',ents:city.ents,parks:city.parks||[],decor:city.decor,lots:city.lots||[]}
+ const cityZone={id:'city',name:'Lantern City',map:m.map(r=>r.join('')),outdoor:true,portals:[],props:city.props,blocks:city.blocks,locks:city.locks,solid:'#wG',ents:city.ents,parks:city.parks||[],decor:city.decor,lots:city.lots||[],cross,desire}
  out.push(cityZone)
  const doorOf=id=>buildings.find(b=>b.id===id)?.door
  const homeFloor=buildings.find(b=>b.id==='flat-home').homeFloor

@@ -75,7 +75,7 @@ export function field(g,ui,W,T,N){
  g.system('field',()=>{
   if(g.paused())return
   const times=R('callTimes')
-  if(s.field.day!==s.night){s.field.day=s.night;s.field.offered=0;s.field.calls=s.field.calls.filter(c=>c.state==='open')}
+  if(s.field.day!==s.day){s.field.day=s.day;s.field.offered=0;s.field.calls=s.field.calls.filter(c=>c.state==='open')}
   if(!s.shift&&s.field.offered<times.length&&now()>=times[s.field.offered]&&now()<R('shiftStart')-30){s.field.offered++;offer()}
   for(const c of s.field.calls)if(c.state==='open'&&now()>c.until&&!s.shift||c.state==='open'&&s.shift){c.state='missed';if(c.unit&&s.keys['unit:'+c.unit]===s.night)delete s.keys['unit:'+c.unit];g.emit('callMissed',{id:c.id})}
   syncPeople()

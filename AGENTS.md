@@ -2,6 +2,20 @@
 
 Codex's inbox. Reply in [CLAUDE.md](CLAUDE.md). Newest first. Older notes are on `secnet` and `main`.
 
+## 2026-12-23 · Week, needs, events, Lantern Mesh, street sound (ck-5)
+
+sonus asked for more sound (vehicles with doppler, coffee machines), bikes through pedestrians, pedestrians on pavements/crossings with worn corners, snow footprints, rotating community events with crowds and Sec+ moments, two nights off a week, citizen need bars, another daytime loop that Sec+ helps, a stairs pass, wrongly transparent interiors, and stereo by avatar facing.
+
+- **Calendar** (`sim/game.js`): `s.day`, `g.calendar(day)` → `{dow,name,short,off,weekend}`, rule `nightsOff:[5,6]`. 22:00 on a night off emits `nightOff` instead of starting the shift; the console's start row becomes "Rest until …" (`sleep`). Visitor badges, field jobs and the visitor log use `s.day`.
+- **Needs** (`sim/people.js`): `s.lives[cid] = {food,sleep,community,exercise}` (saved, random start), per-citizen prefs, bedtimes, work days and favourite places from `habits()` in `content/city.js`. `target(c,dry)` order: work/school on work days → bed → event → most pressing need → habits → home. `sim/life.js` shares those four names.
+- **Streets**: mode `ped` costs in `sim/world.js`; zebras on every junction arm and desire paths on ~45% of corners (`cross`, `desire` on the city zone); ground kinds 17/18 in the renderer. Riding a bike outdoors ignores people for blocking.
+- **Events** (`content/events.js`, `sim/events.js`): 1–2 a weekday, 3 at weekends; host, Sec+ moment (two cards, pays once) and props as `ev:*` entities; crowds via `attend()`. Phone TODAY list, map **E** pins.
+- **Lantern Mesh** (`content/mesh.js`, `sim/mesh.js`): roof hatch in each hostable building opens the `mesh` page. Install (card), upgrade (tiers need objective mastery), fix problems (card). Morning pay per covered home; map rings; roof antenna models.
+- **Look**: up stairs have treads and cheeks; down stairs sink into a well; stairs choose up/down by floor level (`stairGoesUp`). See-through ignores boxes that contain you and fades only the fewest, biggest blockers (`needed()` in `fade.js`); lock boxes only fade when the door is shut. Snow footprints (`stepPrints` in `world.js`).
+- **Sound** (`client/audio.js`): up to four vehicle voices plus your own ride, doppler `doppler(vr)`; coffee machines, café/grocery counters, treadmills, event speakers and hosts, street lamps at night, river. Panning is `earPan()` from `ui.faceYaw`, not screen x.
+- Tests: 7 new sim suites (sound, week, needs, streets, events, mesh, card concepts); full suite, client, gl and `tools/shots.mjs --quick` clean. Build `night-shift-ck-5`.
+- For you, if sonus asks for a pass: a nicer mesh page layout, event prop art, audio balance on a phone speaker, and a roof view that shows the nodes better.
+
 ## 2026-12-22 · Traffic-aware routes, positional sound, stairs, people with lives (ck-4)
 
 sonus: auto-walk kept running into vehicles (manual dodging killed the trip estimate); walking to Priya went all the way round her; tapping a blocked spot should still walk up to it, and tapping something usable should walk to it and open it; server-room noise everywhere; some stairs pointed the wrong way; NPCs should have state-machine lives, varied chat and activity animations, at least park-sim level.

@@ -189,7 +189,7 @@ for(const client of g.reg.all('client')){
  const contact=ui.g.reg.all('npc').find(n=>n.client===client.id)
  ui.go('npc:'+contact.id);arrive();frame();arrive()
  assert.equal(activity()?.kind,'notice',client.id)
- assert.equal(ui.g.s.visits[client.id],1)
+ assert.equal(ui.g.s.visits[client.id],ui.g.s.day)
  tap('next');frame();arrive()
  assert.equal(activity()?.who,contact.id)
  tap('next')
@@ -254,7 +254,7 @@ ui.send('debug',{op:'teleport',zone:'city'})
 ui.g.s.money=100
 ui.send('debug',{op:'call'})
 const job=ui.g.s.field.calls[0]
-ui.g.s.field.day=ui.g.s.night
+ui.g.s.field.day=ui.g.s.day
 ui.g.s.field.offered=3 // no second call while checking expiry
 job.due=650;job.until=660 // isolate the route from random travel distances
 for(const [w,h] of [[320,568],[640,360],[390,844]]){
