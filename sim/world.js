@@ -1,3 +1,4 @@
+import {SEATS,seatFacing as facingOf,seatCentre} from './seats.js'
 // Open-world mechanism: zones (tile maps) joined by portals, movement with
 // collision, click-to-walk paths across zones, NPC schedules, and "use".
 // Units are tiles; positions are tile-centre floats. Maps come from content.
@@ -208,12 +209,15 @@ export function world(g){
   const rv=z.def.river;if(rv)for(let ty=Math.floor(y)-2;ty<=Math.floor(y)+2;ty++)for(let tx=rv.x1-1;tx<=rv.x1+1;tx++)if(ground(z,tx,ty)==='r'){const dd=Math.hypot(tx+.5-x,ty+.5-y);if(dd<bd){bd=dd;best={x:tx,y:ty}}}
   return best}
  // the nearest street bay or car-park space with no car in it, within a short walk
+ const stallSets={},stallSet=zid=>stallSets[zid]??=new Set((zone(zid).def.stalls||[]).map(q=>q.x+','+q.y))
  function freeBay(zid,x,y,self){
   const taken=new Set(),key=(px,py)=>Math.floor(px)+','+Math.floor(py)
   for(const id in g.s.e){const o=g.s.e[id];if(o.parked&&o.pos.z===zid)taken.add(key(o.pos.x,o.pos.y));else if(id!==self&&o.cit&&o.leg==='park'&&o.parkAt)taken.add(o.parkAt)}
   const own=g.s.parked?.car;if(own?.z===zid&&self!=='player')taken.add(key(own.x,own.y))
-  const d=nearestTile(zid,x,y,(c,cx,cy)=>(c==='b'||c===':')&&!taken.has(cx+','+cy),900)
-  return d&&Math.hypot(d.x-x,d.y-y)<=14?d:null
+  // a car park only in its marked stalls (the aisles stay clear)
+  const st=stallSet(zid)
+  const d=nearestTile(zid,x,y,(c,cx,cy)=>(c==='b'||c===':'&&st.has(cx+','+cy))&&!taken.has(cx+','+cy),2500)
+  return d&&Math.hypot(d.x-x,d.y-y)<=20?d:null
  }
  function plan(id){
   const e=g.ent(id),goal=e.goal;if(!goal)return
@@ -373,7 +377,11 @@ export function world(g){
   if(g.stack.length)return
   const P=g.ent('player')
   measureTraffic(dt,P.pos.z)
+  if(P.sit&&(P.walk?.dx||P.walk?.dy||P.goal))stand()
+  // moved some other way (a bus, a debug jump, a load): no longer on the seat
+  if(P.sit&&(P.sit.z!==P.pos.z||Math.hypot(P.pos.x-P.sit.x-.5,P.pos.y-P.sit.y-.5)>1))delete P.sit
   for(const [id,e] of g.q('pos','body')){
+   if(id==='player'&&P.sit)continue
    const z=zone(e.pos.z),gap=e.body.r+.32,speed=speedOf(id,e,z);let dx=e.walk?.dx||0,dy=e.walk?.dy||0
    const arrive=()=>{delete e.path;if(e.goal){delete e.goal;if(!e.cit)g.emit('arrived',{id})}}
    if(dx||dy){delete e.goal;delete e.path}
@@ -383,7 +391,9 @@ export function world(g){
     const [px,py]=e.path[0];dx=px-e.pos.x;dy=py-e.pos.y;const d=Math.hypot(dx,dy)
     if(e.cit){const rx=P.pos.x-e.pos.x,ry=P.pos.y-e.pos.y,pd=Math.hypot(rx,ry),same=P.pos.z===e.pos.z
      const inWay=same&&!(g.s.ride==='bike'&&!e.driving)&&(e.driving?pd<1.8&&(rx*dx+ry*dy)/(d||1)>-.3&&Math.abs(rx*dy-ry*dx)/(d||1)<1:pd<.7)
-     if(inWay){if((e.wait=(e.wait||0)+dt)<(e.driving?8:1.2))continue}else e.wait=0}
+     if(inWay){const was=e.wait||0;e.wait=was+dt
+      if(e.driving)for(const t of [.7,3.5])if(was<t&&e.wait>=t)g.emit('honk',{z:e.pos.z,x:e.pos.x,y:e.pos.y,long:t>1})
+      if(e.wait<(e.driving?8:1.2))continue}else e.wait=0}
     let cap=Infinity
     if(!e.cit&&e.path.length===1&&npcAt(e.pos.z,px,py,gap)){if(d<=gap+.05){arrive();continue}cap=d-gap}
     if(d<=speed*dt){e.pos.x=px;e.pos.y=py;e.path.shift()
@@ -462,11 +472,40 @@ export function world(g){
  }
  g.handle('use',({id,quest}={})=>{
   const p=g.ent('player'),reach=reg.rule('reach')
+  if(p.sit&&!id){stand();return 'stand'}
   let best=null,bd=reach
   for(const [eid,e] of g.q('use','pos')){if((id&&eid!==id)||!visibleFrom(p.pos.z,p.pos.x,p.pos.y,e.pos))continue;const d=Math.hypot(e.pos.x-p.pos.x,e.pos.y-p.pos.y);if(d<=bd){bd=d;best=eid}}
   if(best){delete p.path;delete p.goal;delete p.walk;g.emit('use',{id:best,quest,...g.ent(best).use})}
+  else if(!id){const s=seatNear();if(s)return sit(s)}
   return best
  })
+ // ---- sitting: any bench, sofa or bed you can reach (not one someone is on) ----
+ // which way a seat faces (sim/seats.js), shared with the 3D build
+ function seatFacing(zid,p){const z=zone(zid),sol=new Set(z.def.solid??'#'),solid=c=>c==null||sol.has(c);return facingOf(z.def.map,solid,z.def.props||[],p,seatCentre(z.def,solid,p))}
+ function seatNear(){
+  const P=g.ent('player');if(g.s.ride)return null
+  const z=zone(P.pos.z),reach=reg.rule('reach');let best=null,bd=reach
+  for(const p of z.def.props||[]){
+   if(!SEATS.has(p.kind))continue
+   const d=Math.hypot(p.x+.5-P.pos.x,p.y+.5-P.pos.y);if(d>bd||!visibleFrom(P.pos.z,P.pos.x,P.pos.y,{z:P.pos.z,x:p.x+.5,y:p.y+.5}))continue
+   if(g.life?.taken(P.pos.z,p))continue
+   bd=d;best=p
+  }
+  return best
+ }
+ function sit(p){
+  const P=g.ent('player'),f=seatFacing(P.pos.z,p)
+  P.sit={key:P.pos.z+':'+p.x+','+p.y,z:P.pos.z,kind:p.kind,pose:p.kind==='bed'?'sleep':'sit',yaw:Math.atan2(f.dy,f.dx),from:{x:P.pos.x,y:P.pos.y},x:p.x,y:p.y}
+  P.pos.x=p.x+.5+f.dx*.08;P.pos.y=p.y+.5+f.dy*.08;delete P.path;delete P.goal;delete P.walk
+  g.emit('sat',{kind:p.kind});return 'sit'
+ }
+ // getting up puts you back on the floor in front of the seat (or where you were)
+ function stand(){
+  const P=g.ent('player'),s=P.sit;if(!s)return
+  const z=zone(P.pos.z),f=seatFacing(P.pos.z,{x:s.x,y:s.y,kind:s.kind}),fx=s.x+f.dx,fy=s.y+f.dy
+  const to=!z.block(fx,fy)?{x:fx+.5,y:fy+.5}:s.from
+  P.pos.x=to.x;P.pos.y=to.y;delete P.sit
+ }
  // ride: 'bike', 'car' or null (get off and park). You mount a vehicle you own by
  // standing next to it; otherwise the answer says where it is ({far:{z,x,y}}).
  // the rowing boats at a jetty: free to take out, and you can only get out at a jetty
@@ -493,7 +532,7 @@ export function world(g){
   delete P.path;delete P.goal
   delete g.s.parked[mode];g.s.ride=mode;g.emit('ride',{mode});return true
  })
- return {zones,zone,path,route,plan,access,portalAt,park,board,boatable,docked,vehicleAt,carried,homePlace,nearestTile,visibleFrom,closeRoad,openRoad,closed,
+ return {zones,zone,path,route,plan,access,portalAt,park,board,seatFacing,seatNear,sit,stand,boatable,docked,vehicleAt,carried,homePlace,nearestTile,visibleFrom,closeRoad,openRoad,closed,
   nearest:(z,x,y)=>{let b=null,bd=1e9;for(const [id,e] of g.q('use','pos'))if(visibleFrom(z,x,y,e.pos)){const d=Math.hypot(e.pos.x-x,e.pos.y-y);if(d<bd){bd=d;b=id}}return b}}
 }
 const DX8=[1,-1,0,0,1,1,-1,-1],DY8=[0,0,1,-1,1,-1,1,-1],DIR4=[[1,0],[-1,0],[0,1],[0,-1]]

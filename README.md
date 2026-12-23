@@ -24,6 +24,8 @@ Read Priya’s message and tap the gold objective. You’ll walk from your apart
 | Map / journal | M / J | Y / Select | Map / Menu |
 | Bike / car / walk (outdoors) | B | Click left stick | BIKE or RIDES, then PARK or FOLD |
 | Get out of a rowing boat (at a jetty) | B | Click left stick | ASHORE |
+| Ride your bike while held (walk when let go) | Hold Shift | | |
+| Sit on a bench, sofa or bed / stand up | E | A | SIT / STAND |
 | Field phone | P | Click right stick | Call strip or Journal → Field phone |
 | Pause / back | Esc or Backspace | Start / B | Menu / Back |
 | Choose | Arrows and Enter or number keys | D-pad and A | Tap |

@@ -159,8 +159,24 @@ function generate(seed){
   const up=o.face==='up',door={x:o.doorX??x+Math.floor(w/2),y:up?y:y+h-1,dy:up?-1:1}
   m[door.y][door.x]='D';const blk={...b,x,y,w,h,face:up?'up':'down',door:{x:door.x-x,y:door.y-y}};city.blocks.push(blk);door.block=blk;return door
  }
+ // a site with a yard (an outdoor floor whose exit is the building) stands at the
+ // front of its block, and the yard fills the land behind it inside a fence: the
+ // way in is the back door, never the street
+ const yardOf=id=>FLOORS.find(f=>f.outdoor&&f.exit===id)
+ function yard(id,x,y,w,h){
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   const tx=x+i,ty=y+j,edge=i===0||i===w-1||j===0
+   if(edge){m[ty][tx]='#';city.props.push({kind:'meshfence',x:tx,y:ty,ground:'y'})}else m[ty][tx]='y'
+  }
+  // bollards across the middle, and the pumps
+  const my=y+Math.floor(h/2)
+  for(let i=2;i<w-2;i+=2){m[my][x+i]='#';city.props.push({kind:'bollard',x:x+i,y:my,ground:'y'})}
+  for(const tx of [x+2,x+w-3])if(m[y+1][tx]==='y'){m[y+1][tx]='#';city.props.push({kind:'tank',x:tx,y:y+1,ground:'y'})}
+  ;(city.yards??=[]).push({id:yardOf(id).id,building:id,x,y,w,h})
+ }
  for(const [id,bl] of Object.entries(sites)){
-  const s=STORY[id],x=bl.x+Math.floor((bl.w-s.w)/2),y=bl.y+Math.floor((bl.h-s.h)/2)
+  const s=STORY[id],x=bl.x+Math.floor((bl.w-s.w)/2),y=yardOf(id)?bl.y+bl.h-s.h:bl.y+Math.floor((bl.h-s.h)/2)
+  if(yardOf(id))yard(id,x-1,bl.y,s.w+2,y-bl.y)
   const door=foot(x,y,s.w,s.h,{id:id==='home'?'flat-home':id,paint:s.paint||KIND.flats.paint,kind:id==='home'?'flats':'story',label:id==='home'?'Lantern Flats':undefined})
   buildings.push({id:id==='home'?'flat-home':id,story:id!=='home',kind:id==='home'?'flats':'story',door,block:bl})
   plaza(bl,x,y,s.w,s.h)
@@ -247,10 +263,18 @@ function generate(seed){
  }
  function nearWater(x,y){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(m[y+dy]?.[x+dx]==='w')return true}
  // A car park: parked cars in every third row, aisles between, joined to the road by a driveway.
+ // A car park: rows of stalls in back-to-back pairs between aisles (every third row,
+ // from the top). A car in a stall points its nose at its aisle and sits a little
+ // toward it, so the two cars of a pair don't overlap. Stalls are listed in
+ // city.stalls ({x,y,yaw,oy}); some start with a car in them (a solid prop).
  function parking(x0,y0,x1,y1,keep=-9){
   const tiles=[]
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(m[y][x]===','){m[y][x]=':';tiles.push([x,y])}
-  for(const [x,y] of tiles)if((y-y0)%3===1&&y<y1&&x>x0&&x<x1&&(x-x0)%2===1&&Math.abs(x-keep)>1&&r()<.5){m[y][x]='#';city.props.push({kind:'car',x,y,ground:':',color:Math.floor(r()*6)})}
+  for(const [x,y] of tiles){
+   const row=(y-y0)%3;if(row===0||row===2&&y===y1||x===x0||x===x1)continue
+   const st={x,y,yaw:row===1?-Math.PI/2:Math.PI/2,oy:row===1?-.13:.13};(city.stalls??=[]).push(st)
+   if(Math.abs(x-keep)>1&&r()<.2){m[y][x]='#';city.props.push({kind:'car',x,y,ground:':',color:Math.floor(r()*6),yaw:st.yaw,oy:st.oy})}
+  }
   city.lots=(city.lots||[]).concat([{x:x0,y:y0,w:x1-x0+1,h:y1-y0+1}])
   if(tiles.length)drives.push(tiles)
  }
@@ -579,7 +603,7 @@ function generate(seed){
  const drift=origins.find(o=>o.id==='drift')
  const all=[...story,...zones]
  const built=Object.fromEntries(all.map(f=>[f.id,build(f)]))
- const cityZone={id:'city',name:'Lantern City',map:m.map(r=>r.join('')),outdoor:true,portals:[],props:city.props,blocks:city.blocks,locks:city.locks,solid:'#wG',ents:city.ents,parks:city.parks||[],river:city.river,decor:city.decor,lots:city.lots||[],cross,desire}
+ const cityZone={id:'city',name:'Lantern City',map:m.map(r=>r.join('')),outdoor:true,portals:[],props:city.props,blocks:city.blocks,locks:city.locks,solid:'#wG',ents:city.ents,parks:city.parks||[],river:city.river,yards:city.yards||[],stalls:city.stalls||[],decor:city.decor,lots:city.lots||[],cross,desire}
  out.push(cityZone)
  const doorOf=id=>buildings.find(b=>b.id===id)?.door
  const homeFloor=buildings.find(b=>b.id==='flat-home').homeFloor

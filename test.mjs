@@ -159,6 +159,8 @@ test('city: generated per seed, padded, every building can be walked round',()=>
   while(q.length){const [x,y]=q.pop();for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(!z.block(nx,ny,true)&&!seen[ny*W+nx]){seen[ny*W+nx]=1;q.push([nx,ny])}}}
   for(const b of z.def.blocks)for(let x=b.x-1;x<=b.x+b.w;x++)for(let y=b.y-1;y<=b.y+b.h;y++){
    if(x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h)continue
+   // a fenced yard behind a building is reached through its back door, not the street
+   if((z.def.yards||[]).some(q=>x>=q.x&&x<q.x+q.w&&y>=q.y&&y<q.y+q.h))continue
    assert(seen[y*W+x],`seed ${seed}: ${b.label||b.id} not walkable round at ${x},${y}`)
   }
   for(const p of g.reg.all('place'))assert(seen[p.city.y*W+p.city.x],'door '+p.id)
@@ -277,7 +279,7 @@ test('city life: houses with garages and driveways, car parks, racks, community 
  }
 })
 
-test('fastest paths: cars keep to roads, bikes prefer them, tapping a far place by car parks at the kerb',()=>{
+test('fastest paths: cars keep to roads, bikes prefer them, tapping a far place by car parks in a bay or stall nearby',()=>{
  const g=game(),W=g.world,z=W.zone('city'),m=z.def.map,p=g.ent('player'),only=g.reg.rule('vehicles').car.only
  const lantern=g.reg.get('place','lantern'),far=g.reg.get('place','testing')
  const a=W.nearestTile('city',lantern.city.x,lantern.city.y,c=>only.includes(c)),b=W.nearestTile('city',far.city.x,far.city.y,c=>only.includes(c))
@@ -294,7 +296,8 @@ test('fastest paths: cars keep to roads, bikes prefer them, tapping a far place 
  for(let i=0;i<4000&&p.pos.z!=='testing';i++)g.step(.05)
  assert.equal(p.pos.z,'testing','did not arrive');assert.equal(g.s.ride,null)
  const pk=g.s.parked.car;assert(only.includes(m[pk.y][pk.x]),'parked off road')
- const kerb=W.nearestTile('city',far.city.x,far.city.y,c=>only.includes(c));assert(Math.hypot(pk.x-kerb.x,pk.y-kerb.y)<3,'parked away from the nearest kerb '+JSON.stringify([pk,kerb,far.city]))
+ // since ck-6 a car parks in a free street bay or car-park stall within a short walk (never on the road)
+ assert('b:'.includes(m[pk.y][pk.x])&&Math.hypot(pk.x-far.city.x,pk.y-far.city.y)<=21,'parked far away or on the road '+JSON.stringify([pk,m[pk.y][pk.x],far.city]))
 })
 
 test('parked vehicles: you walk to your bike to ride it; going indoors parks it in a rack',()=>{
@@ -534,8 +537,10 @@ test('content: every event and mesh card concept exists',()=>{
 })
 
 test('fun run: a roped course round the park, closed to traffic only during the race, runners not saved',()=>{
- const g=game(),EV=g.events
- const d=[...Array(28).keys()].find(d=>EV.plan(d).some(e=>e.id==='run'));assert(d!=null,'no fun run in four weeks')
+ // not every city has a park with a full ring of road round its block: use one that does
+ let g,EV,d
+ for(let seed=1;seed<=16;seed++){g=game({seed});EV=g.events;d=[...Array(28).keys()].find(d=>EV.plan(d).some(e=>e.id==='run'));if(d!=null)break}
+ assert(d!=null,'no fun run in four weeks in any test city')
  const e=EV.plan(d).find(x=>x.id==='run'),c=EV.course(e);assert(c&&c.len>=16,'no course')
  const m=g.reg.get('zone','city').map;assert(c.tiles.every(([x,y])=>m[y][x]==='='),'course leaves the road')
  for(let i=0;i<c.len;i++){const [ax,ay]=c.path[i],[bx,by]=c.path[(i+1)%c.len];assert(Math.max(Math.abs(ax-bx),Math.abs(ay-by))===1,'course is not one loop')}
@@ -587,6 +592,17 @@ test('weather: temperature wanders round the month, snow falls when cold and mel
  W.live(null);g.month=undefined;assert(!/"weather"/.test(g.save()))
 })
 
+test('yards: a site yard is fenced in behind its building and reached only by the back door',()=>{
+ for(const seed of [7,23,99]){
+  const g=game({seed}),z=g.world.zone('city'),[y]=z.def.yards;assert(y,'no yard')
+  const b=z.def.blocks.find(q=>q.id===y.building);assert(b&&y.y+y.h===b.y,'the yard is not behind the building')
+  const bus=z.def.ents.find(e=>e.kind==='travel'),inside=[...Array(y.w).keys()].flatMap(i=>[...Array(y.h).keys()].map(j=>[y.x+i,y.y+j])).find(([x,yy])=>z.def.map[yy][x]==='y')
+  assert(!g.world.path('city',bus.x+.5,bus.y+.5,inside[0]+.5,inside[1]+.5,true,false),'the yard can be walked into from the street')
+  const pd=z.def.portals.find(p=>p.to===y.building),plant=g.world.zone(y.building),back=plant.portals.find(p=>p.to===y.id)
+  assert(back,'no back door to the yard')
+ }
+})
+
 test('parks: fenced with gates, some with ponds, and the path in and out still works',()=>{
  const g=game({seed:7}),z=g.reg.get('zone','city'),m=z.map,fence=new Set(z.props.filter(p=>p.kind==='parkfence').map(p=>p.x+','+p.y))
  assert(z.parks.length>=3&&z.parks.some(p=>p.pond),'no pond in any park')
@@ -629,6 +645,37 @@ test('river: the rowing eight practises on weekday mornings; swim races only on 
  g.s.day=d;g.s.clock.min=e.from*60+90;for(let i=0;i<5;i++)g.step(.1)
  const sw=Object.values(g.s.e).filter(o=>o.swim);assert(sw.length>=6&&sw.every(o=>g.world.boatable(g.world.zone('city'),o.pos.x,o.pos.y)),'swimmers not in the river')
  assert(!/swim\d/.test(g.save()))
+})
+
+test('seats: rows of arena benches face the court, and you can sit on a bench and get up again',()=>{
+ const g=game(),z=g.reg.all('zone').find(z=>z.kind==='arena'),P=g.ent('player');g.stack.length=0
+ const benches=z.props.filter(p=>p.kind==='bench'),court=z.map.findIndex(r=>r.includes(','))
+ for(const b of benches){const f=g.world.seatFacing(z.id,b);assert(f.dx===0&&Math.sign(court-b.y)===f.dy,'bench at '+b.x+','+b.y+' faces '+JSON.stringify(f))}
+ const b=benches.find(q=>q.y>court),f=g.world.seatFacing(z.id,b)
+ Object.assign(P.pos,{z:z.id,x:b.x+.5+f.dx,y:b.y+.5+f.dy});g.step(.1)
+ assert.equal(g.view().seat,'bench');assert.equal(g.do({t:'use'}),'sit');assert(g.view().sitting)
+ assert(Math.abs(P.sit.yaw-Math.atan2(f.dy,f.dx))<1e-9,'sitting the wrong way round')
+ for(let i=0;i<10;i++)g.step(.1);assert(P.sit,'stood up by itself')
+ P.walk={dx:0,dy:f.dy};g.step(.1);delete P.walk;assert(!P.sit&&!g.world.zone(z.id).block(P.pos.x,P.pos.y),'did not stand up onto the floor')
+})
+
+test('car parks: stalls in back-to-back rows, cars park only in a stall or a street bay, drivers honk at you',()=>{
+ const g=game(),z=g.reg.get('zone','city'),m=z.map
+ assert(z.stalls.length>20,'no stalls');const st=new Set(z.stalls.map(q=>q.x+','+q.y))
+ for(const q of z.stalls){assert(':#'.includes(m[q.y][q.x]),'stall off the car park');assert(Math.abs(q.oy)<.2)}
+ g.s.clock.min=8*60;const honks=[];g.on('honk',e=>honks.push(e))
+ for(let i=0;i<1200;i++){g.step(.2);for(const [id,o] of Object.entries(g.s.e))if(id.startsWith('car:')&&o.pos.z==='city'){const k=Math.floor(o.pos.x)+','+Math.floor(o.pos.y),c=m[Math.floor(o.pos.y)][Math.floor(o.pos.x)];if(c===':')assert(st.has(k),'parked in a car park aisle at '+k)}}
+ // stand in front of a moving bus
+ const bus=Object.values(g.s.e).find(o=>o.veh==='bus'&&o.path?.length),P=g.ent('player');assert(bus)
+ Object.assign(P.pos,{z:'city',x:bus.pos.x+bus.dir[0]*1.2,y:bus.pos.y+bus.dir[1]*1.2});for(let i=0;i<30;i++){P.pos.x=bus.pos.x+bus.dir[0]*1.2;P.pos.y=bus.pos.y+bus.dir[1]*1.2;g.step(.1)}
+ assert(honks.some(h=>h.bus),'the bus did not honk')
+})
+
+test('citizens: nobody keeps walking in and straight back out of a door',()=>{
+ const g=game(),last={},hist={};g.s.clock.min=6*60;let t=0
+ for(let i=0;i<6000;i++){g.step(.2);t+=.2;for(const [id,o] of Object.entries(g.s.e)){if(!id.startsWith('cit:')||last[id]===o.pos.z)continue;(hist[id]??=[]).push([t,o.pos.z]);last[id]=o.pos.z}}
+ const bad=Object.entries(hist).filter(([,h])=>h.some((x,k)=>k>=3&&x[0]-h[k-3][0]<40&&x[1]===h[k-2][1]&&h[k-1][1]===h[k-3][1]))
+ assert(bad.length<=1,'bouncing at doors: '+bad.map(([id])=>id).join(' '))
 })
 
 test('legacy save: lantern.v2 study progress carries over by card order',()=>{

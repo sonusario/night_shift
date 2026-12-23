@@ -49,7 +49,7 @@ addEventListener('keydown',e=>{
  if(e.repeat&&!['Backspace','PageUp','PageDown'].includes(e.key)&&!e.key.startsWith('Arrow'))return
  unlock();ui.key(e.key)
 })
-addEventListener('keyup',e=>ui.held.delete(e.key.toLowerCase()))
+addEventListener('keyup',e=>{ui.held.delete(e.key.toLowerCase());if(e.key==='Shift')ui.shiftRide?.(false)})
 const clearPointers=bindPointers(canvas,ui,unlock)
 canvas.addEventListener('wheel',e=>{e.preventDefault();ui.wheel(e.deltaY)},{passive:false})
 canvas.addEventListener('contextmenu',e=>e.preventDefault())

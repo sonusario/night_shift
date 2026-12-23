@@ -97,6 +97,16 @@ export function display(ui,c,W,H,time){
    c.strokeStyle=muted;c.lineWidth=2;c.beginPath();c.moveTo(x+s/2,cy);c.lineTo(x+s/2-nx*9,cy-ny*9);c.stroke()
    text('N',x+s/2+nx*12,cy+ny*12-(ny<0?7:-7),white,9,'center',12,true)
    turnBtn('turn-right',1,cy+21)
+   // the weather beside the compass: temperature and what it is doing
+   const wx=v.weather
+   if(wx){
+    const word=wx.kind==='snow'?(wx.precip>.6?'Heavy snow':'Snow'):wx.kind==='rain'?(wx.precip>.6?'Heavy rain':'Rain'):wx.wind>.72?'Windy':'Dry'
+    const bw=66,bx=x-bw-6,by=cy-17
+    box(bx,by,bw,34,'#0d1a30d0')
+    text((wx.temp<0?'−':'')+Math.abs(Math.round(wx.temp))+'°C',bx+bw/2,by+11,white,12,'center',bw-6,true,true)
+    text(word,bx+bw/2,by+25,muted,10,'center',bw-6,true)
+    hit('weather',bx,by,bw,34,()=>ui.notify(Math.round(wx.temp)+'°C  ·  '+word+(wx.snow>.3?'  ·  snow on the ground':'')+(g.s.settings.liveWeather?'  ·  live':''),'#a9c7e8'))
+   }
   }
   const y=H-62
   box(0,y,W,62,bg)
@@ -119,7 +129,7 @@ export function display(ui,c,W,H,time){
    button('ride',label,W-80,y-52,75,44,()=>ui.ride(),v.ride?gold:slate)
   }
   const nearby=ui.near()
-  button('use',nearby?(nearby.npc||nearby.cit||nearby.temp?'TALK':'USE'):'E · USE',W-80,y+7,75,49,()=>ui.use(),nearby?mint:slate)
+  button('use',nearby?(nearby.npc||nearby.cit||nearby.temp?'TALK':'USE'):v.sitting?'STAND':v.seat?(v.seat==='bed'?'LIE DOWN':'SIT'):'E · USE',W-80,y+7,75,49,()=>ui.use(),nearby?mint:slate)
   if(nearby){
    const name=nearby.name
    const ny=call||v.zone.outdoor&&v.rides.length?y-78:y-26
@@ -577,6 +587,7 @@ export function display(ui,c,W,H,time){
   para('The week has two nights off, Saturday and Sunday. On a night off the console offers rest until the next morning instead of a shift.')
   para('Every day the phone lists community events: markets, matches, quiz nights, clean-ups and more. Crowds turn up, and many have a security problem to sort out for money and reputation.')
   para('The weather changes through the day and with the season. Snow settles when it is cold and melts above freezing. Menu → Weather switches to the weather where you are (off until you turn it on; it asks for your location).')
+  para('Stand by a bench, sofa or bed and press Use to sit; Use again or walking off stands you up. On a keyboard, hold Shift to ride your bike and let go to walk (the bike has to be with you).')
   para('The jetties at both ends of the river lend out rowing boats. Use the boats to take one out, and tap ASHORE (B) at a jetty or slipway to get out. The rowing club practises weekday mornings and evenings; on warm summer days there are river swim races.')
   para('Lantern Mesh is the co-op Wi-Fi. Climb a roof hatch to put up a node: answer its question to install it. Every home in range pays each morning. Nodes break now and then; fix them with another question. Better nodes need mastery of their objective.')
   para('Study at desks. Use the laptop for home gear and Procurement for security controls. Speak to your contact to retry a failed step. Exam retries require another shift.')

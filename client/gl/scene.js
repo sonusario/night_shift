@@ -70,6 +70,12 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
   }
  }
  const shadow=(x,y,r,a=.34)=>decals.push(x,y,r,0,0,0,0,a)
+ // how a parked car sits: in a car-park stall nose to the aisle, in a street bay along
+ // the road, anywhere else along x
+ const stalls=stallsOf(z)
+ const parkPose=(x,y)=>{const tx=Math.floor(x),ty=Math.floor(y),q=stalls.get(tx+','+ty);if(q)return q
+  if(z.map?.[ty]?.[tx]==='b'){const rd=c=>c==='=';return {yaw:rd(z.map[ty-1]?.[tx])||rd(z.map[ty+1]?.[tx])?0:Math.PI/2,oy:0}}
+  return {yaw:0,oy:0}}
  // a pale ring on the water round something moving through it
  const splash=(x,y,r)=>decals.push(x,y,r,1,.85,.93,1,.3)
  const place=(x,y,yaw,lift=0)=>mul(T(x,lift,y),Ry(yaw))
@@ -162,13 +168,13 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
  for(const e of v.ents){
   if(!near(e.pos.x,e.pos.y,3))continue
   if(e.veh){headlights(e.pos.x,e.pos.y,vehicleYaw(e.dir||[1,0]),1.3);emit(bus(dark),place(e.pos.x,e.pos.y,vehicleYaw(e.dir||[1,0])));shadow(e.pos.x,e.pos.y,1.3,.3);continue}
-  if(e.parked){emit(car(e.carColor,false),place(e.pos.x,e.pos.y,0));shadow(e.pos.x,e.pos.y,.75,.3);continue}
+  if(e.parked){const q=parkPose(e.pos.x,e.pos.y);emit(car(e.carColor,false),place(e.pos.x,e.pos.y+q.oy,q.yaw));shadow(e.pos.x,e.pos.y+q.oy,.75,.3);continue}
   if(e.cit&&e.driving){const d=e.path?.length?[e.path[0][0]-e.pos.x,e.path[0][1]-e.pos.y]:[1,0];headlights(e.pos.x,e.pos.y,vehicleYaw(d),.62);emit(car(e.carColor,dark),place(e.pos.x,e.pos.y,vehicleYaw(d)));shadow(e.pos.x,e.pos.y,.75,.3)}
  }
  // your parked vehicles, with a gold marker
  for(const pv of v.parked||[]){
   const x=pv.x+.5,y=pv.y+.5
-  if(pv.mode==='car')emit(car(2,false),place(x,y,0));else emit(bike(),place(x,y,0))
+  if(pv.mode==='car'){const q=parkPose(x,y);emit(car(2,false),place(x,y+q.oy,q.yaw))}else emit(bike(),place(x,y,0))
   emit([[-.05,1.5,-.05,.05,1.7,.05,gold,{e:1}],[-.12,1.75,-.12,.12,1.95,.12,gold,{e:1}]],T(x,Math.sin(time*2.4)*.06,y))
   shadow(x,y,pv.mode==='car'?.75:.4,.3)
  }
@@ -187,9 +193,9 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
   const riding=me&&out?v.ride:null
   if(riding==='boat'){const amp=Math.min(1,Math.max(0,+moving||0));rower(x,y,face,stride!=null?stride*1.8:time*2.6,amp,e.npc||e.look,'#c25b3c',true);continue}
   if(riding==='car'){headlights(x,y,face,.62);emit(car(2,dark),place(x,y,face));shadow(x,y,.75,.32);continue}
-  let yaw=me?face:e.path?.length?Math.atan2(e.path[0][1]-y,e.path[0][0]-x):e.yaw??((e.face??2)*Math.PI/4)
+  let yaw=me?(e.sit?e.sit.yaw:face):e.path?.length?Math.atan2(e.path[0][1]-y,e.path[0][0]-x):e.yaw??((e.face??2)*Math.PI/4)
   // what they are doing (sim/life.js): a pose, sometimes a seat on a prop
-  const act=!me&&!walking?e.act:null
+  const act=me?(e.sit&&!riding?{pose:e.sit.pose}:null):!walking?e.act:null
   if(act?.pose&&act.pose!=='walk'){
    const ps=posed(act.pose,time+hashId(e.id)*9),at=act.at,sx=(at?at.x:x)+Math.cos(yaw)*(ps.fwd||0),sy=(at?at.y:y)+Math.sin(yaw)*(ps.fwd||0)
    yaw+=ps.turn||0
@@ -261,6 +267,8 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
  return {lights,inst:new Float32Array(inst),count:inst.length/INST,decals:new Float32Array(decals),decalCount:decals.length/8,closed}
 }
 export {CARS}
+const stallMemo=new WeakMap()
+function stallsOf(z){let m=stallMemo.get(z);if(!m){m=new Map((z.stalls||[]).map(q=>[q.x+','+q.y,q]));stallMemo.set(z,m)}return m}
 // small animals, facing +x
 const CRITTER={
  duck:[[-.16,0,-.09,.15,.12,.09,'#8a6b4a'],[-.2,.06,-.05,-.14,.13,.05,'#6b5238'],[.07,.1,-.05,.17,.22,.05,'#2f6b3f'],[.17,.14,-.025,.24,.17,.025,'#f2b03c']],

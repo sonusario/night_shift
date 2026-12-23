@@ -66,7 +66,11 @@ export function people(g,W){
    if(i===0&&(c.work||c.role==='student')){if(workday(c))return at(sl.at,c.role==='student'?'school':'work');continue}
   }
   // 2. bed
-  if(asleepHours(c,h)||L.sleep>.92){delete L.go;return at(c.home,'sleep')}
+  // (tired enough to go to bed early: stay there until rested, or a short nap would
+  // send them straight back out and in again)
+  if(L.sleep>.92)L.rest=true
+  if(L.rest&&L.sleep<.3)delete L.rest
+  if(asleepHours(c,h)||L.rest){delete L.go;return at(c.home,'sleep')}
   // 3. a community event
   const ev=g.events?.attend(c,L);if(ev)return at(ev,'event')
   // 4. the most pressing need, kept until it is met
@@ -77,7 +81,9 @@ export function people(g,W){
   }
   if(L.go)return at(spread(c.fav?.[L.go]||c.home,c),L.go)
   // 5. habits, then home
-  for(const sl of (c.slots||[]).slice(c.work||c.role==='student'?1:0))if(inSlot(sl,h)&&holds(sl.when))return at(spread(sl.at,c),'out')
+  // (an outing that would end within 20 minutes isn't started: they'd only turn round)
+  const left=sl=>((sl.to*60-s.clock.min%1440)+1440)%1440
+  for(const sl of (c.slots||[]).slice(c.work||c.role==='student'?1:0))if(inSlot(sl,h)&&holds(sl.when)&&(g.ent('cit:'+c.id)?.why==='out'||left(sl)>20))return at(spread(sl.at,c),'out')
   return at(c.home,'home')
  }
  const key=t=>t.zone+':'+t.x+':'+t.y
