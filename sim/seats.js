@@ -26,6 +26,8 @@ export function seatFacing(map,solid,props,p,centre=null){
 // the middle of a zone's open floor (indoors), or of the park a seat is in (outdoors)
 export function seatCentre(z,solid,p){
  if(z.outdoor){const pk=(z.parks||[]).find(q=>p.x>=q.x&&p.x<q.x+q.w&&p.y>=q.y&&p.y<q.y+q.h);return pk?{x:pk.x+pk.w/2-.5,y:pk.y+pk.h/2-.5}:null}
+ const room=z.rooms?.find(r=>p.x>=r.x&&p.x<r.x+r.w&&p.y>=r.y&&p.y<r.y+r.h)
+ if(room)return {x:room.x+(room.w-1)/2,y:room.y+(room.h-1)/2}
  if(z._seatCentre)return z._seatCentre
  let cx=0,cy=0,n=0;z.map.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(!solid(r[x])){cx+=x;cy+=y;n++}})
  return Object.defineProperty(z,'_seatCentre',{value:n?{x:cx/n,y:cy/n}:null,enumerable:false})._seatCentre

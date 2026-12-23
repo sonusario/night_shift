@@ -235,3 +235,48 @@ console.log('gl tests',((Date.now()-t0)/1000).toFixed(1)+'s')
  assert(meshes.get('lantern-2').lights.some(l=>l.r===2.1))
 }
 console.log('ok city culling, bird flock round buildings, rain, headlights and SOC lighting')
+
+// Compare the actual headboards and backrests with the simulation's facing.
+{
+ let n=0
+ for(const z of zones){
+  const mesh=meshes.get(z.id)
+  for(const seat of z.props.filter(p=>['bench','bed','sofa'].includes(p.kind))){
+   const f=g.world.seatFacing(z.id,seat)
+   const rear=mesh.boxes.find(b=>b.kind===seat.kind&&b.y1>.69&&Math.floor((b.x0+b.x1)/2)===seat.x&&Math.floor((b.z0+b.z1)/2)===seat.y)
+   assert(rear,z.id+' missing backrest')
+   assert(((rear.x0+rear.x1)/2-seat.x-.5)*f.dx+((rear.z0+rear.z1)/2-seat.y-.5)*f.dy<-.1,z.id+' reversed '+seat.kind)
+   n++
+  }
+ }
+ assert(n>10)
+ const yard=meshes.get('brightwater-yard')
+ for(const h of [1,7])assert(occlusion(yard,{x:10.5,z:8.5},basis(yawOf(h))).full,`yard diagonal ${h} must trigger the fade`)
+ assert(yard.boxes.some(b=>b.kind==='plant-door'&&b.grp))
+ assert(yard.boxes.filter(b=>b.kind==='fence'&&b.y1>1).every(b=>b.grp))
+ const city=g.reg.get('zone','city'),mesh=meshes.get('city')
+ for(const q of city.stalls){
+  const flags=mesh.tiles[(q.y*mesh.w+q.x)*4]
+  assert.equal(flags&96,q.yaw<0?32:64)
+ }
+ console.log('ok '+n+' backrests, plant doorway, fence fades and stall directions')
+}
+{
+ const pos={x:3.5,y:3.5},player={id:'player',look:'player',pos}
+ const zone={outdoor:true,map:Array(8).fill('wwwwwwww')}
+ const shell={pos,shell:{seats:8},rowing:true,yaw:Math.PI/2}
+ for(const t of [0,1.2]){
+  const {inst}=frameScene({zone,player,ents:[player,shell],ride:'boat'},{time:t,moving:true})
+  for(let i=0;i<inst.length;i+=INST){
+   assert.equal(inst[i+21],1)
+   const [a,b,c,,d,e,f,,h,j,k]=inst.subarray(i,i+11)
+   assert(a*(e*k-f*j)-d*(b*k-c*j)+h*(b*f-c*e)>0,'inverted hull or oar')
+  }
+ }
+ const bay={outdoor:true,map:['====','bbbb','++++']}
+ const s=frameScene({zone:bay,player,ents:[{pos:{x:1.5,y:1.5},parked:true}]})
+ for(let i=0;i<s.inst.length;i+=INST){
+  assert(s.inst[i+12]>=1&&s.inst[i+12]+s.inst[i]<=2,'parked car crosses bay')
+ }
+}
+console.log('ok river instance clipping flag, oar winding and parallel parking clearance')

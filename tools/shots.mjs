@@ -20,6 +20,7 @@ const errors=[],report=[]
 // where to stand: [label, zone, x, y, clock, headings]
 const all=[0,1,2,3,4,5,6,7]
 const places=[
+ ['plant-yard','brightwater-yard',10.5,8.5,12*60,all],
  ['flat','home',6.5,6.5,9*60,all],
  ['lobby','lantern',10.5,8.5,10*60,all],
  ['soc','lantern-2',11.5,3.5,23*60,all],

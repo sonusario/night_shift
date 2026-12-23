@@ -3,12 +3,15 @@
 // are not saved; positions restart at the stops on load. Entities 'veh:<id>'
 // with veh:'bus' and dir [dx,dy] for the front end.
 // Policy: rules busSpeed (tiles per game minute), dayMinPerSec, buses, busDwell.
+// Shared by buses and citizen drivers. Crossing a threshold fires once per stop.
+export function honk(g,o,was,now){
+ for(const t of [.7,3.5])if(was<t&&now>=t)g.emit('honk',{z:o.pos.z,x:o.pos.x,y:o.pos.y,bus:!!o.veh,long:t>1})
+}
 export function traffic(g,W){
  const R=id=>g.reg.rule(id)
  const stops=()=>g.reg.get('zone','city')?.ents.filter(e=>e.kind==='travel'&&e.road)||[]
  // a driver held up by the player sounds the horn: a short toot, and a longer one if
  // you still don't move
- const honk=(o,was,now)=>{for(const t of [.7,3.5])if(was<t&&now>=t)g.emit('honk',{z:o.pos.z,x:o.pos.x,y:o.pos.y,bus:!!o.veh,long:t>1})}
  function spawn(){
   for(const id in g.s.e)if(id.startsWith('veh:'))delete g.s.e[id]
   const list=stops();if(list.length<2)return
@@ -23,7 +26,7 @@ export function traffic(g,W){
    if(b.wait>0){b.wait-=dt;continue}
    // stop for the player standing in front of the bus (and creep on after a long wait)
    if(P?.z===b.pos.z){const rx=P.x-b.pos.x,ry=P.y-b.pos.y,ahead=rx*b.dir[0]+ry*b.dir[1],side=Math.abs(rx*b.dir[1]-ry*b.dir[0])
-    if(Math.hypot(rx,ry)<2.4&&ahead>-.3&&side<1.2){const was=b.hold||0;b.hold=was+dt;honk(b,was,b.hold);if(b.hold<8)continue}else b.hold=0}
+    if(Math.hypot(rx,ry)<2.4&&ahead>-.3&&side<1.2){const was=b.hold||0;b.hold=was+dt;honk(g,b,was,b.hold);if(b.hold<8)continue}else b.hold=0}
    if(!b.path){
     const r=list[b.next]?.road;if(!r){b.next=0;continue}
     b.path=W.path('city',b.pos.x,b.pos.y,r.x+.5,r.y+.5,true,false,'car')

@@ -8,7 +8,7 @@ import {DOLL,STUB} from './cut.js'
 const hexc=new Map()
 const col=h=>{let c=hexc.get(h);if(!c){const n=parseInt(h.slice(1,7),16);c=[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];hexc.set(h,c)}return c}
 const gold='#ffd170',mint='#66f6ca',red='#fa776f'
-export const INST=21 // floats per instance: matrix, colour + glow, alpha
+export const INST=22 // matrix, colour + glow, alpha, river clipping flag
 // column-major 4×4 helpers
 const mul=(a,b)=>{const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o}
 const T=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]
@@ -43,6 +43,7 @@ export const hashId=s=>{let h=2166136261;for(const ch of String(s)){h^=ch.charCo
 // occluder (fade.js); stride: the player's distance walked, which drives legs and
 // pedals (so they stop when the player stops); birds: [{x,y,z,dx,dz,wing}].
 export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,focus=null,dark=false,skip=null,cutter=null,fade=null,stride=null,birds=null,critters=null}={}){
+ let riverPart=0
  const inst=[],decals=[],lights=[],z=v.zone,p=v.player.pos,out=!!z.outdoor
  const fx=focus?.x??p.x,fz=focus?.z??p.y
  const near=(x,y,m=0)=>Math.abs(x-fx)<cull+m&&Math.abs(y-fz)<cull+m
@@ -59,14 +60,24 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
    let [x0,y0,z0,x1,y1,z1,c,o]=q
    if(y0>=clamp)continue
    y1=Math.min(y1,clamp)
-   let M=mul(T(x0,y0,z0),[x1-x0,0,0,0,0,y1-y0,0,0,0,0,z1-z0,0,0,0,0,1])
+   // Compose translation and scale directly into the instance buffer.
+   // Only articulated limbs need a rotated basis around a joint.
+   let m=base
    if(o?.swing){
     const extra=pose?(o.pivot[1]>.6?pose.arms:pose.legs)[(z0+z1)/2<0?0:1]:0,ang=o.swing*swing+extra
-    if(ang){const [a,b,cc]=o.pivot;M=mul(mul(T(a,b,cc),mul(Rz(ang),T(-a,-b,-cc))),M)}
+    if(ang){
+     const [a,b]=o.pivot,cs=Math.cos(ang),sn=Math.sin(ang)
+     const x=x0-a,y=y0-b
+     x0=a+x*cs-y*sn;y0=b+x*sn+y*cs
+     m=mul(base,Rz(ang))
+    }
    }
-   M=mul(base,M)
-   const k=col(c)
-   inst.push(...M,k[0],k[1],k[2],Math.max(e0,o?.e||0),al)
+   const w=q[3]-q[0],h=y1-q[1],d=z1-z0,k=col(c)
+   inst.push(m[0]*w,m[1]*w,m[2]*w,0,m[4]*h,m[5]*h,m[6]*h,0,m[8]*d,m[9]*d,m[10]*d,0,
+    base[0]*x0+base[4]*y0+base[8]*z0+base[12],
+    base[1]*x0+base[5]*y0+base[9]*z0+base[13],
+    base[2]*x0+base[6]*y0+base[10]*z0+base[14],1,
+    k[0],k[1],k[2],Math.max(e0,o?.e||0),al,riverPart)
   }
  }
  const shadow=(x,y,r,a=.34)=>decals.push(x,y,r,0,0,0,0,a)
@@ -74,44 +85,51 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
  // the road, anywhere else along x
  const stalls=stallsOf(z)
  const parkPose=(x,y)=>{const tx=Math.floor(x),ty=Math.floor(y),q=stalls.get(tx+','+ty);if(q)return q
-  if(z.map?.[ty]?.[tx]==='b'){const rd=c=>c==='=';return {yaw:rd(z.map[ty-1]?.[tx])||rd(z.map[ty+1]?.[tx])?0:Math.PI/2,oy:0}}
+  if(z.map?.[ty]?.[tx]==='b'){const rd=c=>c==='=';return {yaw:rd(z.map[ty-1]?.[tx])||rd(z.map[ty+1]?.[tx])?0:Math.PI/2,oy:0,bay:true}}
   return {yaw:0,oy:0}}
  // a pale ring on the water round something moving through it
- const splash=(x,y,r)=>decals.push(x,y,r,1,.85,.93,1,.3)
+ const splash=(x,y,r)=>{
+  if(z.map?.[Math.floor(y)]?.[Math.floor(x)]==='w')decals.push(x,y,r,1,.85,.93,1,.3)
+ }
  const place=(x,y,yaw,lift=0)=>mul(T(x,lift,y),Ry(yaw))
+ // Street bays are a single tile long. Fit compact cars between their lines.
+ function parkedCar(x,y,q,color){
+  const base=place(x,y+q.oy,q.yaw)
+  const length=q.bay?.74:.95
+  base[0]*=length;base[2]*=length
+  emit(car(color,false),base)
+  shadow(x,y+q.oy,q.bay?.48:.75,.3)
+ }
  // rowing: a seated person facing the stern pulling two oars (phase ph, amount amp);
  // `own` draws a whole rowing boat under them
  function rower(x,y,yaw,ph,amp,look,color,own){
   if(own){emit(rowboat(color),place(x,y,yaw));if(amp>.05)splash(x,y,.7)}
-  const pull=Math.sin(ph)*amp,dip=Math.cos(ph)>0?-.02:.08
+  const pull=Math.sin(ph)*amp,dip=.03-.05*Math.cos(ph)*amp
   emit(person(look),place(x,y,yaw+Math.PI,-.3),0,0,Infinity,1,{arms:[1.3+pull*.5,1.3+pull*.5],legs:[1.45,1.45],lean:-pull*.22})
   for(const sd of [-1,1]){
    const M=mul(place(x,y,yaw,.22),mul(T(0,0,sd*.27),Ry(sd*pull*.55)))
-   emit([[-.025,dip-.02,Math.min(0,sd*1.05),.025,.03,Math.max(0,sd*1.05),'#d8c6ad'],[-.07,dip-.04,sd>0?.82:-1.05,.07,dip,sd>0?1.05:-.82,'#e8eef6']],M)
+   emit([[-.025,dip-.02,Math.min(0,sd*1.05),.025,dip+.02,Math.max(0,sd*1.05),'#d8c6ad'],[-.07,dip-.04,sd>0?.82:-1.05,.07,dip,sd>0?1.05:-.82,'#e8eef6']],M)
   }
  }
  // the club's eight: a long white shell, eight rowers and a cox in the stern
  function eight(x,y,yaw,ph,amp,sh){
   const base=place(x,y,yaw),c=sh.color||'#e8eef6'
-  // whatever part of the boat is under a bridge is hidden by it
-  const under=f=>z.map?.[Math.floor(y+Math.sin(yaw)*f)]?.[Math.floor(x+Math.cos(yaw)*f)]==='_'
-  for(let k=0;k<8;k++){const a=-3.4+k*.85,b=a+.85;if(under((a+b)/2))continue
-   emit([[Math.max(a,-3.1),-.04,-.2,Math.min(b,3.1),.14,.2,c],[Math.max(a,-3.4),0,-.08,Math.min(b,3.4),.1,.08,c],[Math.max(a,-2.95),.06,-.06,Math.min(b,2.95),.15,.06,'#c25b3c']].filter(q=>q[0]<q[3]),base)}
-  if(amp>.05){if(!under(2.8))splash(x+Math.cos(yaw)*2.8,y+Math.sin(yaw)*2.8,.5);if(!under(-2.6))splash(x-Math.cos(yaw)*2.6,y-Math.sin(yaw)*2.6,.9)}
+  emit([[-3.1,-.04,-.2,3.1,.14,.2,c],[-3.4,0,-.08,3.4,.1,.08,c],[-2.95,.06,-.06,2.95,.15,.06,'#c25b3c']],base)
+  if(amp>.05){splash(x+Math.cos(yaw)*2.8,y+Math.sin(yaw)*2.8,.5);splash(x-Math.cos(yaw)*2.6,y-Math.sin(yaw)*2.6,.9)}
   const kit=['#9fc5ff','#9fc5ff','#9fc5ff','#9fc5ff']
   for(let i=0;i<(sh.seats||8);i++){
-   const f=2.3-i*.62,sd=i%2?1:-1,pull=Math.sin(ph)*amp,dip=Math.cos(ph)>0?-.02:.08
-   if(under(f))continue
+   const f=2.3-i*.62,sd=i%2?1:-1,pull=Math.sin(ph)*amp,dip=.03-.05*Math.cos(ph)*amp
    const px=x+Math.cos(yaw)*f,py=y+Math.sin(yaw)*f
    emit(person('p:'+['#5e3424','#c98a5c','#8d5a3b','#f1c27d'][i%4]+',#211f2e,'+kit[i%4]),place(px,py,yaw+Math.PI,-.33),0,0,Infinity,1,{arms:[1.2+pull*.5,1.2+pull*.5],legs:[1.45,1.45],lean:-pull*.25})
    const M=mul(place(px,py,yaw,.18),mul(T(0,0,sd*.2),Ry(sd*pull*.5)))
-   emit([[-.02,dip-.02,Math.min(0,sd*1.3),.02,.03,Math.max(0,sd*1.3),'#d8c6ad'],[-.08,dip-.04,sd>0?1.05:-1.35,.08,dip,sd>0?1.35:-1.05,'#ffd170']],M)
+   emit([[-.02,dip-.02,Math.min(0,sd*1.3),.02,dip+.02,Math.max(0,sd*1.3),'#d8c6ad'],[-.08,dip-.04,sd>0?1.05:-1.35,.08,dip,sd>0?1.35:-1.05,'#ffd170']],M)
   }
-  if(!under(-2.7))emit(person('p:#f1c27d,#211f2e,#ff9184'),place(x-Math.cos(yaw)*2.7,y-Math.sin(yaw)*2.7,yaw,-.33),0,0,Infinity,1,{arms:[.4,.4],legs:[1.45,1.45]})
+  emit(person('p:#f1c27d,#211f2e,#ff9184'),place(x-Math.cos(yaw)*2.7,y-Math.sin(yaw)*2.7,yaw,-.33),0,0,Infinity,1,{arms:[.4,.4],legs:[1.45,1.45]})
  }
  // devices and bus stops placed as props at their tiles. Cameras and badge readers
  // hang on the wall beside their tile, turned toward what they watch (`aim`).
- const defs=new Map((z.ents||[]).map(d=>['use:'+d.id,d]))
+ let defs=defMemo.get(z)
+ if(!defs){defs=new Map((z.ents||[]).map(d=>['use:'+d.id,d]));defMemo.set(z,defs)}
  for(const e of v.ents){
   if(!e.use||e.npc||e.cit||e.temp)continue
   const look=e.use.kind==='travel'?'stop':e.look
@@ -168,21 +186,23 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
  for(const e of v.ents){
   if(!near(e.pos.x,e.pos.y,3))continue
   if(e.veh){headlights(e.pos.x,e.pos.y,vehicleYaw(e.dir||[1,0]),1.3);emit(bus(dark),place(e.pos.x,e.pos.y,vehicleYaw(e.dir||[1,0])));shadow(e.pos.x,e.pos.y,1.3,.3);continue}
-  if(e.parked){const q=parkPose(e.pos.x,e.pos.y);emit(car(e.carColor,false),place(e.pos.x,e.pos.y+q.oy,q.yaw));shadow(e.pos.x,e.pos.y+q.oy,.75,.3);continue}
+  if(e.parked){const q=parkPose(e.pos.x,e.pos.y);parkedCar(e.pos.x,e.pos.y,q,e.carColor);continue}
   if(e.cit&&e.driving){const d=e.path?.length?[e.path[0][0]-e.pos.x,e.path[0][1]-e.pos.y]:[1,0];headlights(e.pos.x,e.pos.y,vehicleYaw(d),.62);emit(car(e.carColor,dark),place(e.pos.x,e.pos.y,vehicleYaw(d)));shadow(e.pos.x,e.pos.y,.75,.3)}
  }
  // your parked vehicles, with a gold marker
  for(const pv of v.parked||[]){
   const x=pv.x+.5,y=pv.y+.5
-  if(pv.mode==='car'){const q=parkPose(x,y);emit(car(2,false),place(x,y+q.oy,q.yaw))}else emit(bike(),place(x,y,0))
-  emit([[-.05,1.5,-.05,.05,1.7,.05,gold,{e:1}],[-.12,1.75,-.12,.12,1.95,.12,gold,{e:1}]],T(x,Math.sin(time*2.4)*.06,y))
-  shadow(x,y,pv.mode==='car'?.75:.4,.3)
+  const q=pv.mode==='car'?parkPose(x,y):null,cy=y+(q?.oy||0)
+  if(q)parkedCar(x,y,q,2);else emit(bike(),place(x,y,0))
+  emit([[-.05,1.5,-.05,.05,1.7,.05,gold,{e:1}],[-.12,1.75,-.12,.12,1.95,.12,gold,{e:1}]],T(x,Math.sin(time*2.4)*.06,cy))
+  if(!q)shadow(x,cy,.4,.3)
  }
  // people
  for(const e of v.ents){
+  riverPart=e.shell||e.swim||e.id==='player'&&v.ride==='boat'?1:0
   // on the river: the club's eight, and swimmers in a race
-  if(e.shell){if(!near(e.pos.x,e.pos.y))continue;eight(e.pos.x,e.pos.y,e.yaw||0,time*2.6,e.rowing?1:0,e.shell);continue}
-  if(e.swim){if(!near(e.pos.x,e.pos.y)||z.map?.[Math.floor(e.pos.y)]?.[Math.floor(e.pos.x)]==='_')continue;const ph=time*5+hashId(e.id)*6.28,yw=e.path?.length?Math.atan2(e.path[0][1]-e.pos.y,e.path[0][0]-e.pos.x):0
+  if(e.shell){if(!near(e.pos.x,e.pos.y,4))continue;eight(e.pos.x,e.pos.y,e.yaw||0,time*2.6,e.rowing?1:0,e.shell);continue}
+  if(e.swim){if(!near(e.pos.x,e.pos.y))continue;const ph=time*5+hashId(e.id)*6.28,yw=e.path?.length?Math.atan2(e.path[0][1]-e.pos.y,e.path[0][0]-e.pos.x):0
    emit(person(e.look,e.role),mul(place(e.pos.x,e.pos.y,yw,-.12),Rz(-Math.PI/2+.12)),0,0,Infinity,1,{arms:[2.6+Math.sin(ph)*1.6,2.6-Math.sin(ph)*1.6],legs:[Math.sin(ph*2)*.25,-Math.sin(ph*2)*.25]})
    splash(e.pos.x,e.pos.y,.3);continue}
   const isPerson=(!e.use&&!e.veh&&!e.parked||e.npc||e.cit||e.temp)&&!e.driving
@@ -215,6 +235,7 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
   else emit(person(e.npc||e.look,e.role),place(x,y,yaw,bob),sw)
   shadow(x,y,me?.36:.32)
  }
+ riverPart=0
  // locked doors: a red slab when shut, a mint frame when your badge opens them
  for(const l of z.locks||[]){
   if(!near(l.x,l.y))continue
@@ -254,20 +275,21 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
  if(fallKind){
   const amount=Math.max(.15,Math.min(1,fallKind==='snow'?v.snowfall:v.rain)),snowy=fallKind==='snow'
   const cell=snowy?3.2-1.6*amount:3.4-1.4*amount
-  const drop=snowy?[[0,0,0,.09,.09,.09,'#ffffff',{e:1}]]:[[0,0,0,.028,.21,.028,'#91bad8',{e:.6}]]
+  const tint=col(snowy?'#ffffff':'#91bad8')
   for(let i=Math.floor((fx-cull)/cell);i<=(fx+cull)/cell;i++)for(let j=Math.floor((fz-cull)/cell);j<=(fz+cull)/cell;j++){
    const seed=Math.imul(i,73856093)^Math.imul(j,19349663)
    const fall=time*(snowy?.22:1.9)+(seed&255)/256,u=fall-Math.floor(fall)
    // snow drifts sideways and wobbles as it falls; rain slants with the wind
    const sway=snowy?Math.sin(time*1.3+(seed&63))*.35:-u
    const x=i*cell+((seed>>>8)&255)/255*cell+sway,z=j*cell+((seed>>>16)&255)/255*cell+(snowy?Math.cos(time*.9+(seed&31))*.2:0)
-   emit(drop,T(x,6*(1-u),z))
+   const size=snowy?.09:.028
+   inst.push(size,0,0,0,0,snowy?.09:.21,0,0,0,0,size,0,x,6*(1-u),z,1,tint[0],tint[1],tint[2],snowy?1:.6,1,0)
   }
  }
  return {lights,inst:new Float32Array(inst),count:inst.length/INST,decals:new Float32Array(decals),decalCount:decals.length/8,closed}
 }
 export {CARS}
-const stallMemo=new WeakMap()
+const stallMemo=new WeakMap(),defMemo=new WeakMap()
 function stallsOf(z){let m=stallMemo.get(z);if(!m){m=new Map((z.stalls||[]).map(q=>[q.x+','+q.y,q]));stallMemo.set(z,m)}return m}
 // small animals, facing +x
 const CRITTER={
@@ -296,7 +318,7 @@ export function posed(name,t){
   case 'lift':{const k=2.5*(.5+.5*S(t*2.4));return {arms:[.4+k,.4+k],legs:[0,0]}}
   case 'water':return {arms:[.2,1.1],legs:[0,0],lean:.25}
   case 'check':return {arms:[.2,1.5+S(t*1.1)*.2],legs:[0,0],lean:.1}
-  case 'sleep':return {arms:[0,0],legs:[0,0],lean:-Math.PI/2,lift:.48,fwd:.45}
+  case 'sleep':return {arms:[0,0],legs:[0,0],lean:-Math.PI/2,lift:.64,fwd:.43}
   case 'cheer':return {arms:[2.9+S(t*8)*.25,2.9+S(t*8+1)*.25],legs:[0,0],lift:Math.abs(S(t*8))*.08}
   case 'talk':return {arms:[.2,.9+S(t*3.1)*.35],legs:[0,0]}
   case 'listen':return {arms:[.1,.1],legs:[0,0],lean:S(t*1.7)*.04}
