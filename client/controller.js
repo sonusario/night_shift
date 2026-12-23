@@ -36,7 +36,10 @@ export function controller(storage,touch=false){
  // A clear win or loss: green tick or red cross, a frame flash and a matching sound.
  ui.outcome=(ok,message)=>{ui.flash={ok,at:ui.time};if(message)ui.notify((ok?'✓  ':'✕  ')+message,ok?'#65f0c8':'#ff9184')}
  // the real calendar picks decorations; ?season=winter|halloween|spring|none overrides
- ui.season=(()=>{const q=typeof location!=='undefined'&&new URLSearchParams(location.search).get('season');return q?q==='none'?null:q:seasonOf()})()
+ const seasonQuery=typeof location!=='undefined'&&new URLSearchParams(location.search).get('season')
+ ui.season=seasonQuery?seasonQuery==='none'?null:seasonQuery:seasonOf()
+ // ?season= also sets the weather's month (winter → January, spring → April, none → July)
+ ui.month=seasonQuery?{winter:0,spring:3,halloween:9,none:6}[seasonQuery]??null:null
  ui.resetView=()=>{
   ui.focus=null;ui.scroll=ui.max=0;ui.area=null;ui.buttons=[];ui.selected.clear();ui.input='';ui.symbols=false
   ui.stick=null;ui.held.clear();ui.follow=top()?.kind==='terminal'
@@ -468,7 +471,7 @@ export function controller(storage,touch=false){
    case 'answered':ui.flash={ok:e.ok,at:ui.time};break
    case 'buyFailed':ui.outcome(false,'Not quite  ·  nothing charged');break
    case 'offroad':ui.notify('Cars stay on roads, car parks and driveways. Tap the ride button to park.');break
-   case 'ride':if(e.parked)ui.notify((e.parked==='bike'?'Bike':'Car')+' parked here');else if(e.folded)ui.notify('Bike folded and carried');break
+   case 'ride':if(e.noDock)ui.notify('Row to a jetty or slipway to get out');else if(e.mode==='boat')ui.notify('Rowing boat  ·  tap the ride button at a jetty to get out');else if(e.parked==='boat')ui.notify('Boat tied up');else if(e.parked)ui.notify((e.parked==='bike'?'Bike':'Car')+' parked here');else if(e.folded)ui.notify('Bike folded and carried');break
    case 'rode':ui.notify('Bus  ·  '+e.min+' min');break
    case 'newDay':ui.notify(e.name+(e.off?'  ·  night off tonight':'  ·  shift at 22:00'),'#65f0c8');break
    case 'nightOff':ui.notify(e.asked?'Night off. The weekend crew has the console.':'22:00  ·  Night off. The city is yours.','#ffd170');break
@@ -519,10 +522,13 @@ export function controller(storage,touch=false){
    if(time-ui.lastSave>5)ui.save()
   }
   events()
-  ui.view=ui.g.view()
+  ui.liveWx?.sync();ui.g.month=ui.month??undefined;ui.view=ui.g.view()
   const v=ui.view
   // Repeatable showers across the city, independent of the simulation RNG.
-  v.rain=v.zone.outdoor&&(Number(ui.g.s.seed)%5+v.night+Math.floor(v.clock/150))%5===0
+  // rain or snowfall comes from the weather (sim/weather.js); heard indoors too, more softly
+  const wx=v.weather||{}
+  v.rain=wx.kind==='rain'?wx.precip:0;v.snowfall=wx.kind==='snow'?wx.precip:0
+  v.flock=ui.flock?.centre?{...ui.flock.centre,landed:ui.flock.landed}:null
   for(const e of v.ents)if(e.cit)e.role=ui.g.reg.get('cit',e.cit)?.role
   v.season=ui.season;v.zoneName=id=>ui.g.reg.get('zone',id)?.name
   // sounds pan by which ear faces them: your avatar's heading, not the camera's

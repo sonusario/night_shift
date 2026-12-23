@@ -24,7 +24,9 @@ import {debug} from './debug.js'
 import {traffic} from './traffic.js'
 import {life} from './life.js'
 import {events} from './events.js'
+import {river} from './river.js'
 import {mesh} from './mesh.js'
+import {weather} from './weather.js'
 
 export const SAVE_VERSION=3
 
@@ -48,7 +50,8 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
  const top=()=>g.stack.at(-1)
  g.paused=()=>g.stack.some(a=>a.pause)
  sync(g)
- const W=world(g),N=net(g),T=terminal(g,N),EV=events(g,W),P=people(g,W),TR=travel(g,W)
+ g.weather=weather(g)
+ const W=world(g),N=net(g),T=terminal(g,N),EV=events(g,W),RV=river(g,W),P=people(g,W),TR=travel(g,W)
  g.travel=TR;g.events=EV;g.people=P
  P.spawn()
  traffic(g,W).spawn()
@@ -140,6 +143,8 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
   else if(kind==='tv')watch()
   else if(kind==='event')EV.use(ev.ref,ui)
   else if(kind==='mesh')MS.open(entDef(ev.ref)?.place)
+  else if(kind==='river')RV.use(ev.ref,ui)
+  else if(kind==='boat'){if(!W.board())ui.notice('The boats are tied up at the end of the jetty. Stand on the jetty to take one out.')}
  })
  // Television: what's on now, the same on every set. A program with a card asks it once.
  const program=()=>{const list=reg.all('program');return list.length?list[Math.floor(s.clock.min/reg.rule('tvSlot'))%list.length]:null}
@@ -286,7 +291,7 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
    shift:s.shift?{t:s.shift.t,open:N.list().length}:null,
    activity:top()||null,tracker:[...Q.tracker(),...F.tracker()],ride:s.ride||null,rides:Object.entries(reg.rule('vehicles')).filter(([,v])=>s.owned.includes(v.item)).map(([k])=>k),
    parked:Object.entries(reg.rule('vehicles')).filter(([m,v])=>s.owned.includes(v.item)&&s.ride!==m&&!W.carried(m)).map(([mode])=>({mode,...W.vehicleAt(mode)})).filter(p=>p.z===z),
-   home:g.home(),owned:s.owned,tv:program(),cal:g.calendar(),events:EV.today(),mesh:MS.view(),nearest:W.nearest(z,p.pos.x,p.pos.y),ending:s.flags.ending||null,access:need=>W.access(need)}
+   home:g.home(),owned:s.owned,tv:program(),cal:g.calendar(),weather:g.weather.now(),events:EV.today(),mesh:MS.view(),nearest:W.nearest(z,p.pos.x,p.pos.y),ending:s.flags.ending||null,access:need=>W.access(need)}
  }
  // citizens and waiting people are rebuilt from the seed and clock, so they are not saved
  g.save=()=>{const e={};for(const id in s.e)if(!/^(cit|fx|veh|car|ev):/.test(id)){const o=s.e[id];if(o.act||o.say||o.yaw!=null){const {act,say,think,yaw,...rest}=o;e[id]=rest}else e[id]=o}return JSON.stringify({...s,e})}

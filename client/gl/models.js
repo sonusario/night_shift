@@ -24,6 +24,13 @@ const shelfRows=(cols,frame)=>{
  }
  return out
 }
+// an open boat hull from (x0,z0) to (x1,z1): floor, four low sides and a seat; `along`
+// is true when the keel runs along x (otherwise along z)
+function hullBox(x0,z0,x1,z1,color,along=false){
+ const t=.05,h=.24,wood='#6b4a32'
+ return [P(x0+t,-.04,z0+t,x1-t,.05,z1-t,wood),P(x0,-.04,z0,x1,h,z0+t,color),P(x0,-.04,z1-t,x1,h,z1,color),P(x0,-.04,z0,x0+t,h,z1,color),P(x1-t,-.04,z0,x1,h,z1,color),
+  along?P((x0+x1)/2-.07,.1,z0,(x0+x1)/2+.07,.15,z1,'#d8c6ad'):P(x0,.1,(z0+z1)/2-.07,x1,.15,(z0+z1)/2+.07,'#d8c6ad')]
+}
 export const PROPS={
  desk:[...legs(.42,ink),P(.04,.42,.12,.96,.5,.88,wood),...monitor(.5,sky),P(.3,.5,.55,.7,.52,.72,'#b1baca')],
  console:[...legs(.42,ink),P(.02,.42,.1,.98,.5,.9,'#2a3550'),...monitor(.2,mint),...monitor(.5,mint),...monitor(.8,mint),P(.25,.5,.6,.75,.52,.78,'#b1baca')],
@@ -44,6 +51,8 @@ export const PROPS={
  counter:[P(0,0,.1,1,.82,.9,'#485f79'),P(-.01,.82,.06,1.01,.9,.94,'#a8bdd1'),P(0,.1,.9,1,.16,.92,snow)],
  vault:[P(.06,0,.06,.94,1.3,.94,'#8bafbf',{mat:MAT.metal}),P(.18,.2,.94,.82,1.1,.96,'#25476b'),P(.46,.5,.96,.54,.8,.99,gold,{e:.3}),P(.38,.6,.96,.62,.68,.99,gold,{e:.3})],
  tank:[P(.12,0,.25,.88,1.3,.75,'#8bafbf',{mat:MAT.metal}),P(.25,0,.12,.75,1.3,.88,'#8bafbf',{mat:MAT.metal}),P(.3,1.3,.3,.7,1.42,.7,'#25476b'),P(.3,.5,.88,.7,.6,.9,sky,{e:.6})],
+ // an open park fence: two posts and two rails, low enough to see over
+ parkfence:[P(.0,0,.44,.1,.62,.56,'#5b4a3c'),P(.9,0,.44,1,.62,.56,'#5b4a3c'),P(0,.48,.46,1,.55,.54,'#7a6450'),P(0,.24,.46,1,.31,.54,'#7a6450')],
  fence:[P(.0,0,.44,.08,1.3,.56,'#94aaba'),P(.92,0,.44,1,1.3,.56,'#94aaba'),P(0,1.22,.46,1,1.3,.54,'#345165'),P(0,.08,.47,1,1.22,.53,'#91b6bd',{mat:MAT.glass})],
  bollard:[P(.34,0,.34,.66,.85,.66,gold),P(.33,.25,.33,.67,.33,.67,ink),P(.33,.55,.33,.67,.63,.67,ink)],
  locker:[P(.04,0,.2,.49,1.7,.8,'#526b8c',{mat:MAT.metal}),P(.51,0,.2,.96,1.7,.8,'#526b8c',{mat:MAT.metal}),P(.36,.85,.8,.42,.98,.82,gold),P(.83,.85,.8,.89,.98,.82,gold),...[1.4,1.48,1.56].flatMap(y=>[P(.12,y,.8,.4,y+.03,.81,ink),P(.59,y,.8,.87,y+.03,.81,ink)])],
@@ -70,6 +79,8 @@ export const PROPS={
  pumpkin:[P(.3,0,.3,.7,.32,.7,'#f08a2c'),P(.46,.32,.46,.54,.4,.54,'#3f7a3a')],
  wreath:[P(.3,.3,0,.7,.7,.06,'#2f8d5a'),P(.46,.55,.05,.54,.65,.08,red)],
  // a ladder up the back wall to the roof (Lantern Mesh hosts)
+ // the rowing boats tied up at a jetty (the jetty tile is 0..1; the boats lie on the water east of it)
+ boats:[P(.78,0,.08,.9,1.1,.2,'#5b4a3c'),P(.62,.82,.1,1.06,1.06,.14,'#f3ead8'),...hullBox(1.08,.06,1.52,1.02,'#c25b3c'),...hullBox(1.6,.12,2.04,1.08,'#3f7fb0')],
  hatch:[P(.22,0,.02,.28,2.1,.08,'#9aa4b5',{mat:MAT.metal}),P(.72,0,.02,.78,2.1,.08,'#9aa4b5',{mat:MAT.metal}),...[.3,.6,.9,1.2,1.5,1.8].map(y=>P(.28,y,.03,.72,y+.05,.07,'#c9d2df')),P(.2,2.05,0,.8,2.2,.3,'#3b4256'),P(.44,1.3,.08,.56,1.42,.1,mint,{e:.9})],
  // community events
  stall:[...[[.04,.04],[.9,.04],[.04,.9],[.9,.9]].map(([x,z])=>P(x,0,z,x+.06,1.5,z+.06,'#6d4630')),P(.02,.62,.02,.98,.72,.98,'#8a5a3c'),P(0,1.48,0,1,1.56,1,'#df5d4d'),P(.12,1.56,0,.24,1.6,1,snow),P(.36,1.56,0,.48,1.6,1,snow),P(.6,1.56,0,.72,1.6,1,snow),P(.84,1.56,0,.96,1.6,1,snow),P(.12,.72,.2,.3,.86,.4,gold),P(.4,.72,.5,.58,.82,.7,'#4abb78'),P(.66,.72,.25,.86,.9,.45,red)],
@@ -82,9 +93,14 @@ export const PROPS={
  meshnodeDown:[P(.45,0,.45,.55,1.1,.55,'#9aa4b5',{mat:MAT.metal}),P(.3,.5,.3,.7,.8,.7,snow),P(.36,.62,.7,.44,.68,.71,red,{e:1}),P(.47,1.1,.47,.53,1.5,.53,'#c9d2df'),P(.42,1.45,.42,.58,1.52,.58,red,{e:1})]
 }
 // Zone entity looks that are drawn as props (devices); other looks are people.
-export const DEVICES=new Set(['camera','reader','sensor','lamp','clipboard','coffee','fence','bollard','ups','generator','locker','pc','tv','books','stop','hatch','stall','banner','speaker','arch','kiosk','table','box','board'])
+export const DEVICES=new Set(['camera','reader','sensor','lamp','clipboard','coffee','fence','bollard','ups','generator','locker','pc','tv','books','stop','hatch','stall','banner','speaker','arch','kiosk','table','box','board','boats'])
 
 // ---- vehicles (origin at the centre on the ground, facing +x) ----------------
+// a rowing boat with its keel along +x (origin at the centre on the water)
+export function rowboat(color='#c25b3c'){
+ const out=hullBox(-.65,-.27,.65,.27,color,true)
+ return out
+}
 export const CARS=['#ee785f','#4f8fc0','#e8d070','#6fb58a','#c9cdd6','#8b5fb0']
 const wheel=(x,z,r=.13,w=.1)=>P(x-r,0,z-w/2,x+r,r*2,z+w/2,'#1a1d26')
 export function car(color=0,lit=false){

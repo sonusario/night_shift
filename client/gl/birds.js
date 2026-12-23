@@ -2,6 +2,9 @@
 // cohesion within its flock, plus a wandering goal, a height band and a look-ahead
 // over the zone's height field so it banks round or climbs over buildings instead
 // of flying through them. Client-only and unsaved. Pure (no GL): Node tests run it.
+// Now and then the flock lands: on park grass, along a roof edge or outside a café
+// (perches from the caller, each {x,z,y}), pecks about for a while, and takes off
+// again when its time is up or the player comes close.
 const FLOCK=9,STEP=1/30,MIN=2.2,MAX=3.6,LOOK=[.35,.7,1.1,1.6],CLEAR=.9
 export function heightField(mesh){
  const {w,h}=mesh,f=new Float32Array(w*h)
@@ -11,14 +14,14 @@ export function heightField(mesh){
  }
  return f
 }
-export function createFlock(mesh,seed=1){
+export function createFlock(mesh,seed=1,perches=[]){
  const field=heightField(mesh),{w,h}=mesh
  let s=seed>>>0||1
  const rnd=()=>{s^=s<<13;s^=s>>>17;s^=s<<5;return (s>>>0)/4294967296}
  // height under a point, with a margin round every building
  const at=(x,z)=>{let m=0;for(const [dx,dz] of [[0,0],[.45,0],[-.45,0],[0,.45],[0,-.45]]){const i=Math.floor(x+dx),j=Math.floor(z+dz);if(i>=0&&j>=0&&i<w&&j<h)m=Math.max(m,field[j*w+i])}return m}
  const birds=[],goal={x:1,z:0}
- let t=0,acc=0
+ let t=0,acc=0,mode='fly',until=12+rnd()*15,perch=null
  function spawn(focus){
   // arrive from just off screen and cross it
   const a=rnd()*Math.PI*2,r=26
@@ -30,8 +33,51 @@ export function createFlock(mesh,seed=1){
    birds.push({x,z,y:Math.max(3.4,at(x,z)+CLEAR+.6)+rnd(),vx:goal.x*2.8,vz:goal.z*2.8,vy:0,i})
   }
  }
+ // pick somewhere to land near the flock, ahead of it if possible
+ function land(player){
+  const cx=birds.reduce((a,b)=>a+b.x,0)/birds.length,cz=birds.reduce((a,b)=>a+b.z,0)/birds.length
+  // never right beside the player, who would only scare them off again
+  const near=perches.filter(p=>Math.hypot(p.x-cx,p.z-cz)<14&&!(player&&Math.hypot(p.x-player.x,p.z-player.z)<5))
+  if(!near.length)return false
+  perch=near[Math.floor(rnd()*near.length)]
+  // a roof perch sits on whatever is highest on that tile (parapet, trim)
+  const fy=i=>field[Math.min(h-1,Math.max(0,Math.floor(perch.z)))*w+Math.min(w-1,Math.max(0,Math.floor(i)))]
+  perch={...perch,y:perch.roof?fy(perch.x):0}
+  if(perch.roof&&!(perch.y>1))return false
+  // each bird its own spot: along a roof edge in a row, on the ground in a loose scatter
+  const row=perch.roof
+  for(const b of birds){const a=b.i/FLOCK
+   b.spot=row?{x:perch.x+(a-.5)*perch.len*.9,z:perch.z,y:perch.y+.02}:{x:perch.x+(rnd()-.5)*2.4,z:perch.z+(rnd()-.5)*2.4,y:perch.y+.02}
+   if(row&&perch.along==='z')[b.spot.x,b.spot.z]=[perch.x,perch.z+(a-.5)*perch.len*.9]
+   b.down=false}
+  return true
+ }
+ function takeOff(){mode='fly';until=18+rnd()*25;perch=null;for(const b of birds){b.down=false;b.spot=null;b.vy=2.2;b.vx=goal.x*2.8+(rnd()-.5);b.vz=goal.z*2.8+(rnd()-.5)}}
  function tick(dt,player){
   t+=dt
+  if(mode==='fly'&&perches.length&&(until-=dt)<=0){if(land(player)){mode='land';until=10+rnd()*14}else until=6}
+  if(mode==='land'){
+   until-=dt
+   const scared=player&&birds.some(b=>Math.hypot(b.x-player.x,b.z-player.z)<2.6)
+   if(until<=0||scared)return takeOff()
+   for(const b of birds){
+    const sp=b.spot
+    if(b.down){ // perched: a hop and a peck now and then
+     b.vx=b.vz=b.vy=0
+     if(!perch.roof&&rnd()<dt*.6){b.x+=(rnd()-.5)*.25;b.z+=(rnd()-.5)*.25}
+     b.y=sp.y+(rnd()<dt*2?.05:0);continue}
+    const dx=sp.x-b.x,dz=sp.z-b.z,dy=sp.y-b.y,d=Math.hypot(dx,dz)
+    if(d<.15&&Math.abs(dy)<.2){b.down=true;b.x=sp.x;b.z=sp.z;b.y=sp.y;continue}
+    // glide in: slow down near the spot, descend once over it (but never into a roof)
+    const want=Math.min(MAX,1+d*1.2)
+    b.vx+=(dx/(d||1)*want-b.vx)*Math.min(1,dt*3);b.vz+=(dz/(d||1)*want-b.vz)*Math.min(1,dt*3)
+    const floor=at(b.x,b.z)+.25,target=d>2?Math.max(sp.y+1.2,floor+CLEAR*.6):Math.max(sp.y,d>.6?floor:sp.y)
+    b.vy=(target-b.y)*2
+    b.x+=b.vx*dt;b.z+=b.vz*dt;b.y+=b.vy*dt
+    if(d>1&&b.y<floor)b.y=floor
+   }
+   return
+  }
   // the goal wanders slowly
   const turn=Math.sin(t*.13+seed)*.25*dt,c=Math.cos(turn),sn=Math.sin(turn)
   ;[goal.x,goal.z]=[goal.x*c-goal.z*sn,goal.x*sn+goal.z*c]
@@ -71,9 +117,12 @@ export function createFlock(mesh,seed=1){
  }
  return {birds,field,at,
   step(dt,focus,player=null){
-   if(!birds.length||Math.hypot(birds[0].x-focus.x,birds[0].z-focus.z)>40)spawn(focus)
+   if(!birds.length||Math.hypot(birds[0].x-focus.x,birds[0].z-focus.z)>40){spawn(focus);mode='fly';until=12+rnd()*15}
    acc+=Math.min(.25,Math.max(0,dt))
    while(acc>=STEP){tick(STEP,player);acc-=STEP}
-   return birds.map(b=>({x:b.x,y:b.y,z:b.z,dx:b.vx,dz:b.vz,wing:.04+Math.sin(t*13+b.i*1.7)*.08}))
-  }}
+   return birds.map(b=>({x:b.x,y:b.y,z:b.z,dx:b.down?Math.cos(b.i*2.1+Math.floor(t*.7+b.i)):b.vx,dz:b.down?Math.sin(b.i*2.1+Math.floor(t*.7+b.i)):b.vz,wing:b.down?.0:.04+Math.sin(t*13+b.i*1.7)*.08,down:!!b.down}))
+  },
+  get landed(){return mode==='land'&&birds.some(b=>b.down)},
+  get centre(){return birds.length?{x:birds.reduce((a,b)=>a+b.x,0)/birds.length,z:birds.reduce((a,b)=>a+b.z,0)/birds.length}:null}
+ }
 }

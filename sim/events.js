@@ -22,6 +22,8 @@ export function events(g,W){
   for(const p of reg.all('place'))if(p.kind!=='story'&&p.kind!=='house')(venues[p.kind]??=[]).push({kind:p.kind,zone:p.id,name:p.name,addr:p.addr})
   const city=reg.get('zone','city')
   ;(city?.parks||[]).forEach((r,i)=>(venues.park??=[]).push({kind:'park',zone:'city',rect:r,name:parkName(i),addr:''}))
+  // the river: the open banks round the north jetty, where the swim starts and finishes
+  const rv=city?.river;if(rv)(venues.river??=[]).push({kind:'river',zone:'city',rect:{x:rv.x0-5,y:1,w:rv.x1-rv.x0+11,h:4},ground:',k',name:'the north jetty',addr:''})
   return venues
  }
  const parkName=i=>['Ferry Green','Kettle Park','Lantern Common','Ash Gardens','Mill Fields','Reed Park','Orchard Green','Quarry Park'][i%8]
@@ -30,7 +32,7 @@ export function events(g,W){
   if(memo.has(day))return memo.get(day)
   const r=rng(hash(s.seed,'events',day)),cal=g.calendar(day),V=venueList()
   const n=cal.weekend?3:r()<.55?2:1
-  const pool=shuffle(r,reg.all('event').filter(e=>(!e.days||e.days.includes(cal.dow))&&e.venue.some(k=>V[k]?.length)))
+  const pool=shuffle(r,reg.all('event').filter(e=>(!e.days||e.days.includes(cal.dow))&&e.venue.some(k=>V[k]?.length)&&warmEnough(e,day)))
   const out=[]
   for(const def of pool){
    if(out.length>=n)break
@@ -43,6 +45,12 @@ export function events(g,W){
   if(memo.size>20)memo.clear()
   memo.set(day,out);return out
  }
+ // an outdoor swim (`warm`: the lowest temperature at the start) is never on in winter
+ function warmEnough(def,day){
+  if(!def.warm)return true
+  const w=g.weather;if(!w||[11,0,1].includes(w.now().month))return false
+  return w.at(day*24+def.hours[0]+(def.race?.[0]||0)).temp>=def.warm
+ }
  const live=e=>{const h=hour();return h>=e.from&&h<e.to}
  const running=()=>plan(s.day).filter(live)
  // free standing tiles at a venue, in a fixed shuffled order
@@ -50,7 +58,7 @@ export function events(g,W){
   if(spotMemo.has(e.key))return spotMemo.get(e.key)
   const z=W.zone(e.venue.zone),out=[],taken=new Set((z.def.ents||[]).map(q=>q.x+','+q.y))
   const r=rng(hash(s.seed,'spots',e.key))
-  if(e.venue.rect){const q=e.venue.rect;for(let y=q.y;y<q.y+q.h;y++)for(let x=q.x;x<q.x+q.w;x++)if(!z.block(x,y)&&z.def.map[y][x]==='.')out.push({x,y})}
+  if(e.venue.rect){const q=e.venue.rect;for(let y=q.y;y<q.y+q.h;y++)for(let x=q.x;x<q.x+q.w;x++)if(!z.block(x,y)&&(e.venue.ground||'.').includes(z.def.map[y][x]))out.push({x,y})}
   else{
    const door=z.portals.find(p=>p.to==='city')
    for(let y=0;y<z.h;y++)for(let x=0;x<z.w;x++){
@@ -122,6 +130,7 @@ export function events(g,W){
  function runners(dt){
   const minPerSec=reg.rule('dayMinPerSec')||2,now=new Set()
   for(const e of plan(s.day)){
+   if(e.def.swim&&racing(e)){swimmers(e,minPerSec);continue}
    const c=course(e);if(!c||!racing(e))continue
    const key='race:'+e.key;now.add(key)
    if(!closedRoads.has(key)){closedRoads.add(key);W.closeRoad(key,{z:c.z,list:c.tiles})}
@@ -138,6 +147,20 @@ export function events(g,W){
   }
   for(const key of closedRoads)if(!now.has(key)){closedRoads.delete(key);W.openRoad(key)}
   for(const id in s.e)if(s.e[id].runner){const k=id.split(':').slice(1,3).join(':'),e=find(k);if(!e||!racing(e))delete s.e[id]}
+ }
+ // swimmers: off the north jetty, down the river to a buoy and back, each at their own
+ // pace; the ones who finish wait on the jetty
+ function swimmers(e,minPerSec){
+  const rv=W.zone('city').def.river,n=e.def.swim.swimmers||10,t=(s.clock.min%1440)-raceOf(e).from
+  const y0=rv.docks[0].y+1.2,len=Math.min(36,rv.y1-rv.y0-8),wide=rv.x1-rv.x0+1
+  for(let i=0;i<n;i++){
+   const id='ev:'+e.key+':swim'+i,pace=.8+((hash(e.key,i,'swim')%1000)/1000)*.6 // tiles per real second
+   const along=Math.min(2*len,(t/minPerSec)*pace),back=along>len,done=along>=2*len
+   const x=rv.x0+.6+(i+.5)*(wide-1.2)/n,y=done?y0:back?y0+2*len-along:y0+along
+   const o=s.e[id]||(s.e[id]={temp:e.key,event:e.key,name:'Swimmer',look:'p:'+['#5e3424','#c98a5c','#8d5a3b','#f1c27d','#3b2219'][i%5]+',#211f2e,'+['#ff9184','#ffd170','#55c8be','#9fc5ff'][i%4],role:'Swimmer',pos:{z:'city',x,y}})
+   o.pos.x=x;o.pos.y=y;o.runner=true;o.swim=!done;o.path=done?null:[[x,y+(back?-1:1)]]
+   if(done){o.pos.x=rv.x0-1.5-(i%3)*.8;o.pos.y=y0-1.4+Math.floor(i/3)*.8;o.act={pose:'cheer'}}else delete o.act
+  }
  }
  g.system('race',dt=>{if(!g.stack.length)runners(dt)})
  // ---- entities -------------------------------------------------------------
@@ -157,7 +180,7 @@ export function events(g,W){
    if(e.def.sec&&!s.events[e.key])want.set('ev:'+e.key+':sec',at(si,{name:e.def.sec.name,look:e.def.sec.look,use:{kind:'event',ref:e.key+'|sec'},task:true}))
    ;(e.def.props||[]).forEach((look,i)=>{if(sp[2+i])want.set('ev:'+e.key+':p'+i,at(2+i,{name:e.def.name,look,use:{kind:'event',ref:e.key+'|prop'}}))})
   }
-  for(const id in s.e)if(id.startsWith('ev:')&&!want.has(id)&&!s.e[id].runner)delete s.e[id]
+  for(const id in s.e)if(id.startsWith('ev:')&&!want.has(id)&&!s.e[id].runner&&!s.e[id].river)delete s.e[id]
   for(const [id,o] of want)if(!s.e[id])s.e[id]=o
  })
  const find=key=>{const day=+key.split(':')[0];return plan(day).find(e=>e.key===key)}

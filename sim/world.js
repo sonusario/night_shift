@@ -108,9 +108,11 @@ export function world(g){
  // opt.closest: if the target can't be reached, go to the reachable tile nearest it
  // (the answer carries .partial); opt.dyn: extra tiles to avoid this time (traffic).
  function path(zid,fx,fy,tx,ty,open=false,people=!open,mode=null,opt={}){
-  const z=zone(zid),w=z.w,sx=Math.floor(fx),sy=Math.floor(fy),ex=Math.floor(tx),ey=Math.floor(ty),near=opt.near
+  const z0=zone(zid),w=z0.w,sx=Math.floor(fx),sy=Math.floor(fy),ex=Math.floor(tx),ey=Math.floor(ty),near=opt.near
+  // on a boat the water is the open ground and everything else is the wall
+  const z=mode==='boat'?Object.assign(Object.create(z0),{block:(x,y)=>!boatable(z0,x,y)}):z0
   if(z.block(ex,ey,open)&&!near&&!opt.closest)return null
-  const md=modeFor(zid,mode),cost=md?costOf(zid,md):null
+  const md=modeFor(zid,mode),cost=md&&mode!=='boat'?costOf(zid,md):null
   const mk=!people&&open&&!near&&!opt.closest&&!opt.dyn?seedKey+zid+'|'+md+'|'+(closures.size?'c'+closeVer+'|':'')+sx+'|'+sy+'|'+ex+'|'+ey:null
   if(mk&&memo.has(mk)){const p=memo.get(mk);return p&&p.map(q=>[...q])}
   const ppl=people?npcTiles(zid):new Set(),start=sy*w+sx,N=w*z.h
@@ -150,7 +152,7 @@ export function world(g){
   }
   if(found>=0){
    const tiles=[];for(let k=found;k!==start;k=prev[k])tiles.push(k);tiles.reverse()
-   out=smooth(z,start,tiles,open,ppl,found).map(k=>[k%w+.5,Math.floor(k/w)+.5]);if(out.length&&found===end)out[out.length-1]=[tx,ty]
+   out=(mode==='boat'?tiles:smooth(z,start,tiles,open,ppl,found)).map(k=>[k%w+.5,Math.floor(k/w)+.5]);if(out.length&&found===end)out[out.length-1]=[tx,ty]
    if(partial)out.partial=true
   }
   if(mk){if(memo.size>20000)memo.clear();memo.set(mk,out&&out.map(q=>[...q]))}
@@ -199,6 +201,12 @@ export function world(g){
   return null
  }
  const ground=(z,x,y)=>z.def.map[Math.floor(y)]?.[Math.floor(x)]
+ // a boat keeps to the river (open water and under the bridges), never the park ponds
+ const boatable=(z,x,y)=>{const r=z.def.river,fx=Math.floor(x);return !!r&&fx>=r.x0&&fx<=r.x1&&(ground(z,x,y)==='w'||ground(z,x,y)==='_')}
+ const docked=(z,x,y,r=1.6)=>{let best=null,bd=r;for(const d of z.def.river?.docks||[])for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const tx=d.x+i,ty=d.y+j;if(ground(z,tx,ty)!=='k'&&ground(z,tx,ty)!=='r')continue;const dd=Math.hypot(tx+.5-x,ty+.5-y);if(dd<bd){bd=dd;best={x:tx,y:ty}}}
+  // the slipways on the far bank count too
+  const rv=z.def.river;if(rv)for(let ty=Math.floor(y)-2;ty<=Math.floor(y)+2;ty++)for(let tx=rv.x1-1;tx<=rv.x1+1;tx++)if(ground(z,tx,ty)==='r'){const dd=Math.hypot(tx+.5-x,ty+.5-y);if(dd<bd){bd=dd;best={x:tx,y:ty}}}
+  return best}
  // the nearest street bay or car-park space with no car in it, within a short walk
  function freeBay(zid,x,y,self){
   const taken=new Set(),key=(px,py)=>Math.floor(px)+','+Math.floor(py)
@@ -213,6 +221,8 @@ export function world(g){
   const target=o=>{const r=goal.z===e.pos.z?[]:route(e.pos.z,goal.z,o);if(!r)return null;const hop=r[0];return {hop,t:hop?[hop.x+.5,hop.y+.5]:[goal.x,goal.y]}}
   const go=target(open)
   let mode=modeOf(id,e);delete e.leg;delete e.parkAt
+  // rowing: go as near the target as the river allows (you get out at a jetty)
+  if(mode==='boat'){e.path=go&&path(e.pos.z,e.pos.x,e.pos.y,...go.t,false,false,'boat',{closest:true});if(e.path&&!e.path.length){delete e.goal;g.emit('arrived',{id})};return}
   if(go&&z.def.outdoor){
    const only=mode&&vehicles()[mode]?.only
    if(only&&!only.includes(ground(z,...go.t))){
@@ -259,7 +269,7 @@ export function world(g){
   plan(id)
  }
  // Leave the vehicle you are on where you stand (a bike goes in a nearby rack).
- function park(id,e){
+ function park(id,e,soft=false){
   if(e.cit){
    if(!e.driving)return
    e.driving=false;e.carAt={z:e.pos.z,x:Math.floor(e.pos.x),y:Math.floor(e.pos.y)}
@@ -267,6 +277,15 @@ export function world(g){
    return
   }
   const mode=g.s.ride;if(!mode)return
+  // a hired boat: step out onto a jetty or slipway; asked out in open water, it says so
+  // (a trip somewhere else rows you back first, so you are never left on the water)
+  if(mode==='boat'){
+   const z=zone(e.pos.z),at=docked(z,e.pos.x,e.pos.y)
+   if(!at&&soft){g.emit('ride',{mode:'boat',noDock:true});return false}
+   const to=at||(()=>{const ds=z.def.river.docks;const d=ds.reduce((a,b)=>Math.hypot(a.x-e.pos.x,a.y-e.pos.y)<Math.hypot(b.x-e.pos.x,b.y-e.pos.y)?a:b);return {x:d.x-1,y:d.y}})()
+   Object.assign(e.pos,{x:to.x+.5,y:to.y+.5});delete e.path;delete e.goal
+   g.s.ride=null;g.emit('ride',{mode:null,parked:'boat'});return true
+  }
   // a folding bike is folded and carried, never left behind
   if(carried(mode)){delete g.s.parked[mode];g.s.ride=null;g.emit('ride',{mode:null,folded:mode});return}
   let at={z:e.pos.z,x:Math.floor(e.pos.x),y:Math.floor(e.pos.y)}
@@ -375,7 +394,7 @@ export function world(g){
     if(e.cit){e.pos.x+=dx/d*speed*dt;e.pos.y+=dy/d*speed*dt;continue}
     dx/=d;dy/=d;e.cap=cap
     // look ahead for traffic: wait for a moving vehicle to pass, plan round a stopped one
-    if(id==='player'&&z.def.outdoor&&g.s.ride!=='car'&&e.goal){
+    if(id==='player'&&z.def.outdoor&&g.s.ride!=='car'&&g.s.ride!=='boat'&&e.goal){
      e.replanT=Math.max(0,(e.replanT||0)-dt)
      const h=hazard(e,dx*speed,dy*speed)
      if(h){
@@ -387,8 +406,9 @@ export function world(g){
    const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}
    const step=Math.min(speed*dt,e.cap??Infinity),r=e.body.r;delete e.cap
    // a car keeps to its tiles (roads, car parks, driveways)
-   const only=id==='player'&&g.s.ride&&z.def.outdoor?vehicles()[g.s.ride]?.only:null
-   const hits=only?(z,x,y,r)=>hitsAny(z,x,y,r)||[[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]].some(([a,b])=>!only.includes(ground(z,a,b))):hitsAny
+   const boat=id==='player'&&g.s.ride==='boat'&&z.def.outdoor
+   const only=id==='player'&&g.s.ride&&!boat&&z.def.outdoor?vehicles()[g.s.ride]?.only:null
+   const hits=boat?(z,x,y,r)=>[[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]].some(([a,b])=>!boatable(z,a,b)):only?(z,x,y,r)=>hitsAny(z,x,y,r)||[[x-r,y-r],[x+r,y-r],[x-r,y+r],[x+r,y+r]].some(([a,b])=>!only.includes(ground(z,a,b))):hitsAny
    if(only&&e.walk&&hits(z,e.pos.x+dx*step*2,e.pos.y+dy*step*2,r)&&!hitsAny(z,e.pos.x+dx*step*2,e.pos.y+dy*step*2,r)&&Math.abs(g.s.clock.min-(e.offroad??-99))>3){e.offroad=g.s.clock.min;g.emit('offroad',{})}
    // axis-separated; a blocked axis slides toward the tile centre so corners don't catch
    const slip=(axis,other,d)=>{const c=Math.floor(e.pos[other])+.5,o=c-e.pos[other];if(Math.abs(o)>.01){const t={...e.pos,[axis]:e.pos[axis]+d*step,[other]:c};if(!hits(z,t.x,t.y,r))e.pos[other]+=Math.sign(o)*Math.min(Math.abs(o),step)}}
@@ -397,13 +417,13 @@ export function world(g){
    const nudge=o=>{const vx=o.pos.x-e.pos.x,vy=o.pos.y-e.pos.y,n=Math.hypot(vx,vy)||1;for(const [ux,uy] of [[vx/n,vy/n],[-vy/n,vx/n],[vy/n,-vx/n]]){const nx=o.pos.x+ux*.35,ny=o.pos.y+uy*.35;if(!hitsAny(z,nx,ny,o.body.r)){o.pos.x=nx;o.pos.y=ny;return}}}
    // if a citizen can't step aside (a one-wide stair), squeeze past after a moment
    if(e.ghost>0)e.ghost-=dt
-   const onFoot=id==='player'&&g.s.ride!=='car'&&z.def.outdoor
+   const onFoot=id==='player'&&g.s.ride!=='car'&&!boat&&z.def.outdoor
    // on a bike you weave through people on foot (story people and citizens alike)
    const weave=id==='player'&&g.s.ride==='bike'&&z.def.outdoor
-   const person=(x,y)=>{if(weave){const v=onFoot?closer(carAt(e.pos.z,x,y,r),x,y):null;return v||null}const o=closer(npcAt(e.pos.z,x,y,gap),x,y);if(o)return o;if(onFoot){const v=closer(carAt(e.pos.z,x,y,r),x,y);if(v)return v}if(e.ghost>0)return null;const c=closer(citAt(e.pos.z,x,y,gap),x,y);if(c){nudge(c);if((e.stuck=(e.stuck||0)+dt)>.8){e.stuck=0;e.ghost=.7}return c}return null}
+   const person=(x,y)=>{if(boat)return null;if(weave){const v=onFoot?closer(carAt(e.pos.z,x,y,r),x,y):null;return v||null}const o=closer(npcAt(e.pos.z,x,y,gap),x,y);if(o)return o;if(onFoot){const v=closer(carAt(e.pos.z,x,y,r),x,y);if(v)return v}if(e.ghost>0)return null;const c=closer(citAt(e.pos.z,x,y,gap),x,y);if(c){nudge(c);if((e.stuck=(e.stuck||0)+dt)>.8){e.stuck=0;e.ghost=.7}return c}return null}
    let bumped=null
    // following a route: take the straight diagonal step when it is clear (corners would stop an axis-by-axis move)
-   if(dx&&dy&&!e.walk){const nx=e.pos.x+dx*step,ny=e.pos.y+dy*step;if(!hits(z,nx,ny,r)&&(weave||!npcAt(e.pos.z,nx,ny,gap)&&!citAt(e.pos.z,nx,ny,gap))&&!(onFoot&&carAt(e.pos.z,nx,ny,r))){e.pos.x=nx;e.pos.y=ny;dx=dy=0}}
+   if(dx&&dy&&!e.walk){const nx=e.pos.x+dx*step,ny=e.pos.y+dy*step;if(!hits(z,nx,ny,r)&&(weave||boat||!npcAt(e.pos.z,nx,ny,gap)&&!citAt(e.pos.z,nx,ny,gap))&&!(onFoot&&carAt(e.pos.z,nx,ny,r))){e.pos.x=nx;e.pos.y=ny;dx=dy=0}}
    if(dx){const nx=e.pos.x+dx*step;if(bumped=person(nx,e.pos.y));else if(hits(z,nx,e.pos.y,r)){if(!dy)slip('x','y',dx)}else e.pos.x=nx}
    if(dy){const ny=e.pos.y+dy*step;if(bumped=bumped||person(e.pos.x,ny));else if(hits(z,e.pos.x,ny,r)){if(!dx)slip('y','x',dy)}else e.pos.y=ny}
    // stuck behind a story person who stepped into the route: plan round them (at most every 2 s)
@@ -449,9 +469,19 @@ export function world(g){
  })
  // ride: 'bike', 'car' or null (get off and park). You mount a vehicle you own by
  // standing next to it; otherwise the answer says where it is ({far:{z,x,y}}).
+ // the rowing boats at a jetty: free to take out, and you can only get out at a jetty
+ function board(){
+  const P=g.ent('player'),z=zone(P.pos.z);if(!z.def.river||g.s.ride==='boat')return false
+  const d=z.def.river.docks.find(d=>Math.hypot(d.x+.5-P.pos.x,d.y+.5-P.pos.y)<=reg.rule('reach')+1)
+  if(!d)return false
+  if(g.s.ride)park('player',P)
+  Object.assign(P.pos,{x:d.water.x+.5,y:d.water.y+.5});delete P.path;delete P.goal;delete P.walk
+  g.s.ride='boat';g.emit('ride',{mode:'boat'});return true
+ }
  g.handle('ride',({mode=null})=>{
   const P=g.ent('player'),z=zone(P.pos.z)
-  if(!mode){park('player',P);return true}
+  if(!mode)return park('player',P,true)!==false
+  if(mode==='boat')return board()
   if(!g.s.owned.includes(vehicles()[mode]?.item))return false
   if(g.s.ride===mode)return true
   if(!z.def.outdoor)return false
@@ -463,7 +493,7 @@ export function world(g){
   delete P.path;delete P.goal
   delete g.s.parked[mode];g.s.ride=mode;g.emit('ride',{mode});return true
  })
- return {zones,zone,path,route,plan,access,portalAt,park,vehicleAt,carried,homePlace,nearestTile,visibleFrom,closeRoad,openRoad,closed,
+ return {zones,zone,path,route,plan,access,portalAt,park,board,boatable,docked,vehicleAt,carried,homePlace,nearestTile,visibleFrom,closeRoad,openRoad,closed,
   nearest:(z,x,y)=>{let b=null,bd=1e9;for(const [id,e] of g.q('use','pos'))if(visibleFrom(z,x,y,e.pos)){const d=Math.hypot(e.pos.x-x,e.pos.y-y);if(d<bd){bd=d;b=id}}return b}}
 }
 const DX8=[1,-1,0,0,1,1,-1,-1],DY8=[0,0,1,-1,1,-1,1,-1],DIR4=[[1,0],[-1,0],[0,1],[0,-1]]

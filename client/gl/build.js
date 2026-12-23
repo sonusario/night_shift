@@ -39,13 +39,13 @@ export function palette(z){
 const HEIGHT={flats:6.6,office:7.4,warehouse:3.4,library:4.2,police:4.4,school:4.6,gym:3.8,community:3.6,arena:2.8,cafe:3,grocery:3.2,dealer:3.2,netcafe:3.4,story:5,house:2.2}
 const STORY_H={lantern:6.2,harbor:4.4,copperline:4.8,brightwater:4.6,paperkite:5.4,ridgeway:5,testing:3.8}
 export const heightOf=b=>b.kind==='story'?STORY_H[b.id]||5:b.id==='flat-home'?6.6:HEIGHT[b.kind]||4
-const GROUND={'=':K.road,'_':K.bridge,'+':K.pave,',':K.grass,'.':K.park,':':K.lot,'v':K.drive,'w':K.water,'D':K.mat,'G':K.drive,'b':K.bay}
+const GROUND={'=':K.road,'_':K.bridge,'+':K.pave,',':K.grass,'.':K.park,':':K.lot,'v':K.drive,'w':K.water,'D':K.mat,'G':K.drive,'b':K.bay,'k':K.wood,'r':K.drive}
 
 // Floors stack by id: 'b12' is floor 1, 'b12-3' floor 3, 'lantern-2' is above 'lantern'.
 export const levelOf=id=>{const m=/-(\d+)$/.exec(id||'');return m?+m[1]:1}
 // a stair tile goes up when the floor it leads to is higher than this one
 export function stairGoesUp(z,x,y){const p=(z.portals||[]).find(q=>q.x===x&&q.y===y);return p?levelOf(p.to)>levelOf(z.id):z.map[y][x]==='U'}
-export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
+export function buildZone(z,{season=null,snowy=false,soldHouse=false,homePlace=null}={}){
  const rows=z.map,w=rows[0].length,h=rows.length,out=!!z.outdoor,pal=out?null:palette(z)
  const solid=new Set(z.solid??'#'),at=(x,y)=>rows[y]?.[x]
  const propAt=new Map((z.props||[]).map(p=>[p.y*w+p.x,p]))
@@ -106,9 +106,11 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
  }
  // ---- ground ------------------------------------------------------------------
  const tiles=new Uint8Array(w*h*4)
+ // winter = the holiday decorations; snowy = snow lying on roofs and trees (the weather).
+ // Snow on the ground is the renderer's u_snow, so it can come and go smoothly.
  const winter=season==='winter'
- const GCOL={[K.tile]:'#4e5c75',[K.wood]:'#8a5a4a',[K.court]:'#b9844f',[K.grass]:winter?'#d4dee9':'#3f7a68',[K.park]:winter?'#dbe4ee':'#6f8a5a',[K.road]:'#343e58',[K.pave]:'#7d8ba0',
-  [K.cross]:'#343e58',[K.bay]:'#3a4560',[K.worn]:winter?'#d4dee9':'#3f7a68',[K.lot]:'#3b445b',[K.drive]:'#8d909a',[K.water]:'#245678',[K.bridge]:'#6b5a4c',[K.mat]:'#2c3a52',[K.up]:'#9fb3cd',[K.down]:'#5d6f8c',[K.lock]:'#34435d',[K.home]:'#4a3434',[K.void]:'#0c1323'}
+ const GCOL={[K.tile]:'#4e5c75',[K.wood]:'#8a5a4a',[K.court]:'#b9844f',[K.grass]:'#3f7a68',[K.park]:'#6f8a5a',[K.road]:'#343e58',[K.pave]:'#7d8ba0',
+  [K.cross]:'#343e58',[K.bay]:'#3a4560',[K.worn]:'#3f7a68',[K.lot]:'#3b445b',[K.drive]:'#8d909a',[K.water]:'#245678',[K.bridge]:'#6b5a4c',[K.mat]:'#2c3a52',[K.up]:'#9fb3cd',[K.down]:'#5d6f8c',[K.lock]:'#34435d',[K.home]:'#4a3434',[K.void]:'#0c1323'}
  // Flood each interior up to its doors. Keep named apartment rooms distinct
  // even when a doorway is an ordinary open tile.
  const rooms=new Int32Array(w*h).fill(-1)
@@ -243,7 +245,7 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
   const tall=Math.max(...parts.map(q=>q[4]))>1
   // seats put their back to the wall beside them, so people sit facing the room
   if(seatBack(p)){model(parts,p.x,p.y,{room,kind:p.kind,yaw:seatBack(p)});continue}
-  model(winter&&p.kind==='tree'?[...parts,[.1,2,.1,.9,2.12,.9,'#f4f8ff'],[.2,1.45,.2,.8,1.5,.8,'#f4f8ff']]:season==='spring'&&p.kind==='tree'?[...parts,[.32,2.35,.32,.68,2.45,.68,'#f5a3c7']]:parts,p.x,p.y,{room,mode:tall?RAY:0,kind:p.kind})
+  model(snowy&&p.kind==='tree'?[...parts,[.1,2,.1,.9,2.12,.9,'#f4f8ff'],[.2,1.45,.2,.8,1.5,.8,'#f4f8ff']]:season==='spring'&&p.kind==='tree'?[...parts,[.32,2.35,.32,.68,2.45,.68,'#f5a3c7']]:parts,p.x,p.y,{room,mode:tall?RAY:0,kind:p.kind})
  }
  for(const d of z.decor||[]){
   const kind=d.kind==='forsale'&&soldHouse?'sold':d.kind
@@ -328,7 +330,7 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
   cube(x1-2,H,z1-2.2,x1-.8,H+1,z1-1,shade(col,.8),{mode:RAY|DETAIL,fp,H})
   if(H>4.5){const mx=x0+1.2+seed*.3;cube(mx,H,z1-1.4,mx+.12,H+2.2,z1-1.28,'#8794a8',{mode:RAY|DETAIL,fp,H});cube(mx-.04,H+2.2,z1-1.44,mx+.16,H+2.36,z1-1.24,red,{e:1,mode:RAY|DETAIL,fp,H})}
   if(b.kind==='warehouse'||b.kind==='school')for(let x=x0+1.5;x<x1-1.5;x+=2.2)cube(x,H,(z0+z1)/2-.6,x+1.2,H+.25,(z0+z1)/2+.6,'#9fc3d8',{mode:RAY|DETAIL,fp,H,mat:MAT.glass})
-  if(winter)cube(x0+.12,H,z0+.12,x1-.12,H+.06,z1-.12,'#eef4ff',{mode:RAY|DETAIL,fp,H})
+  if(snowy)cube(x0+.12,H,z0+.12,x1-.12,H+.06,z1-.12,'#eef4ff',{mode:RAY|DETAIL,fp,H})
   else cube(x0+.12,H,z0+.12,x1-.12,H+.02,z1-.12,shade(col,.55),{mode:RAY|DETAIL,fp,H,mat:MAT.roof})
   // a few landmarks per kind
   const mx=(x0+x1)/2
@@ -384,7 +386,7 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
   quad([x0-e,H,z1+e],[x1+e,H,z1+e],[x1+e,H+R,zm],[x0-e,H+R,zm],rc,a)
   quad([x1+e,H,z0-e],[x0-e,H,z0-e],[x0-e,H+R,zm],[x1+e,H+R,zm],dk,a)
   tri([x0,H,z0],[x0,H,z1],[x0,H+R,zm],rgb(wall),a);tri([x1,H,z1],[x1,H,z0],[x1,H+R,zm],rgb(wall),a)
-  if(winter){const s=rgb('#eef4ff');quad([x0-e,H+R*.55,zm+(z1-zm+e)*.45],[x1+e,H+R*.55,zm+(z1-zm+e)*.45],[x1+e,H+R+.02,zm],[x0-e,H+R+.02,zm],s,a)}
+  if(snowy){const s=rgb('#eef4ff');quad([x0-e,H+R*.55,zm+(z1-zm+e)*.45],[x1+e,H+R*.55,zm+(z1-zm+e)*.45],[x1+e,H+R+.02,zm],[x0-e,H+R+.02,zm],s,a)}
   boxes.push({x0,z0,x1,z1,y0:H,y1:H+R,fp,H:H+R,mode:RAY,room:-1,kind:'roof',grp:a.grp});groups[a.grp].boxes.push([x0,H,z0,x1,H+R*.6,z1])
   const cx=x0+(gx===x0?4:1)
   cube(cx,H+.3,zm-.9,cx+.6,H+R+.5,zm-.3,'#994e3a',{mode:RAY|DETAIL,fp,H:H+R})

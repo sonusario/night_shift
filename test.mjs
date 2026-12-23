@@ -577,6 +577,60 @@ test('crowds: people standing together keep a little apart',()=>{
  assert.equal(close,0,'people still on top of each other')
 })
 
+test('weather: temperature wanders round the month, snow falls when cold and melts above zero, not saved',()=>{
+ const g=game(),W=g.weather
+ for(const m of [0,6]){g.month=m;const temps=[...Array(24*20).keys()].map(h=>W.at(h).temp),mean=temps.reduce((a,b)=>a+b)/temps.length
+  assert(Math.max(...temps)-Math.min(...temps)>6,'flat temperatures in month '+m);assert(m?mean>14:mean<4,'month '+m+' mean '+mean.toFixed(1))}
+ g.month=6;assert([...Array(24*30).keys()].every(h=>W.at(h).kind!=='snow'),'snow in July');assert(W.snowAt(24*20)===0,'snow lying in July')
+ g.month=0;W.live({temp:-5,precip:.8,snow:true,wind:.4});assert(W.snowAt(W.hourOf())>.8,'heavy snow does not settle')
+ W.live({temp:8,precip:0,snow:false,wind:.2});assert(W.snowAt(W.hourOf())<.05,'snow does not melt above zero')
+ W.live(null);g.month=undefined;assert(!/"weather"/.test(g.save()))
+})
+
+test('parks: fenced with gates, some with ponds, and the path in and out still works',()=>{
+ const g=game({seed:7}),z=g.reg.get('zone','city'),m=z.map,fence=new Set(z.props.filter(p=>p.kind==='parkfence').map(p=>p.x+','+p.y))
+ assert(z.parks.length>=3&&z.parks.some(p=>p.pond),'no pond in any park')
+ let fenced=0
+ for(const pk of z.parks){
+  let edge=0,gaps=0;for(let x=pk.x+1;x<pk.x+pk.w-1;x++)for(const y of [pk.y,pk.y+pk.h-1])fence.has(x+','+y)?edge++:gaps++
+  for(let y=pk.y+1;y<pk.y+pk.h-1;y++)for(const x of [pk.x,pk.x+pk.w-1])fence.has(x+','+y)?edge++:gaps++
+  fenced+=edge>0;assert(gaps>=2,'park fence without gates at '+pk.x+','+pk.y)
+  if(pk.pond)assert(m[Math.floor(pk.pond.y)][Math.floor(pk.pond.x)]==='w','pond not water')
+  const inner=[...Array(pk.h).keys()].flatMap(j=>[...Array(pk.w).keys()].map(i=>[pk.x+i,pk.y+j])).find(([x,y])=>m[y][x]==='.'&&!fence.has(x+','+y)&&x>pk.x&&y>pk.y)
+  const out=g.world.nearestTile('city',pk.x+Math.floor(pk.w/2),pk.y,c=>c==='+'),p=out&&g.world.path('city',out.x+.5,out.y+.5,inner[0]+.5,inner[1]+.5,true,false)
+  assert(p,'park at '+pk.x+','+pk.y+' cannot be walked into')
+ }
+ assert(fenced>=2,'parks are not fenced')
+})
+
+test('river: jetties hire out boats that keep to the river, you get out only at a jetty',()=>{
+ const g=game(),z=g.reg.get('zone','city'),R=z.river,[n,s]=R.docks,P=g.ent('player')
+ assert(z.map[n.y][n.x]==='k'&&z.map[s.y][s.x]==='k','no jetties')
+ Object.assign(P.pos,{z:'city',x:n.x-.5,y:n.y+.5});g.stack.length=0
+ assert(g.do({t:'use'})==='use:boats-north'&&g.s.ride==='boat','could not take a boat')
+ P.walk={dx:-.4,dy:1};for(let i=0;i<40;i++)g.step(.1);delete P.walk;assert(P.pos.y>n.y+8,'boat does not move')
+ assert(g.world.boatable(z.def??g.world.zone('city'),P.pos.x,P.pos.y),'rowed out of the river')
+ assert(g.do({t:'ride',mode:null})===false&&g.s.ride==='boat','got out in open water')
+ assert(g.do({t:'walkTo',z:'city',x:s.x+.5,y:s.y+.5}),'no way down the river')
+ for(let i=0;i<4000&&P.path?.length;i++)g.step(.1)
+ assert(Math.hypot(P.pos.x-s.x,P.pos.y-s.y)<3,'did not reach the south jetty')
+ assert(g.do({t:'ride',mode:null})&&!g.s.ride&&z.map[Math.floor(P.pos.y)][Math.floor(P.pos.x)]==='k','not ashore on the jetty')
+})
+
+test('river: the rowing eight practises on weekday mornings; swim races only on warm days, never in winter',()=>{
+ const g=game(),EV=g.events
+ g.s.day=1;g.s.clock.min=7*60+20;for(let i=0;i<5;i++)g.step(.1)
+ const o=g.s.e['ev:river:eight'];assert(o&&o.rowing,'no eight on the water');const y=o.pos.y;for(let i=0;i<10;i++)g.step(.1);assert(Math.abs(o.pos.y-y)>.5,'the eight does not move')
+ assert(!/river:eight/.test(g.save()),'the eight was saved')
+ g.s.clock.min=12*60;g.step(.1);assert(!g.s.e['ev:river:eight'],'still rowing at noon')
+ g.month=0;assert(![...Array(28).keys()].some(d=>EV.plan(d+100).some(e=>e.id==='swim')),'swim race in January')
+ g.month=6;const d=[...Array(28).keys()].map(d=>d+200).find(d=>EV.plan(d).some(e=>e.id==='swim'));assert(d!=null,'no swim race all July')
+ const e=EV.plan(d).find(e=>e.id==='swim');assert(g.weather.at(d*24+e.from+1).temp>=20,'swim on a cold day')
+ g.s.day=d;g.s.clock.min=e.from*60+90;for(let i=0;i<5;i++)g.step(.1)
+ const sw=Object.values(g.s.e).filter(o=>o.swim);assert(sw.length>=6&&sw.every(o=>g.world.boatable(g.world.zone('city'),o.pos.x,o.pos.y)),'swimmers not in the river')
+ assert(!/swim\d/.test(g.save()))
+})
+
 test('legacy save: lantern.v2 study progress carries over by card order',()=>{
  const g=game(),n=importLegacy(g,{seen:{0:{interval:4,due:T0+4*DAY,last:T0,count:2,grade:2},689:{interval:1,due:T0,last:T0-DAY,count:1}}})
  assert.equal(n,2);assert.equal(g.s.seen[g.reg.all('card')[0].id].S,4)
