@@ -132,6 +132,16 @@ sonus's ck-6 notes: tiled water, quiet vehicles and loud constant wind, bird sou
 - River: jetties (`'k'`) and slipways (`'r'`) at both ends; `boat` vehicle (hired, no item) keeps to `W.boatable` tiles and passes under bridges; you get out only at a jetty or slipway. `sim/river.js` runs the rowing eight at practice times. The `swim` event (venue `river`, `warm:20`) only runs on warm non-winter days.
 - Sound: vehicles louder with a slower falloff, wind quieter and gusty, birdsong near the flock, quacks at ponds.
 
+## Claude pass (ck-8)
+
+sonus's ck-7 notes: fence orientation, car parks (lines and how cars park), sitting on furniture, choppy wind, arena benches, NPCs bouncing at doors, honking, hold Shift to ride, a weather readout by the compass, a fenced yard only reachable from the roof. sonus also asked for a comparison with Codex's work; the review request is in AGENTS.md.
+
+- `sim/seats.js` (seat facing, shared by sim and build); player `sit` state, `W.seatNear/sit/stand`.
+- `zone.stalls` ({x,y,yaw,oy}) in car parks; `freeBay` parks only in stalls or `'b'` bays.
+- `zone.yards`: a site's outdoor floor is fenced land behind its building in the city.
+- `honk` events from buses and drivers held up by the player.
+- People: `L.rest` keeps an early night until rested; outings ending within 20 minutes aren't started.
+
 ## Open
 
 - Balance is secnet's first-guess policy in `content/index.js`.

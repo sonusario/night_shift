@@ -53,6 +53,8 @@ export const PROPS={
  tank:[P(.12,0,.25,.88,1.3,.75,'#8bafbf',{mat:MAT.metal}),P(.25,0,.12,.75,1.3,.88,'#8bafbf',{mat:MAT.metal}),P(.3,1.3,.3,.7,1.42,.7,'#25476b'),P(.3,.5,.88,.7,.6,.9,sky,{e:.6})],
  // an open park fence: two posts and two rails, low enough to see over
  parkfence:[P(.0,0,.44,.1,.62,.56,'#5b4a3c'),P(.9,0,.44,1,.62,.56,'#5b4a3c'),P(0,.48,.46,1,.55,.54,'#7a6450'),P(0,.24,.46,1,.31,.54,'#7a6450')],
+ // a yard's security fence: steel posts, a mesh panel and an anti-climb top rail
+ meshfence:[P(.0,0,.44,.08,1.6,.56,'#7d8794',{mat:MAT.metal}),P(.92,0,.44,1,1.6,.56,'#7d8794',{mat:MAT.metal}),P(0,1.52,.46,1,1.6,.54,'#5b6470'),P(0,.05,.49,1,1.5,.51,'#9aa6b4',{mat:MAT.glass})],
  fence:[P(.0,0,.44,.08,1.3,.56,'#94aaba'),P(.92,0,.44,1,1.3,.56,'#94aaba'),P(0,1.22,.46,1,1.3,.54,'#345165'),P(0,.08,.47,1,1.22,.53,'#91b6bd',{mat:MAT.glass})],
  bollard:[P(.34,0,.34,.66,.85,.66,gold),P(.33,.25,.33,.67,.33,.67,ink),P(.33,.55,.33,.67,.63,.67,ink)],
  locker:[P(.04,0,.2,.49,1.7,.8,'#526b8c',{mat:MAT.metal}),P(.51,0,.2,.96,1.7,.8,'#526b8c',{mat:MAT.metal}),P(.36,.85,.8,.42,.98,.82,gold),P(.83,.85,.8,.89,.98,.82,gold),...[1.4,1.48,1.56].flatMap(y=>[P(.12,y,.8,.4,y+.03,.81,ink),P(.59,y,.8,.87,y+.03,.81,ink)])],

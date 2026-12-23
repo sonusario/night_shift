@@ -61,7 +61,9 @@ void main(){
   if((T.r&32u)!=0u&&f.y>.95&&fract(w.x*.5)<.6)c=vec3(1.,.82,.44);
   if((T.r&64u)!=0u&&f.x>.95&&fract(w.y*.5)<.6)c=vec3(1.,.82,.44);}
  else if(kind==7u){if(fract(f.x*2.)<.05||fract(f.y*2.)<.05)c*=.82;else c*=.96+.06*n;}       // pavement slabs
- else if(kind==8u){c*=.96+.05*n2;if(f.x<.04&&t.x%2==0)c=vec3(.79,.82,.87);}                  // parking bays
+ else if(kind==8u){c*=.96+.05*n2;                                                           // car park
+  // stalls: white side lines and a line down the middle of each back-to-back pair
+  if((T.r&96u)!=0u&&(f.x<.035||f.x>.965||(T.r&32u)!=0u&&f.y>.965||(T.r&64u)!=0u&&f.y<.035))c=vec3(.79,.82,.87);}
  else if(kind==9u){c*=.97+.05*n2;if(fract(f.y*2.)<.04)c*=.88;}
  else if(kind==10u){                                                                       // water
   // distance to the nearest bank (any non-water tile within three tiles)

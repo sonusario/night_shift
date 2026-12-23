@@ -215,7 +215,7 @@ function overlay(ui,c,W,H,cam,mesh,sc){
  const floor=n=>{const m=/floor (\d+)/.exec(n||'');return m?'Floor '+m[1]:'Ground'}
  if(!(out&&z.id==='city'))for(const portal of z.portals){
   const ch=z.map[portal.y]?.[portal.x]
-  const name=({'lantern-2':'Up · SOC',lantern:'Down · Lobby','brightwater-yard':'Up · Yard',brightwater:'Down · Plant'})[portal.to]
+  const name=({'lantern-2':'Up · SOC',lantern:'Down · Lobby','brightwater-yard':'Back door · Yard',brightwater:'Back door · Plant'})[portal.to]
    ||(ch==='H'?'Home':ch==='U'||ch==='S'?(stairGoesUp(z,portal.x,portal.y)?'Up · ':'Down · ')+floor(v.zoneName?.(portal.to)):portal.to==='city'?'Exit':null)
   if(!name)continue
   const [x,y]=xy(portal.x+.5,portal.y+.5,2.3)

@@ -178,6 +178,17 @@ export function controller(storage,touch=false){
   if(v.rides.length>1)return ui.open('rides')
   if(v.rides.length)ui.pickup(v.rides[0])
  }
+ // Hold Shift to ride your bike and let go to walk again (a bike you got on with B
+ // stays under you). The bike has to be with you: folded, or parked within reach.
+ ui.shiftRide=on=>{
+  const g=ui.g
+  if(on){
+   const v=g.view();if(!v.zone.outdoor||v.ride||!v.rides.includes('bike')||top()||ui.page)return
+   const r=ui.send('ride',{mode:'bike'})
+   if(r===true){ui.shiftHeld=true;ui.quietRide=true}
+   else if(r?.far&&ui.time-(ui.shiftHint??-99)>8){ui.shiftHint=ui.time;ui.notify('Your bike is parked elsewhere  ·  B walks you to it')}
+  }else if(ui.shiftHeld){ui.shiftHeld=false;if(g.s.ride==='bike'){ui.quietRide=true;ui.send('ride',{mode:null})}}
+ }
  ui.continueJob=id=>{
   if(!id)return
   if(id.go)return ui.go(...id.go)
@@ -332,6 +343,7 @@ export function controller(storage,touch=false){
    else if(k==='j')ui.open('journal')
    else if(k==='q')ui.buttons.find(b=>b.id==='objective')?.fn()
    else if(k==='b')ui.ride()
+   else if(k==='shift')ui.shiftRide(true)
    else if(k==='p')ui.phone()
    else if(k==='z'||k==='['||k==='pageup')ui.turn(-1)
    else if(k==='c'||k===']'||k==='pagedown')ui.turn(1)
@@ -471,7 +483,7 @@ export function controller(storage,touch=false){
    case 'answered':ui.flash={ok:e.ok,at:ui.time};break
    case 'buyFailed':ui.outcome(false,'Not quite  ·  nothing charged');break
    case 'offroad':ui.notify('Cars stay on roads, car parks and driveways. Tap the ride button to park.');break
-   case 'ride':if(e.noDock)ui.notify('Row to a jetty or slipway to get out');else if(e.mode==='boat')ui.notify('Rowing boat  ·  tap the ride button at a jetty to get out');else if(e.parked==='boat')ui.notify('Boat tied up');else if(e.parked)ui.notify((e.parked==='bike'?'Bike':'Car')+' parked here');else if(e.folded)ui.notify('Bike folded and carried');break
+   case 'ride':if(ui.quietRide){ui.quietRide=false;break}if(e.noDock)ui.notify('Row to a jetty or slipway to get out');else if(e.mode==='boat')ui.notify('Rowing boat  ·  tap the ride button at a jetty to get out');else if(e.parked==='boat')ui.notify('Boat tied up');else if(e.parked)ui.notify((e.parked==='bike'?'Bike':'Car')+' parked here');else if(e.folded)ui.notify('Bike folded and carried');break
    case 'rode':ui.notify('Bus  ·  '+e.min+' min');break
    case 'newDay':ui.notify(e.name+(e.off?'  ·  night off tonight':'  ·  shift at 22:00'),'#65f0c8');break
    case 'nightOff':ui.notify(e.asked?'Night off. The weekend crew has the console.':'22:00  ·  Night off. The city is yours.','#ffd170');break

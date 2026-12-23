@@ -59,7 +59,8 @@ export function life(g,W){
  const claimKey=(zid,p)=>zid+':'+p.x+','+p.y
  function propsFor(e,act,z,r){
   const kinds=ACTS[act].props,a=e.spot||e.pos
-  return (z.def.props||[]).filter(p=>kinds.includes(p.kind)&&Math.hypot(p.x+.5-a.x,p.y+.5-a.y)<=r&&!claims.has(claimKey(z.def.id,p)))
+  const mine=g.ent('player')?.sit?.key
+  return (z.def.props||[]).filter(p=>kinds.includes(p.kind)&&Math.hypot(p.x+.5-a.x,p.y+.5-a.y)<=r&&!claims.has(claimKey(z.def.id,p))&&claimKey(z.def.id,p)!==mine)
  }
  function context(e,z){
   const h=hour(),tv=(z.def.props||[]).some(p=>p.kind==='tv')
@@ -112,14 +113,17 @@ export function life(g,W){
   let stand
   if(a.far){
    // watch from a free floor tile a couple of steps in front of the set
-   const spots=[];for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const d=Math.hypot(dx,dy);if(d>=1.5&&d<=3.2&&ok(z,p.x+dx,p.y+dy)&&W.visibleFrom(z.def.id,p.x+dx+.5,p.y+dy+.5,{x:p.x+.5,y:p.y+.5}))spots.push({x:p.x+dx,y:p.y+dy})}
+   const spots=[];for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const d=Math.hypot(dx,dy);if(d>=1.5&&d<=3.2&&ok(z,p.x+dx,p.y+dy)&&W.visibleFrom(z.def.id,p.x+dx+.5,p.y+dy+.5,{z:z.def.id,x:p.x+.5,y:p.y+.5}))spots.push({x:p.x+dx,y:p.y+dy})}
    stand=spots.length&&pick(spots)
   }else{const s=standFor(z,p);stand=s.length&&s.sort((u,v)=>Math.hypot(u.x-e.pos.x,u.y-e.pos.y)-Math.hypot(v.x-e.pos.x,v.y-e.pos.y))[0]}
+  // a bench or sofa is sat on from the front, facing the way it is built (seats.js)
+  const facing=a.seat&&(p.kind==='bench'||p.kind==='sofa')?W.seatFacing(z.def.id,p):null
+  if(facing&&ok(z,p.x+facing.dx,p.y+facing.dy))stand={x:p.x+facing.dx,y:p.y+facing.dy}
   if(!stand)return false
   const claim=claimKey(z.def.id,p);claims.set(claim,id)
   const yaw=Math.atan2(p.y-stand.y,p.x-stand.x)
   // a seat puts the person on the prop, facing out to the floor they came from
-  const next={kind:act,claim,yaw:a.seat?yaw+Math.PI:yaw,at:a.seat?{x:p.x+.5-(p.x-stand.x)*.1,y:p.y+.5-(p.y-stand.y)*.1}:null}
+  const next={kind:act,claim,yaw:facing?Math.atan2(facing.dy,facing.dx):a.seat?yaw+Math.PI:yaw,at:facing?{x:p.x+.5+facing.dx*.08,y:p.y+.5+facing.dy*.08}:a.seat?{x:p.x+.5-(p.x-stand.x)*.1,y:p.y+.5-(p.y-stand.y)*.1}:null}
   if(Math.floor(e.pos.x)===stand.x&&Math.floor(e.pos.y)===stand.y){arrive(e,next);return true}
   return walkTo(id,e,stand.x,stand.y,next)
  }
@@ -300,5 +304,5 @@ export function life(g,W){
   const felt=t||(v>.7?lines('thought',need)[0]:null)
   return [say,felt].filter(Boolean)
  }
- return {doing,ACTS}
+ return {doing,ACTS,taken:(zid,p)=>claims.has(claimKey(zid,p))}
 }

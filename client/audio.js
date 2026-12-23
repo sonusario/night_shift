@@ -71,8 +71,9 @@ const BEDS={
  rain:o=>{const n=noise(),f=filt('bandpass',1750,.48);n.connect(f);f.connect(o)},
  traffic:o=>{const n=noise(),f=filt('lowpass',380);n.connect(f);f.connect(o)},
  // wind in gusts: the level swells and drops on two slow cycles, the pitch rises with each gust
- wind:o=>{const n=noise(),f=filt('bandpass',520,.45),l=A.createOscillator(),lg=gain(220),g2=gain(.45);l.frequency.value=.07;l.connect(lg);lg.connect(f.frequency);l.start()
-  for(const [r,d] of [[.05,.35],[.13,.2]]){const q=A.createOscillator(),qg=gain(d);q.frequency.value=r;q.connect(qg);qg.connect(g2.gain);q.start()}
+ wind:o=>{const n=noise(),f=filt('bandpass',520,.45),l=A.createOscillator(),lg=gain(110),g2=gain(.5);l.frequency.value=.04;l.connect(lg);lg.connect(f.frequency);l.start()
+  // slow, shallow swells that never pull the level near zero (deep, faster ones chopped it up)
+  for(const [r,d] of [[.031,.14],[.067,.07]]){const q=A.createOscillator(),qg=gain(d);q.frequency.value=r;q.connect(qg);qg.connect(g2.gain);q.start()}
   n.connect(f);f.connect(g2);g2.connect(o)},
  hvac:o=>{const n=noise(),f=filt('lowpass',220),h=A.createOscillator(),hg=gain(.04);h.frequency.value=58;h.connect(hg);hg.connect(o);h.start();n.connect(f);f.connect(o)},
  fans:o=>{const n=noise(),f=filt('bandpass',900,1.2),f2=filt('lowpass',1250);n.connect(f2);f2.connect(o);n.connect(f);f.connect(o)},
@@ -396,12 +397,26 @@ export function event(e,ctx={}){
  if(!A||ctx.muted)return
  if(e.type==='entered'&&e.id==='player'&&e.from!=='travel')return sfx.door()
  if(e.type==='answered'&&ctx.exam)return sfx.click()
+ if(e.type==='honk')return horn(e)
  const f=sfx[e.type];if(f)f(e)
+}
+// a car or bus horn from where the vehicle is: two notes a third apart (a bus lower),
+// a short toot first and a longer blast if you stay in the way
+let listener=null
+function horn(e){
+ if(listener&&listener.z&&e.z!==listener.z)return
+ const d=listener?Math.hypot(e.x-listener.x,e.y-listener.y):2,vol=.07/Math.max(1,d/3)
+ const p=A.createStereoPanner?A.createStereoPanner():null,f=filt('lowpass',2400)
+ if(p){p.pan.value=Math.max(-1,Math.min(1,listener?.panOf?listener.panOf(e.x,e.y):0));f.connect(p);p.connect(bus.sfx)}else f.connect(bus.sfx)
+ const base=e.bus?290:415,dur=e.long?.75:.22
+ for(const k of [1,1.26])tone(base*k,dur,{type:'square',vol,to:f,attack:.01})
+ if(!e.long)for(const k of [1,1.26])tone(base*k,.18,{type:'square',vol,to:f,at:.3,attack:.01})
 }
 
 // Called every frame with the current view: ambience, music, footsteps and dialog voices.
 export function frame(view,{dt,moving,settings,activity,panOf=null}){
  if(!A)return
+ listener={x:view.player.pos.x,y:view.player.pos.y,z:view.zone?.id,panOf}
  mix(settings)
  if(settings.mute)return
  const z=view.zone,place=PLACES[placeOf(z)],day=(view.clock%1440)>=390&&(view.clock%1440)<1140

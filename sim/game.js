@@ -291,7 +291,7 @@ export function createGame({packs,save=null,seed=(Math.random()*2**32)>>>0,now=(
    shift:s.shift?{t:s.shift.t,open:N.list().length}:null,
    activity:top()||null,tracker:[...Q.tracker(),...F.tracker()],ride:s.ride||null,rides:Object.entries(reg.rule('vehicles')).filter(([,v])=>s.owned.includes(v.item)).map(([k])=>k),
    parked:Object.entries(reg.rule('vehicles')).filter(([m,v])=>s.owned.includes(v.item)&&s.ride!==m&&!W.carried(m)).map(([mode])=>({mode,...W.vehicleAt(mode)})).filter(p=>p.z===z),
-   home:g.home(),owned:s.owned,tv:program(),cal:g.calendar(),weather:g.weather.now(),events:EV.today(),mesh:MS.view(),nearest:W.nearest(z,p.pos.x,p.pos.y),ending:s.flags.ending||null,access:need=>W.access(need)}
+   home:g.home(),owned:s.owned,tv:program(),cal:g.calendar(),weather:g.weather.now(),seat:g.ent('player').sit?null:W.seatNear()?.kind||null,sitting:!!g.ent('player').sit,events:EV.today(),mesh:MS.view(),nearest:W.nearest(z,p.pos.x,p.pos.y),ending:s.flags.ending||null,access:need=>W.access(need)}
  }
  // citizens and waiting people are rebuilt from the seed and clock, so they are not saved
  g.save=()=>{const e={};for(const id in s.e)if(!/^(cit|fx|veh|car|ev):/.test(id)){const o=s.e[id];if(o.act||o.say||o.yaw!=null){const {act,say,think,yaw,...rest}=o;e[id]=rest}else e[id]=o}return JSON.stringify({...s,e})}

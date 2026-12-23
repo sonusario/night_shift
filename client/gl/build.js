@@ -14,6 +14,7 @@
 //
 // Walls are 1×1 boxes per tile so the cutaway can decide per tile. Buildings
 // are a few big boxes; their windows are drawn by the facade material.
+import {seatFacing,seatCentre} from '../../sim/seats.js'
 import {PROPS,MAT,car,CARS} from './models.js'
 import {RAY,DOLL,DETAIL,OVER} from './cut.js'
 
@@ -39,7 +40,7 @@ export function palette(z){
 const HEIGHT={flats:6.6,office:7.4,warehouse:3.4,library:4.2,police:4.4,school:4.6,gym:3.8,community:3.6,arena:2.8,cafe:3,grocery:3.2,dealer:3.2,netcafe:3.4,story:5,house:2.2}
 const STORY_H={lantern:6.2,harbor:4.4,copperline:4.8,brightwater:4.6,paperkite:5.4,ridgeway:5,testing:3.8}
 export const heightOf=b=>b.kind==='story'?STORY_H[b.id]||5:b.id==='flat-home'?6.6:HEIGHT[b.kind]||4
-const GROUND={'=':K.road,'_':K.bridge,'+':K.pave,',':K.grass,'.':K.park,':':K.lot,'v':K.drive,'w':K.water,'D':K.mat,'G':K.drive,'b':K.bay,'k':K.wood,'r':K.drive}
+const GROUND={'=':K.road,'_':K.bridge,'+':K.pave,',':K.grass,'.':K.park,':':K.lot,'v':K.drive,'w':K.water,'D':K.mat,'G':K.drive,'b':K.bay,'k':K.wood,'r':K.drive,'y':K.lot}
 
 // Floors stack by id: 'b12' is floor 1, 'b12-3' floor 3, 'lantern-2' is above 'lantern'.
 export const levelOf=id=>{const m=/-(\d+)$/.exec(id||'');return m?+m[1]:1}
@@ -131,6 +132,7 @@ export function buildZone(z,{season=null,snowy=false,soldHouse=false,homePlace=n
  }
  const road=c=>c==='='
  // zebra crossings ([x,y,along]: along 1 = people cross along x) and worn corner paths
+ const stallAt=new Map((z.stalls||[]).map(q=>[q.y*w+q.x,q]))
  const crossAt=new Map((z.cross||[]).map(([x,y,a])=>[y*w+x,a])),worn=new Set((z.desire||[]).map(([x,y])=>y*w+x))
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   let ch=at(x,y),kind,flags=0
@@ -140,6 +142,8 @@ export function buildZone(z,{season=null,snowy=false,soldHouse=false,homePlace=n
    kind=GROUND[ch]??(inBlock[y*w+x]?K.pave:K.grass)
    if(crossAt.has(y*w+x)){kind=K.cross;if(crossAt.get(y*w+x))flags|=32}
    else if(worn.has(y*w+x))kind=K.worn
+   // car-park stalls: 32 = nose north (row before the aisle above), 64 = nose south
+   if(kind===K.lot&&stallAt.has(y*w+x))flags|=stallAt.get(y*w+x).yaw<0?32:64
   }else kind=ch==='S'||ch==='U'?(stairGoesUp(z,x,y)?K.up:K.down):ch==='H'?K.home:ch==='L'?K.lock:'DE'.includes(ch)?K.mat:ch===','?K.court:pal.floor
   if(out&&kind===K.road){
    // centre line: the edge between the two lanes of a two-tile road
@@ -230,21 +234,30 @@ export function buildZone(z,{season=null,snowy=false,soldHouse=false,homePlace=n
   for(const p of z.portals||[]){const ch=at(p.x,p.y);if('DE'.includes(ch))lights.push({x:p.x+.5,y:1.9,z:p.y+.5,rgb:[.5,1,.85],r:2.2})}
  }
  // ---- props ---------------------------------------------------------------------
- // seats turn their back to the wall they stand against (bench models face north, sofas south)
- const wallAt=(x,y)=>{const c=at(x,y);return c==null||solid.has(c)}
- const seatBack=p=>{
-  if(out||p.kind!=='bench'&&p.kind!=='sofa')return 0
-  const yaw=wallAt(p.x,p.y+1)?0:wallAt(p.x,p.y-1)?Math.PI:wallAt(p.x-1,p.y)?Math.PI/2:wallAt(p.x+1,p.y)?-Math.PI/2:null
-  return yaw==null?0:(yaw+(p.kind==='sofa'?Math.PI:0))%(2*Math.PI)
+ // seats face the way sim/seats.js says (back to a wall, rows facing the room or
+ // park); bench models face north, sofas south
+ const isSolid=c=>c==null||solid.has(c)
+ const seatYaw=p=>{
+  if(p.kind!=='bench'&&p.kind!=='sofa')return 0
+  const f=seatFacing(z.map,isSolid,z.props||[],p,seatCentre(z,isSolid,p))
+  return p.kind==='sofa'?Math.atan2(-f.dx,f.dy):Math.atan2(f.dx,-f.dy)
+ }
+ // fences run along x; a run going north–south turns a quarter, a corner gets both
+ const fenceAt=new Set((z.props||[]).filter(p=>p.kind==='parkfence'||p.kind==='fence'||p.kind==='meshfence').map(p=>p.kind+p.x+','+p.y))
+ const fenceTurns=p=>{
+  if(p.kind!=='parkfence'&&p.kind!=='fence'&&p.kind!=='meshfence')return null
+  const f=(x,y)=>fenceAt.has(p.kind+x+','+y),ex=f(p.x-1,p.y)||f(p.x+1,p.y),ey=f(p.x,p.y-1)||f(p.x,p.y+1)
+  return ey&&ex?[0,Math.PI/2]:ey?[Math.PI/2]:null
  }
  for(const p of z.props||[]){
   const room=roomOf(p.x,p.y)
   if(!out&&['console','screen'].includes(p.kind))lights.push({x:p.x+.5,y:1.1,z:p.y+.85,rgb:p.kind==='console'?[.15,1,.8]:[.2,.63,1],r:2.1,room})
-  if(p.kind==='car'){model(car(p.color),p.x+.5,p.y+.5,{yaw:Math.PI/2,cx:0,cz:0,room,kind:'car'});continue}
+  if(p.kind==='car'){model(car(p.color),p.x+.5,p.y+.5+(p.oy||0),{yaw:p.yaw??Math.PI/2,cx:0,cz:0,room,kind:'car'});continue}
   const parts=PROPS[!out&&p.kind==='lamp'?'floorlamp':p.kind]||PROPS.crate
   const tall=Math.max(...parts.map(q=>q[4]))>1
   // seats put their back to the wall beside them, so people sit facing the room
-  if(seatBack(p)){model(parts,p.x,p.y,{room,kind:p.kind,yaw:seatBack(p)});continue}
+  const sy=seatYaw(p);if(sy){model(parts,p.x,p.y,{room,kind:p.kind,yaw:sy});continue}
+  const ft=fenceTurns(p);if(ft){for(const yaw of ft)model(parts,p.x,p.y,{room,kind:p.kind,yaw});continue}
   model(snowy&&p.kind==='tree'?[...parts,[.1,2,.1,.9,2.12,.9,'#f4f8ff'],[.2,1.45,.2,.8,1.5,.8,'#f4f8ff']]:season==='spring'&&p.kind==='tree'?[...parts,[.32,2.35,.32,.68,2.45,.68,'#f5a3c7']]:parts,p.x,p.y,{room,mode:tall?RAY:0,kind:p.kind})
  }
  for(const d of z.decor||[]){
