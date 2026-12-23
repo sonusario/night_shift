@@ -1,7 +1,7 @@
 // Per-frame dynamic scene: people, vehicles, devices, locks and room covers as
 // instanced boxes, plus ground decals (shadows, the objective ring, path dots).
 // Pure: takes the sim view and returns typed arrays, so Node can test it.
-import {PROPS,DEVICES,person,car,bus,bike,CARS} from './models.js'
+import {PROPS,DEVICES,person,car,bus,bike,rowboat,CARS} from './models.js'
 import {DOOR,WALL,heightOf} from './build.js'
 import {DOLL,STUB} from './cut.js'
 
@@ -42,7 +42,7 @@ export const hashId=s=>{let h=2166136261;for(const ch of String(s)){h^=ch.charCo
 // opts: cutter(fp,H,mode) → dollhouse cut; fade(key, boxes) → alpha for a dynamic
 // occluder (fade.js); stride: the player's distance walked, which drives legs and
 // pedals (so they stop when the player stops); birds: [{x,y,z,dx,dz,wing}].
-export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,focus=null,dark=false,skip=null,cutter=null,fade=null,stride=null,birds=null}={}){
+export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,focus=null,dark=false,skip=null,cutter=null,fade=null,stride=null,birds=null,critters=null}={}){
  const inst=[],decals=[],lights=[],z=v.zone,p=v.player.pos,out=!!z.outdoor
  const fx=focus?.x??p.x,fz=focus?.z??p.y
  const near=(x,y,m=0)=>Math.abs(x-fx)<cull+m&&Math.abs(y-fz)<cull+m
@@ -70,7 +70,39 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
   }
  }
  const shadow=(x,y,r,a=.34)=>decals.push(x,y,r,0,0,0,0,a)
+ // a pale ring on the water round something moving through it
+ const splash=(x,y,r)=>decals.push(x,y,r,1,.85,.93,1,.3)
  const place=(x,y,yaw,lift=0)=>mul(T(x,lift,y),Ry(yaw))
+ // rowing: a seated person facing the stern pulling two oars (phase ph, amount amp);
+ // `own` draws a whole rowing boat under them
+ function rower(x,y,yaw,ph,amp,look,color,own){
+  if(own){emit(rowboat(color),place(x,y,yaw));if(amp>.05)splash(x,y,.7)}
+  const pull=Math.sin(ph)*amp,dip=Math.cos(ph)>0?-.02:.08
+  emit(person(look),place(x,y,yaw+Math.PI,-.3),0,0,Infinity,1,{arms:[1.3+pull*.5,1.3+pull*.5],legs:[1.45,1.45],lean:-pull*.22})
+  for(const sd of [-1,1]){
+   const M=mul(place(x,y,yaw,.22),mul(T(0,0,sd*.27),Ry(sd*pull*.55)))
+   emit([[-.025,dip-.02,Math.min(0,sd*1.05),.025,.03,Math.max(0,sd*1.05),'#d8c6ad'],[-.07,dip-.04,sd>0?.82:-1.05,.07,dip,sd>0?1.05:-.82,'#e8eef6']],M)
+  }
+ }
+ // the club's eight: a long white shell, eight rowers and a cox in the stern
+ function eight(x,y,yaw,ph,amp,sh){
+  const base=place(x,y,yaw),c=sh.color||'#e8eef6'
+  // whatever part of the boat is under a bridge is hidden by it
+  const under=f=>z.map?.[Math.floor(y+Math.sin(yaw)*f)]?.[Math.floor(x+Math.cos(yaw)*f)]==='_'
+  for(let k=0;k<8;k++){const a=-3.4+k*.85,b=a+.85;if(under((a+b)/2))continue
+   emit([[Math.max(a,-3.1),-.04,-.2,Math.min(b,3.1),.14,.2,c],[Math.max(a,-3.4),0,-.08,Math.min(b,3.4),.1,.08,c],[Math.max(a,-2.95),.06,-.06,Math.min(b,2.95),.15,.06,'#c25b3c']].filter(q=>q[0]<q[3]),base)}
+  if(amp>.05){if(!under(2.8))splash(x+Math.cos(yaw)*2.8,y+Math.sin(yaw)*2.8,.5);if(!under(-2.6))splash(x-Math.cos(yaw)*2.6,y-Math.sin(yaw)*2.6,.9)}
+  const kit=['#9fc5ff','#9fc5ff','#9fc5ff','#9fc5ff']
+  for(let i=0;i<(sh.seats||8);i++){
+   const f=2.3-i*.62,sd=i%2?1:-1,pull=Math.sin(ph)*amp,dip=Math.cos(ph)>0?-.02:.08
+   if(under(f))continue
+   const px=x+Math.cos(yaw)*f,py=y+Math.sin(yaw)*f
+   emit(person('p:'+['#5e3424','#c98a5c','#8d5a3b','#f1c27d'][i%4]+',#211f2e,'+kit[i%4]),place(px,py,yaw+Math.PI,-.33),0,0,Infinity,1,{arms:[1.2+pull*.5,1.2+pull*.5],legs:[1.45,1.45],lean:-pull*.25})
+   const M=mul(place(px,py,yaw,.18),mul(T(0,0,sd*.2),Ry(sd*pull*.5)))
+   emit([[-.02,dip-.02,Math.min(0,sd*1.3),.02,.03,Math.max(0,sd*1.3),'#d8c6ad'],[-.08,dip-.04,sd>0?1.05:-1.35,.08,dip,sd>0?1.35:-1.05,'#ffd170']],M)
+  }
+  if(!under(-2.7))emit(person('p:#f1c27d,#211f2e,#ff9184'),place(x-Math.cos(yaw)*2.7,y-Math.sin(yaw)*2.7,yaw,-.33),0,0,Infinity,1,{arms:[.4,.4],legs:[1.45,1.45]})
+ }
  // devices and bus stops placed as props at their tiles. Cameras and badge readers
  // hang on the wall beside their tile, turned toward what they watch (`aim`).
  const defs=new Map((z.ents||[]).map(d=>['use:'+d.id,d]))
@@ -142,12 +174,18 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
  }
  // people
  for(const e of v.ents){
+  // on the river: the club's eight, and swimmers in a race
+  if(e.shell){if(!near(e.pos.x,e.pos.y))continue;eight(e.pos.x,e.pos.y,e.yaw||0,time*2.6,e.rowing?1:0,e.shell);continue}
+  if(e.swim){if(!near(e.pos.x,e.pos.y)||z.map?.[Math.floor(e.pos.y)]?.[Math.floor(e.pos.x)]==='_')continue;const ph=time*5+hashId(e.id)*6.28,yw=e.path?.length?Math.atan2(e.path[0][1]-e.pos.y,e.path[0][0]-e.pos.x):0
+   emit(person(e.look,e.role),mul(place(e.pos.x,e.pos.y,yw,-.12),Rz(-Math.PI/2+.12)),0,0,Infinity,1,{arms:[2.6+Math.sin(ph)*1.6,2.6-Math.sin(ph)*1.6],legs:[Math.sin(ph*2)*.25,-Math.sin(ph*2)*.25]})
+   splash(e.pos.x,e.pos.y,.3);continue}
   const isPerson=(!e.use&&!e.veh&&!e.parked||e.npc||e.cit||e.temp)&&!e.driving
   if(!isPerson||skip===e.id)continue
   const x=e.pos.x,y=e.pos.y
   if(hidden(Math.floor(x),Math.floor(y))||!near(x,y))continue
   const me=e.id==='player',walking=me?moving:!!(e.path&&e.path.length)
   const riding=me&&out?v.ride:null
+  if(riding==='boat'){const amp=Math.min(1,Math.max(0,+moving||0));rower(x,y,face,stride!=null?stride*1.8:time*2.6,amp,e.npc||e.look,'#c25b3c',true);continue}
   if(riding==='car'){headlights(x,y,face,.62);emit(car(2,dark),place(x,y,face));shadow(x,y,.75,.32);continue}
   let yaw=me?face:e.path?.length?Math.atan2(e.path[0][1]-y,e.path[0][0]-x):e.yaw??((e.face??2)*Math.PI/4)
   // what they are doing (sim/life.js): a pose, sometimes a seat on a prop
@@ -199,18 +237,36 @@ export function frameScene(v,{time=0,moving=false,face=0,target=null,cull=34,foc
    place(x,z,Math.atan2(dz,dx),y))
   shadow(x,z,.17,.17)
  }
- if(out&&v.rain){
-  const drop=[[0,0,0,.028,.21,.028,'#91bad8',{e:.6}]]
-  for(let i=Math.floor((fx-cull)/3);i<=(fx+cull)/3;i++)for(let j=Math.floor((fz-cull)/3);j<=(fz+cull)/3;j++){
+ // park animals (critters.js)
+ if(out&&critters)for(const c of critters){
+  if(!near(c.x,c.z))continue
+  emit(CRITTER[c.kind],place(c.x,c.z,c.yaw,c.lift))
+  if(c.kind!=='duck')shadow(c.x,c.z,.12,.2)
+ }
+ // rain, or snowfall: one particle per cell of a grid that gets finer as it comes down harder
+ const fallKind=out&&(v.snowfall?'snow':v.rain?'rain':null)
+ if(fallKind){
+  const amount=Math.max(.15,Math.min(1,fallKind==='snow'?v.snowfall:v.rain)),snowy=fallKind==='snow'
+  const cell=snowy?3.2-1.6*amount:3.4-1.4*amount
+  const drop=snowy?[[0,0,0,.09,.09,.09,'#ffffff',{e:1}]]:[[0,0,0,.028,.21,.028,'#91bad8',{e:.6}]]
+  for(let i=Math.floor((fx-cull)/cell);i<=(fx+cull)/cell;i++)for(let j=Math.floor((fz-cull)/cell);j<=(fz+cull)/cell;j++){
    const seed=Math.imul(i,73856093)^Math.imul(j,19349663)
-   const fall=time*1.9+(seed&255)/256,u=fall-Math.floor(fall)
-   const x=i*3+((seed>>>8)&255)/85-u,z=j*3+((seed>>>16)&255)/85
+   const fall=time*(snowy?.22:1.9)+(seed&255)/256,u=fall-Math.floor(fall)
+   // snow drifts sideways and wobbles as it falls; rain slants with the wind
+   const sway=snowy?Math.sin(time*1.3+(seed&63))*.35:-u
+   const x=i*cell+((seed>>>8)&255)/255*cell+sway,z=j*cell+((seed>>>16)&255)/255*cell+(snowy?Math.cos(time*.9+(seed&31))*.2:0)
    emit(drop,T(x,6*(1-u),z))
   }
  }
  return {lights,inst:new Float32Array(inst),count:inst.length/INST,decals:new Float32Array(decals),decalCount:decals.length/8,closed}
 }
 export {CARS}
+// small animals, facing +x
+const CRITTER={
+ duck:[[-.16,0,-.09,.15,.12,.09,'#8a6b4a'],[-.2,.06,-.05,-.14,.13,.05,'#6b5238'],[.07,.1,-.05,.17,.22,.05,'#2f6b3f'],[.17,.14,-.025,.24,.17,.025,'#f2b03c']],
+ squirrel:[[-.1,0,-.05,.08,.1,.05,'#8a5a3b'],[.05,.06,-.04,.13,.14,.04,'#8a5a3b'],[-.19,.04,-.04,-.1,.24,.04,'#a0714e'],[.11,.1,-.02,.14,.12,.02,'#2a1d14']],
+ rabbit:[[-.1,0,-.06,.1,.12,.06,'#c8b49a'],[.07,.07,-.045,.16,.16,.045,'#c8b49a'],[.08,.16,-.04,.11,.28,-.015,'#d8c6ad'],[.08,.16,.015,.11,.28,.04,'#d8c6ad'],[-.14,.05,-.03,-.09,.1,.03,'#f4f1ea']]
+}
 // Activity poses: extra limb swing (arms/legs [left,right], + is forward and up),
 // a body lean (+ forward), lift off the floor, a turn of the whole body, a shift forward.
 const S=Math.sin

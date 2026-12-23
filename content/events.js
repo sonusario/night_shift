@@ -60,6 +60,13 @@ export const events=[
    done:'Your table wins round three. The barista gives you a free coffee voucher.'}},
  {id:'fitness',name:'Free gym taster',venue:['gym'],hours:[7,10],days:[0,2,4],pull:.4,draw:{exercise:1},props:['banner'],
   host:{name:'Trainer Bo',role:'Trainer',look:'p:#a96844,#211f2e,#7b3f52',lines:['First session’s free. Lockers by the door.','Don’t leave your phone on the bench. People film everything in here.']}},
+ {id:'swim',name:'River swim',venue:['river'],hours:[13,17],days:[5,6,2],pull:.55,draw:{exercise:1,community:.7},props:['banner','stall','table'],
+  // warm: only on when it is at least this warm (°C) at the start, and never in winter
+  warm:20,race:[1,-1.5],swim:{swimmers:10},
+  host:{name:'Marta Quill',role:'Race marshal',look:'p:#c98a5c,#211f2e,#ff9184',lines:['Down to the orange buoy and back. Stay out of the rowing lane.','Hats on, chips on ankles. Results go up on the board after.']},
+  sec:{name:'Results laptop',look:'pc',cards:['Classification: sensitive','Data state: in use','Obfuscation: data masking','Least privilege'],reward:{money:20,rep:1},
+   lines:['The timing laptop sits open on the table, nobody at it. The screen shows every entrant’s phone number, birthday and emergency contact.','Spectators keep stopping to read it.'],
+   done:'The marshal locks the laptop and switches the board to show names and times only.'}},
  {id:'block',name:'Block party',venue:['flats'],hours:[15,20],days:[5,6],pull:.5,draw:{community:1,food:.7},props:['table','banner','speaker'],
   host:{name:'Wren Price',role:'Residents’ committee',look:'p:#e0a274,#211f2e,#9860ae',lines:['Food’s on the ground floor, music upstairs.','Someone’s been trying door handles on floor two. Lock up if you leave.']},
   sec:{name:'Propped door',look:'reader',cards:['Access badge','Physical security','Security guard'],reward:{money:10,rep:1},

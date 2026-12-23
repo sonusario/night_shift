@@ -6,18 +6,28 @@ import {buildZone,WALL,heightOf,walkableFn,stairGoesUp} from './build.js'
 import {cutBox} from './cut.js'
 import {createFader} from './fade.js'
 import {createFlock} from './birds.js'
+import {createCritters} from './critters.js'
 import {frameScene} from './scene.js'
 
 const meshes=new Map(),zoneIds=new WeakMap()
 let nextZone=0
 export function meshFor(z,opts){
  if(!zoneIds.has(z))zoneIds.set(z,++nextZone)
- const key=[zoneIds.get(z),z.id,opts.season||'',opts.soldHouse?1:0,opts.homePlace||''].join('|')
+ const key=[zoneIds.get(z),z.id,opts.season||'',opts.snowy?1:0,opts.soldHouse?1:0,opts.homePlace||''].join('|')
  let m=meshes.get(key)
  if(!m){m=buildZone(z,opts);m.key=key;meshes.set(key,m);while(meshes.size>6)meshes.delete(meshes.keys().next().value)}
  return m
 }
-const faders=new WeakMap(),flocks=new WeakMap()
+const faders=new WeakMap(),flocks=new WeakMap(),herds=new WeakMap()
+// Where birds land: park grass, roof edges (the front row of each roof) and the
+// pavement outside cafés and eateries.
+function perchesOf(z){
+ const out=[]
+ for(const r of z.parks||[])for(let i=0;i<4;i++){const x=r.x+1+((i*7+3)%Math.max(1,r.w-2)),y=r.y+1+((i*5+2)%Math.max(1,r.h-2));if(z.map[y]?.[x]==='.')out.push({x:x+.5,z:y+.5})}
+ for(const b of z.blocks||[])if(b.w>=3&&b.kind!=='house')out.push({x:b.x+b.w/2,z:b.y+.5,roof:true,len:b.w-1})
+ for(const pt of z.portals||[]){const b=(z.blocks||[]).find(q=>q.id===pt.to);if(b&&['cafe','grocery','netcafe'].includes(b.kind))out.push({x:pt.x+.5,z:pt.y+2.5})}
+ return out
+}
 export const faderFor=m=>{let f=faders.get(m);if(!f){f=createFader(m);faders.set(m,f)}return f}
 const smooth=(a,b,t)=>a+(b-a)*Math.min(1,Math.max(0,t))
 const step=(e0,e1,x)=>{const t=Math.min(1,Math.max(0,(x-e0)/(e1-e0)));return t*t*(3-2*t)}
@@ -31,7 +41,7 @@ export function environment(clock,indoor){
 // Footprints: per zone, a ring of [x, y, time] dropped left and right of each
 // walker's line every half tile on snow (grass and parks), drawn as fading decals.
 const prints=new Map(),PRINT_LIFE=100,SNOW=new Set([',','.'])
-export function stepPrints(z,v,time,focus,cull){
+export function stepPrints(z,v,time,focus,cull,dark=0){
  const out=[]
  let st=prints.get(z.id);if(!st){st={list:[],last:new Map()};prints.set(z.id,st)}
  const ground=(x,y)=>z.map[Math.floor(y)]?.[Math.floor(x)]
@@ -55,7 +65,8 @@ export function stepPrints(z,v,time,focus,cull){
   if(Math.abs(x-focus.x)>cull||Math.abs(y-focus.z)>cull)continue
   // pressed snow: a crisp blue-grey dot that fades as fresh snow fills it
   const a=.6*Math.min(1,1-(time-t)/PRINT_LIFE)
-  out.push(x,y,bike?.06:.085,2,.55,.62,.74,a)
+  // decals are not lit, so the print darkens with the evening like the snow round it
+  const k=1-.78*dark;out.push(x,y,bike?.06:.085,2,.55*k,.62*k,.74*k,a)
  }
  return out
 }
@@ -88,7 +99,10 @@ export function worldView(ui,c,W,H,time,{renderer=null,glCanvas=null}={}){
  const focus=settled?snapFocus(cam.focus,cam.yaw,ppt,scale):cam.focus
  const screen=rig({yaw:cam.yaw,focus,ppt,W,H,cx,cy})
  const season=v.season||null,home=v.home?.place
- const mesh=meshFor(z,{season,soldHouse:v.owned?.includes('house'),homePlace:home})
+ // snow on roofs and trees comes with the weather (hysteresis so it doesn't flicker)
+ const snow=v.weather?.snow??(season==='winter'?.8:0)
+ cam.snowy=cam.snowy?snow>.25:snow>.4
+ const mesh=meshFor(z,{season,snowy:cam.snowy,soldHouse:v.owned?.includes('house'),homePlace:home})
  const env=environment(v.clock,!z.outdoor)
  const walk=z.outdoor?null:walkableFn(mesh)
  const cutter=(fp,H,mode)=>cutBox(fp,H,mode,{x:p.x,z:p.y},screen.fh,screen.r,walk)
@@ -104,11 +118,14 @@ export function worldView(ui,c,W,H,time,{renderer=null,glCanvas=null}={}){
  fader.update({x:p.x,z:p.y},screen,dt,{walk,closed:cam.closed||0})
  // birds: a flock that steers round buildings (outdoors, by day)
  let birds=null
- if(z.outdoor&&env.dark<.5){let fl=flocks.get(mesh);if(!fl){fl=createFlock(mesh,hashSeed(z.id));flocks.set(mesh,fl)}birds=fl.step(dt,focus,{x:p.x,z:p.y})}
- const sc=frameScene(v,{cutter,fade:fader.dyn,stride:cam.stride||0,birds,time,moving:cam.amp,face:ui.faceYaw??0,target:ui.target3d,focus,skip:ui.debugHide,cull:Math.max(W,H)/ppt*.9+6,dark:env.dark>.5})
+ if(z.outdoor&&env.dark<.5){let fl=flocks.get(mesh);if(!fl){fl=createFlock(mesh,hashSeed(z.id),perchesOf(z));flocks.set(mesh,fl)}birds=fl.step(dt,focus,{x:p.x,z:p.y});ui.flock=fl}
+ else ui.flock=null
+ let critters=null
+ if(z.outdoor&&(z.parks||[]).length){let cr=herds.get(mesh);if(!cr){cr=createCritters(z,hashSeed(z.id+'animals'));herds.set(mesh,cr)}critters=cr.step(Math.min(.1,dt),{x:p.x,z:p.y})}
+ const sc=frameScene(v,{cutter,fade:fader.dyn,stride:cam.stride||0,birds,time,moving:cam.amp,face:ui.faceYaw??0,target:ui.target3d,focus,skip:ui.debugHide,cull:Math.max(W,H)/ppt*.9+6,dark:env.dark>.5,critters})
  cam.closed=sc.closed
  // footprints in the snow: everyone on foot leaves a trail that fills in over a minute or two
- if(season==='winter'&&z.outdoor){const extra=stepPrints(z,v,time,focus,Math.max(W,H)/ppt*.9+6);if(extra.length){const d=new Float32Array(sc.decals.length+extra.length);d.set(extra);d.set(sc.decals,extra.length);sc.decals=d;sc.decalCount=d.length/8}}
+ if(snow>.3&&z.outdoor){const extra=stepPrints(z,v,time,focus,Math.max(W,H)/ppt*.9+6,env.dark);if(extra.length){const d=new Float32Array(sc.decals.length+extra.length);d.set(extra);d.set(sc.decals,extra.length);sc.decals=d;sc.decalCount=d.length/8}}
  cam.closed=sc.closed
  // draw
  let drew=false
@@ -117,7 +134,7 @@ export function worldView(ui,c,W,H,time,{renderer=null,glCanvas=null}={}){
   const rcam=rig({yaw:cam.yaw,focus,ppt:ppt*scale,W:rw,H:rh,cx:cx*scale,cy:cy*scale})
   const lights=pickLights(mesh.lights.concat(sc.lights),focus,env,sc.closed)
   drew=renderer.draw({mesh,cam:rcam,w:rw,h:rh,env,lights,inst:{data:sc.inst,count:sc.count},decals:{data:sc.decals,count:sc.decalCount},
-   player:{x:p.x,z:p.y},closed:sc.closed,time,indoor:!z.outdoor,clear:env.clear,outline:.32/420,fade:fader,ghosts:fader.ghosts()})
+   player:{x:p.x,z:p.y},closed:sc.closed,time,indoor:!z.outdoor,snow,clear:env.clear,outline:.32/420,fade:fader,ghosts:fader.ghosts()})
   if(drew){c.imageSmoothingEnabled=false;c.drawImage(glCanvas,0,0,W,H)}
  }
  if(!drew){c.fillStyle='#0c1323';c.fillRect(0,0,W,H)}

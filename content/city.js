@@ -143,6 +143,16 @@ function generate(seed){
   sites[id]=take(list[Math.min(list.length-1,Math.floor(q*(list.length-1)))])
  }
  const buildings=[],city={props:[],decor:[],blocks:[],portals:[],locks:[],ents:[]},drives=[]
+ // the river ends in open ground north and south: a jetty with the rowing boats on the
+ // west bank and a slipway on the east bank at each end ('k' plank, 'r' ramp)
+ const rx0=vx[river]+2,rx1=vx[river+1]-3,docks=[]
+ for(const [y,end] of [[3,'north'],[H-4,'south']]){
+  m[y][rx0]=m[y][rx0+1]='k';m[y+(end==='north'?1:-1)][rx0]='k'
+  m[y][rx1]=m[y+1][rx1]='r'
+  docks.push({end,x:rx0+1,y,water:{x:rx0+2,y}})
+ }
+ city.river={x0:rx0,x1:rx1,y0:1,y1:H-2,docks}
+ for(const d of docks)city.ents.push({id:'boats-'+d.end,kind:'boat',x:d.x,y:d.y,name:'Rowing boats',look:'boats'})
  // a footprint of solid tiles with its front door on the bottom (or top) wall
  const foot=(x,y,w,h,b,o={})=>{
   for(let j=0;j<h;j++)for(let i=0;i<w;i++)m[y+j][x+i]='#'
@@ -214,11 +224,28 @@ function generate(seed){
    buildings.push({id,kind:'house',name,addr,door,floors:1,block:bl,garage:{x:gx+1,y:door.y,dy:door.dy}})
   }
  }
+ // A park: grass paths, trees and benches, an open rail fence round it with gates in
+ // the middle of every side and at the ends of long sides, and in the bigger ones a pond.
  function park(l){
   for(let y=l.y;y<l.y+l.h;y++)for(let x=l.x;x<l.x+l.w;x++)if(m[y][x]===',')m[y][x]='.'
-  for(let y=l.y+1;y<l.y+l.h-1;y+=3)for(let x=l.x+1+(y%2);x<l.x+l.w-1;x+=4)if(r()<.7){m[y][x]='#';city.props.push({kind:r()<.85?'tree':'bench',x,y,ground:'.'})}
-  city.parks=(city.parks||[]).concat([{x:l.x,y:l.y,w:l.w,h:l.h}])
+  const pk={x:l.x,y:l.y,w:l.w,h:l.h}
+  if(l.w>=10&&l.h>=8&&r()<.55){
+   const cx=l.x+l.w/2,cy=l.y+l.h/2,rx=(l.w-4)/2*.72,ry=(l.h-4)/2*.72
+   for(let y=l.y+2;y<l.y+l.h-2;y++)for(let x=l.x+2;x<l.x+l.w-2;x++)if(((x+.5-cx)/rx)**2+((y+.5-cy)/ry)**2<=1)m[y][x]='w'
+   pk.pond={x:cx,y:cy,rx,ry}
+  }
+  for(let y=l.y+1;y<l.y+l.h-1;y+=3)for(let x=l.x+1+(y%2);x<l.x+l.w-1;x+=4)if(m[y][x]==='.'&&!nearWater(x,y)&&r()<.7){m[y][x]='#';city.props.push({kind:r()<.85?'tree':'bench',x,y,ground:'.'})}
+  // the fence: every edge tile, except two-tile gates mid-side (and near the ends of long sides)
+  const gate=(i,n)=>i===Math.floor(n/2)||i===Math.floor(n/2)-1||n>=16&&(i===4||i===n-5)
+  // only the sides that face the street are fenced; a side against the next lot stays
+  // open so the way round the neighbouring building is never cut off
+  const street=(x,y,dx,dy)=>[1,2,3].some(k=>'+='.includes(m[y+dy*k]?.[x+dx*k]))
+  const edge=(x,y,dx,dy)=>{if(m[y][x]==='.'&&street(x,y,dx,dy)){m[y][x]='#';city.props.push({kind:'parkfence',x,y,ground:'.'})}}
+  for(let i=1;i<l.w-1;i++){if(!gate(i,l.w)){edge(l.x+i,l.y,0,-1);edge(l.x+i,l.y+l.h-1,0,1)}}
+  for(let j=1;j<l.h-1;j++){if(!gate(j,l.h)){edge(l.x,l.y+j,-1,0);edge(l.x+l.w-1,l.y+j,1,0)}}
+  city.parks=(city.parks||[]).concat([pk])
  }
+ function nearWater(x,y){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(m[y+dy]?.[x+dx]==='w')return true}
  // A car park: parked cars in every third row, aisles between, joined to the road by a driveway.
  function parking(x0,y0,x1,y1,keep=-9){
   const tiles=[]
@@ -552,7 +579,7 @@ function generate(seed){
  const drift=origins.find(o=>o.id==='drift')
  const all=[...story,...zones]
  const built=Object.fromEntries(all.map(f=>[f.id,build(f)]))
- const cityZone={id:'city',name:'Lantern City',map:m.map(r=>r.join('')),outdoor:true,portals:[],props:city.props,blocks:city.blocks,locks:city.locks,solid:'#wG',ents:city.ents,parks:city.parks||[],decor:city.decor,lots:city.lots||[],cross,desire}
+ const cityZone={id:'city',name:'Lantern City',map:m.map(r=>r.join('')),outdoor:true,portals:[],props:city.props,blocks:city.blocks,locks:city.locks,solid:'#wG',ents:city.ents,parks:city.parks||[],river:city.river,decor:city.decor,lots:city.lots||[],cross,desire}
  out.push(cityZone)
  const doorOf=id=>buildings.find(b=>b.id===id)?.door
  const homeFloor=buildings.find(b=>b.id==='flat-home').homeFloor

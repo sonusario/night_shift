@@ -3,6 +3,7 @@ import {visibility} from './audio.js'
 import {controller} from './controller.js'
 import {unlock} from './system.js'
 import {createRenderer} from './gl/renderer.js'
+import {liveWeather} from './liveweather.js'
 
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false})
 const glCanvas=document.createElement('canvas')
@@ -10,6 +11,7 @@ let renderer=null
 try{renderer=createRenderer(glCanvas)}catch(e){console.error(e)}
 const ui=controller({getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},matchMedia('(pointer:coarse)').matches)
 ui.gl={renderer,glCanvas}
+ui.liveWx=liveWeather(ui)
 // ?dev exposes the client for tools/shots.mjs (screenshots and pixel probes)
 if(new URLSearchParams(location.search).has('dev')){window.ui=ui;window.drawNow=t=>{ui.frame(ctx,width,height,t,0);return {width,height,ratio:canvas.width/width}}}
 if(!renderer)ui.notify('3D view unavailable: this browser has no WebGL2')

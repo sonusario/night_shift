@@ -114,8 +114,8 @@ export function display(ui,c,W,H,time){
    text(call.title,17,y-20,white,14,'left',w-18,true)
    hit('phone',6,y-52,w,45,()=>ui.phone(call.id))
   }
-  if(v.zone.outdoor&&v.rides.length){
-   const label=(ui.touch?'':'B · ')+(v.ride?(g.world.carried(v.ride)?'FOLD':'PARK'):ui.mount?'CANCEL':v.rides.length>1?'RIDES':'BIKE')
+  if(v.zone.outdoor&&(v.rides.length||v.ride)){
+   const label=(ui.touch?'':'B · ')+(v.ride?(v.ride==='boat'?'ASHORE':g.world.carried(v.ride)?'FOLD':'PARK'):ui.mount?'CANCEL':v.rides.length>1?'RIDES':'BIKE')
    button('ride',label,W-80,y-52,75,44,()=>ui.ride(),v.ride?gold:slate)
   }
   const nearby=ui.near()
@@ -373,6 +373,9 @@ export function display(ui,c,W,H,time){
   {const modes=['pixel','sharp','chunky'],names={pixel:'crisp pixels',sharp:'full detail',chunky:'big pixels, fastest'},m=ui.autoLow?'chunky':g.s.settings.gfx||'pixel'
    row('gfx','Picture  ·  '+names[m]+(ui.autoLow?' (auto)':''),()=>{ui.autoLow=false;g.s.settings.gfx=modes[(modes.indexOf(m)+1)%3];ui.save()})}
   row('camera','Camera  ·  turn with '+(ui.touch?'the arrows at the right':'Z and C')+'  ·  facing '+['north','north-east','east','south-east','south','south-west','west','north-west'][ui.cam.heading],()=>ui.turn(1))
+  if(ui.liveWx){const on=!!g.s.settings.liveWeather,st=ui.liveWx.status(),wx=v.weather
+   const note={locating:'finding your area',asking:'checking',denied:'no location permission',unavailable:'unavailable, using the city’s own'}[st]
+   row('weather','Weather  ·  '+(on?'live where you are'+(note?' ('+note+')':''):'the city’s own')+(wx?'  ·  '+Math.round(wx.temp)+'°C':'')+'\nLive weather asks your browser for an approximate location and fetches current conditions from Open-Meteo.',()=>{g.s.settings.liveWeather=!on;ui.save()})}
   if(ui.fullscreen)row('fullscreen',(ui.isFullscreen?.()?'Leave full screen':'Full screen')+(ui.touch?'':'  ·  F11'),()=>ui.fullscreen())
   if(g.s.settings.debug)row('debug','Debug  ·  jump anywhere',()=>menu('debug'))
   break
@@ -573,6 +576,8 @@ export function display(ui,c,W,H,time){
   para('For a duty, flag 3 1 4 toggles rows 1 and 4 on duty 3. Submit with submit 3. Type help for all commands. Shift time runs while working. At dawn, read your report.')
   para('The week has two nights off, Saturday and Sunday. On a night off the console offers rest until the next morning instead of a shift.')
   para('Every day the phone lists community events: markets, matches, quiz nights, clean-ups and more. Crowds turn up, and many have a security problem to sort out for money and reputation.')
+  para('The weather changes through the day and with the season. Snow settles when it is cold and melts above freezing. Menu → Weather switches to the weather where you are (off until you turn it on; it asks for your location).')
+  para('The jetties at both ends of the river lend out rowing boats. Use the boats to take one out, and tap ASHORE (B) at a jetty or slipway to get out. The rowing club practises weekday mornings and evenings; on warm summer days there are river swim races.')
   para('Lantern Mesh is the co-op Wi-Fi. Climb a roof hatch to put up a node: answer its question to install it. Every home in range pays each morning. Nodes break now and then; fix them with another question. Better nodes need mastery of their objective.')
   para('Study at desks. Use the laptop for home gear and Procurement for security controls. Speak to your contact to retry a failed step. Exam retries require another shift.')
   break

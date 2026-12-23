@@ -7,7 +7,7 @@
 let A,master,bus={},beds={},spots={},music,last={},noiseBuf
 const now=()=>A.currentTime
 export const defaults={amb:50,mus:50,sfx:75}
-const levels={amb:.55,mus:.46,sfx:.78}
+const levels={amb:.6,mus:.36,sfx:.78}
 function fade(node,value,ramp=.06){
  if(node.target===value)return
  node.target=value
@@ -70,7 +70,10 @@ function bed(id,make){
 const BEDS={
  rain:o=>{const n=noise(),f=filt('bandpass',1750,.48);n.connect(f);f.connect(o)},
  traffic:o=>{const n=noise(),f=filt('lowpass',380);n.connect(f);f.connect(o)},
- wind:o=>{const n=noise(),f=filt('bandpass',600,.4),l=A.createOscillator(),lg=gain(250);l.frequency.value=.08;l.connect(lg);lg.connect(f.frequency);l.start();n.connect(f);f.connect(o)},
+ // wind in gusts: the level swells and drops on two slow cycles, the pitch rises with each gust
+ wind:o=>{const n=noise(),f=filt('bandpass',520,.45),l=A.createOscillator(),lg=gain(220),g2=gain(.45);l.frequency.value=.07;l.connect(lg);lg.connect(f.frequency);l.start()
+  for(const [r,d] of [[.05,.35],[.13,.2]]){const q=A.createOscillator(),qg=gain(d);q.frequency.value=r;q.connect(qg);qg.connect(g2.gain);q.start()}
+  n.connect(f);f.connect(g2);g2.connect(o)},
  hvac:o=>{const n=noise(),f=filt('lowpass',220),h=A.createOscillator(),hg=gain(.04);h.frequency.value=58;h.connect(hg);hg.connect(o);h.start();n.connect(f);f.connect(o)},
  fans:o=>{const n=noise(),f=filt('bandpass',900,1.2),f2=filt('lowpass',1250);n.connect(f2);f2.connect(o);n.connect(f);f.connect(o)},
  murmur:o=>{const n=noise(),f=filt('bandpass',420,2),l=A.createOscillator(),lg=gain(.4),g2=gain(.6);l.frequency.value=.7;l.connect(lg);lg.connect(g2.gain);l.start();n.connect(f);f.connect(g2);g2.connect(o)},
@@ -103,7 +106,7 @@ const BEDS={
 }
 // A vehicle you can hear: an engine tone (none for a bike) plus road noise, panned
 // and muffled like any other source, its pitch bent by its speed toward or away from you.
-const VEHICLE={bus:{f:48,tone:.05,noise:.7,nf:260,level:.6},car:{f:62,tone:.035,noise:.55,nf:340,level:.38},bike:{f:0,tone:0,noise:.5,nf:1900,level:.16}}
+const VEHICLE={bus:{f:48,tone:.08,noise:.8,nf:300,level:1.3},car:{f:62,tone:.06,noise:.7,nf:380,level:.95},bike:{f:0,tone:0,noise:.6,nf:1900,level:.35}}
 const SOUND_SPEED=40 // tiles a second: slow enough that a passing bus bends audibly, not comically
 // Stereo position from the avatar's facing (yaw = atan2 of its heading in map
 // coordinates, y pointing south): -1 is fully left, 1 fully right. Close sources
@@ -132,6 +135,8 @@ export function sourcesOf(z){
   list=(z.props||[]).filter(p=>local[p.kind]||SOURCES[p.kind]).map(p=>({x:p.x+.5,y:p.y+.5,...(local[p.kind]||SOURCES[p.kind])}))
   // a river: one source every few water tiles is enough for a wide, even wash
   if(z.outdoor)for(let y=1;y<z.map.length;y+=4)for(let x=1;x<z.map[y].length;x+=4)if(z.map[y][x]==='w')list.push({x:x+.5,y:y+.5,bed:'water',level:.09})
+  // ducks on the park ponds
+  for(const r of z.parks||[]){const w=r.pond;if(w)list.push({x:w.x,y:w.y,detail:'quack',level:1})}
   zoneSources.set(z,list)
  }
  return list
@@ -178,8 +183,8 @@ const PLACES={
  netcafe:{beds:{fans:.28,murmur:.22},detail:()=>['keys']},
  library:{beds:{hush:.35},detail:()=>['page']},
  warehouse:{beds:{wind:.12,hvac:.28},detail:()=>['clank']},
- city:{beds:{traffic:.22,wind:.15},detail:(day)=>day?['bird']:['cricket']},
- yard:{beds:{wind:.45,pumps:.08},detail:day=>day?['bird']:['cricket']},
+ city:{beds:{traffic:.12,wind:.14},detail:(day)=>day?['bird']:['cricket']},
+ yard:{beds:{wind:.28,pumps:.08},detail:day=>day?['bird']:['cricket']},
  home:{beds:{hush:.35,traffic:.08},detail:()=>['clock']},
  office:{beds:{hvac:.5},detail:()=>['keys']},
  soc:{beds:{hvac:.3},detail:()=>['keys']},
@@ -192,6 +197,12 @@ const PLACES={
 }
 const placeOf=z=>z.id==='city'?'city':z.id==='brightwater-yard'?'yard':z.id==='lantern-2'?'soc':z.id==='lantern'?'office':PLACES[z.id]?z.id:PLACES[z.kind]?z.kind:z.kind==='flats'?'home':'office'
 const DETAILS={
+ // one of a few songs: a trill, a two-note call, a rising chirp run
+ song:(to=bus.amb)=>{const k=Math.floor(Math.random()*3),f=1500+Math.random()*900
+  if(k===0)for(let i=0;i<6;i++)tone(f*(1+.04*(i%2)),.05,{vol:.03,at:i*.06,to})
+  else if(k===1){tone(f,.14,{vol:.035,to,bend:.85});tone(f*.8,.18,{vol:.03,at:.2,to,bend:1.1})}
+  else for(let i=0;i<4;i++)tone(f*(1+i*.08),.07,{vol:.03,at:i*.09,to,bend:1.3})},
+ quack:(to=bus.amb)=>{for(let i=0;i<1+Math.floor(Math.random()*3);i++){tone(380,.13,{type:'sawtooth',vol:.03,at:i*.22,to,bend:.8});burst(.1,{f:900,q:2,vol:.02,at:i*.22,to})}},
  bird:()=>{const f=1450+Math.random()*750;for(let i=0;i<2+Math.random()*3;i++)tone(f*(1+Math.random()*.2),.09,{vol:.025,at:i*.11,bend:1.25,to:bus.amb})},
  cricket:()=>{for(let i=0;i<6;i++)tone(2550,.06,{vol:.012,at:i*.06,to:bus.amb,type:'sine'})},
  car:()=>{const t=now(),n=A.createBufferSource(),f=filt('lowpass',300),g=gain();n.buffer=noiseBuf;n.loop=true;n.connect(f);f.connect(g)
@@ -221,7 +232,7 @@ const DETAILS={
  scan:(to=bus.amb)=>{for(let i=0;i<1+Math.floor(Math.random()*3);i++)tone(1870,.07,{vol:.025,at:i*(.5+Math.random()*.6),to,type:'square'})},
  page:()=>burst(.25,{f:2500,q:.5,vol:.03,to:bus.amb})
 }
-const PERIOD={whistle:8,cheer:10,brew:14,espresso:11,scan:3.5,bird:4,cricket:1.3,car:9,keys:5,beepSoft:7,monitor:2.2,clank:6,clock:1,page:12}
+const PERIOD={song:1.6,quack:6,whistle:8,cheer:10,brew:14,espresso:11,scan:3.5,bird:9,cricket:1.3,car:9,keys:5,beepSoft:7,monitor:2.2,clank:6,clock:1,page:12}
 let heard={}
 // positional beds and details for this frame
 function sources(view,panOf,day){
@@ -238,6 +249,8 @@ function sources(view,panOf,day){
   const cx=(z.map[0]?.length||2)/2,cy=z.map.length/2-1
   list.push({x:cx,y:cy,detail:'whistle',level:1},{x:cx,y:cy,detail:'cheer',level:1})
  }
+ // the flock sings as it flies over, and chatters once it has landed
+ if(view.flock&&z.outdoor)list.push({x:view.flock.x,y:view.flock.z,detail:'song',level:view.flock.landed?1:.5})
  vehicles(view,panOf)
  heard=hear(z,p.x,p.y,list,panOf)
  for(const id of new Set([...Object.keys(spots),...Object.keys(heard)])){
@@ -296,7 +309,7 @@ function vehicles(view,panOf){
   const k=keep.find(k=>k.id===v.id)
   if(!k){v.id=null;fade(v.out,0,.2);continue}
   const def=VEHICLE[k.kind],w=k.own?0:wallsBetween(z,P.x,P.y,k.x,k.y)
-  const moving=Math.min(1,k.speed/4),level=(k.own?.55:1/(1+(k.d/2.6)**2))*def.level*Math.pow(.2,w)
+  const moving=Math.min(1,k.speed/4),level=(k.own?.5:1/(1+(k.d/4)**2))*def.level*Math.pow(.2,w)
   // a bike makes no sound standing still; engines idle
   fade(v.out,(k.kind==='bike'?moving:.45+.55*moving)*level,.12)
   const bend=doppler(k.vr)
@@ -394,7 +407,9 @@ export function frame(view,{dt,moving,settings,activity,panOf=null}){
  const z=view.zone,place=PLACES[placeOf(z)],day=(view.clock%1440)>=390&&(view.clock%1440)<1140
  // crossfade beds
  for(const id of Object.keys(BEDS)){
-  const want=id==='rain'?(view.rain?.55:0):(place.beds[id]||0)*(z.outdoor&&!day&&id==='traffic'?.5:1)
+  // rain by how hard it falls (muffled indoors); wind by the weather, never a constant roar
+  const wx=view.weather||{},wind=wx.wind??.5
+  const want=id==='rain'?(view.rain?(.18+.4*view.rain)*(z.outdoor?1:.35):0):(place.beds[id]||0)*(z.outdoor&&!day&&id==='traffic'?.5:1)*(id==='wind'?.25+.75*wind:1)
   if(want&&!beds[id])bed(id,BEDS[id])
   if(beds[id])fade(beds[id].out,want,.45)
  }

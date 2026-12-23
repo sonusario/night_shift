@@ -122,6 +122,16 @@ sonus's ck-5 notes: arena seats facing walls, an arena event with a side door th
 - Road closures: `W.closeRoad(key,{z,list})` / `openRoad`; vehicle costs and the path memo carry a closure version.
 - Street bays `'b'` in the city map (cars only park there or on `':'` lots, via `freeBay`).
 
+## Claude pass (ck-7)
+
+sonus's ck-6 notes: tiled water, quiet vehicles and loud constant wind, bird sound, snowfall, footprints too bright at night, a weather system (optionally live), snow melting above freezing, parks with ponds, fences and animals, birds landing, river docks, boats, a row team and summer swim races.
+
+- Weather: `sim/weather.js` is a pure function of seed and clock (temperature noise round monthly normals, a daily swing, rain or snow by temperature, wind). Snow cover is simulated hour by hour over four days and melts above 0 °C. `client/liveweather.js` is opt-in (Menu → Live weather): it reads Open-Meteo at a rounded location every 30 minutes and overrides the model.
+- Parks: open rail fences (`parkfence` prop) with two-tile gates, ponds in some bigger parks (`park.pond`), ducks, squirrels and rabbits in `client/gl/critters.js` (client only).
+- Birds land (`perches` in `birds.js`: park grass, roof edges, café doors) and scatter when you come near.
+- River: jetties (`'k'`) and slipways (`'r'`) at both ends; `boat` vehicle (hired, no item) keeps to `W.boatable` tiles and passes under bridges; you get out only at a jetty or slipway. `sim/river.js` runs the rowing eight at practice times. The `swim` event (venue `river`, `warm:20`) only runs on warm non-winter days.
+- Sound: vehicles louder with a slower falloff, wind quieter and gusty, birdsong near the flock, quacks at ponds.
+
 ## Open
 
 - Balance is secnet's first-guess policy in `content/index.js`.

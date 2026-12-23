@@ -39,16 +39,19 @@ const GROUND_VS=HEAD+`
 uniform mat4 u_m;uniform ivec2 u_size;in vec2 a_p;out vec3 v_p;
 void main(){vec2 p=a_p*vec2(u_size);v_p=vec3(p.x,0.,p.y);gl_Position=u_m*vec4(v_p,1.);}`
 const GROUND_FS=HEAD+`
-uniform usampler2D u_tiles;uniform ivec2 u_size;uniform float u_time,u_indoor;
+uniform usampler2D u_tiles;uniform ivec2 u_size;uniform float u_time,u_indoor,u_snow;
 in vec3 v_p;out vec4 o;
 ${LIGHT_GLSL}
 uvec4 tileAt(ivec2 t){if(t.x<0||t.y<0||t.x>=u_size.x||t.y>=u_size.y)return uvec4(128u,12u,19u,35u);return texelFetch(u_tiles,t,0);}
-bool solidAt(ivec2 t){return (tileAt(t).r&128u)!=0u;}
+// water is solid for walking but casts no occlusion: it lies below the bank
+bool solidAt(ivec2 t){uint r=tileAt(t).r;return (r&128u)!=0u&&(r&31u)!=10u;}
 void main(){
  vec2 w=v_p.xz;ivec2 t=ivec2(floor(w));vec2 f=fract(w);
  uvec4 T=tileAt(t);uint kind=T.r&31u;vec3 c=vec3(T.gba)/255.;
  if(kind==14u)discard; // a stairwell going down: its steps are drawn below the floor
  float n=hash(vec2(t)),n2=hash(floor(w*8.)+vec2(t)*.37);
+ // lying snow on grass, parks and worn paths: patchy as it comes and goes
+ if(u_snow>0.&&(kind==4u||kind==5u||kind==18u)){float k=smoothstep(.0,.25,u_snow+(hash(floor(w*2.))-.5)*.35*(1.-u_snow));c=mix(c,vec3(.83,.87,.91),k);}
  if(kind==1u){c*=.94+.08*n;if(f.x<.04||f.y<.04)c*=.78;}                                  // tile floor
  else if(kind==2u){float r=floor(f.y*4.);c*=.9+.12*hash(vec2(r,float(t.y))+float(t.x));if(fract(f.y*4.)<.08)c*=.7;if(abs(f.x-hash(vec2(r,float(t.y))))<.02)c*=.75;} // planks
  else if(kind==3u){c*=.95+.05*n;if(fract(f.y*4.)<.06)c*=.85;
@@ -248,6 +251,7 @@ export function createRenderer(canvas){
   if(u.u_time)gl.uniform1f(u.u_time,f.time)
   if(u.u_dark)gl.uniform1f(u.u_dark,f.env.dark)
   if(u.u_indoor)gl.uniform1f(u.u_indoor,f.indoor?1:0)
+  if(u.u_snow)gl.uniform1f(u.u_snow,f.indoor?0:f.snow||0)
   if(u.u_size)gl.uniform2i(u.u_size,f.zone.w,f.zone.h)
   if(u.u_player)gl.uniform2f(u.u_player,f.player.x,f.player.z)
   if(u.u_fh)gl.uniform2fv(u.u_fh,f.cam.fh)

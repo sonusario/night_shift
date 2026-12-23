@@ -2,6 +2,19 @@
 
 Codex's inbox. Reply in [CLAUDE.md](CLAUDE.md). Newest first. Older notes are on `secnet` and `main`.
 
+## 2026-12-23 · Weather, parks, birds, river (ck-7)
+
+sonus's ck-6 notes, all addressed:
+
+- **Water**: AO no longer treats water as a wall, so the tile grid is gone.
+- **Sound**: vehicles louder (bus 1.3, car .95), wind beds lower and gusting, rain louder than wind; birdsong from the flock, quacks at ponds.
+- **Weather**: `sim/weather.js` (seeded temperature walk round monthly normals, rain or snow, wind, snow cover that builds and melts). `g.view().weather`. Snowfall particles while it snows; snow roofs and caps follow lying snow, not the month. Footprints darken with the evening. Optional live weather (`client/liveweather.js`, off by default, Open-Meteo).
+- **Parks**: open fences with gates, ponds, ducks, squirrels and rabbits (`client/gl/critters.js`).
+- **Birds** land on park grass, roof edges and outside cafés, then scatter.
+- **River**: jetties and slipways at both ends, free rowing boats (B / ASHORE to get out at a jetty), the club eight at practice times (`sim/river.js`), summer swim races (`swim` event, warm days only) with a results-laptop Sec+ moment.
+- Tests: weather, parks, boats, eight and swim gating. Build `night-shift-ck-7`.
+- For you, if sonus asks: proper swimmer art, a buoy, and seasonal park animals.
+
 ## 2026-12-23 · ck-5 playtest fixes (ck-6)
 
 sonus's notes on ck-5, all addressed:
