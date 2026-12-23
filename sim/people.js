@@ -139,7 +139,36 @@ export function people(g,W){
    e.goal={...e.spot};W.plan(id)
   }
  }
- g.system('people',dt=>{if(!g.stack.length){update();resettle(dt)}})
+ // Personal space: two people standing on top of each other step apart, and
+ // take the new place as theirs (so resettling doesn't walk them back). Only
+ // where the player can see, and never someone seated or a story character.
+ const SPACE=.62
+ function separate(){
+  const P=g.ent('player').pos,z=W.zone(P.z),cells=new Map(),list=[]
+  const add=(id,e,fixed)=>{const k=Math.floor(e.pos.x)+','+Math.floor(e.pos.y);(cells.get(k)||cells.set(k,[]).get(k)).push(list.length);list.push({id,e,fixed})}
+  for(const [id,e] of g.q('cit','pos'))if(e.pos.z===P.z&&!e.driving)add(id,e,!!(e.act?.at||e.path?.length))
+  for(const [id,e] of g.q('npc','pos'))if(e.pos.z===P.z)add(id,e,true)
+  for(let i=0;i<list.length;i++){
+   const a=list[i];if(a.fixed)continue
+   const ax=a.e.pos.x,ay=a.e.pos.y
+   let px=0,py=0
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)for(const j of cells.get((Math.floor(ax)+dx)+','+(Math.floor(ay)+dy))||[]){
+    if(j===i)continue
+    const b=list[j],rx=ax-b.e.pos.x,ry=ay-b.e.pos.y,d=Math.hypot(rx,ry)
+    if(d>=SPACE)continue
+    // exactly on top of each other: split by id so both don't pick the same way
+    const ux=d>1e-4?rx/d:(a.id<b.id?1:-1),uy=d>1e-4?ry/d:0,share=b.fixed?1:.5
+    px+=ux*(SPACE-d)*share;py+=uy*(SPACE-d)*share
+   }
+   if(!px&&!py)continue
+   const m=Math.hypot(px,py),k=Math.min(1,.12/m) // at most an eighth of a tile a step
+   const nx=ax+px*k,ny=ay+py*k,r=.22
+   if(z.block(nx-r,ny-r)||z.block(nx+r,ny-r)||z.block(nx-r,ny+r)||z.block(nx+r,ny+r))continue
+   a.e.pos.x=nx;a.e.pos.y=ny
+   if(a.e.spot&&a.e.spot.z===P.z&&Math.hypot(a.e.spot.x-nx,a.e.spot.y-ny)<1.5)a.e.spot={z:P.z,x:nx,y:ny}
+  }
+ }
+ g.system('people',dt=>{if(!g.stack.length){update();resettle(dt);separate()}})
  // What a citizen says depends on what their day looks like right now.
  function talk(id){
   const c=reg.get('cit',id),t=target(c),where=reg.get('zone',t.zone)?.name||'around',e=g.ent('cit:'+id),L=lives(c)

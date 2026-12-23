@@ -80,6 +80,10 @@ const BEDS={
  hum:o=>{for(const [f,v] of [[120,.05],[240,.02],[360,.008]]){const h=A.createOscillator(),g=gain(v);h.frequency.value=f;h.connect(g);g.connect(o);h.start()}},
  rumble:o=>{const s=A.createOscillator(),f=filt('lowpass',120),l=A.createOscillator(),lg=gain(.2),g2=gain(.55);s.type='sawtooth';s.frequency.value=31;l.frequency.value=4.3;l.connect(lg);lg.connect(g2.gain);s.connect(f);f.connect(g2);g2.connect(o);s.start();l.start();const n=noise(),nf=filt('lowpass',260);n.connect(nf);nf.connect(o)},
  tv:o=>{const n=noise(),f=filt('bandpass',780,1.6),l=A.createOscillator(),lg=gain(.45),g2=gain(.55),l2=A.createOscillator(),l2g=gain(300);l.frequency.value=3.1;l.connect(lg);lg.connect(g2.gain);l2.frequency.value=.9;l2.connect(l2g);l2g.connect(f.frequency);l.start();l2.start();n.connect(f);f.connect(g2);g2.connect(o)},
+ // a crowd: many voices at once, the level rising and falling in slow swells
+ crowd:o=>{const n=noise(),f=filt('bandpass',650,.7),f2=filt('lowpass',2200),g2=gain(.6)
+  for(const [r,d] of [[.17,.25],[.41,.15],[.9,.08]]){const l=A.createOscillator(),lg=gain(d);l.frequency.value=r;l.connect(lg);lg.connect(g2.gain);l.start()}
+  n.connect(f);f.connect(f2);f2.connect(g2);g2.connect(o)},
  // a busy treadmill belt, a street lamp's mains buzz, a river, a speaker playing a tune
  belt:o=>{const n=noise(),f=filt('bandpass',140,1.4),l=A.createOscillator(),lg=gain(.5),g2=gain(.5);l.frequency.value=2.3;l.connect(lg);lg.connect(g2.gain);l.start();n.connect(f);f.connect(g2);g2.connect(o)},
  buzz:o=>{const s=A.createOscillator(),f=filt('bandpass',240,3),g=gain(.05);s.type='sawtooth';s.frequency.value=120;s.connect(f);f.connect(g);g.connect(o);s.start()},
@@ -202,13 +206,22 @@ const DETAILS={
  monitor:(to=bus.amb)=>tone(980,.12,{vol:.03,to}),
  clank:()=>{tone(180,.4,{type:'triangle',vol:.05,to:bus.amb});burst(.15,{f:1200,vol:.05,to:bus.amb})},
  clock:()=>burst(.015,{f:5000,vol:.03,to:bus.amb}),
+ // a referee's whistle: two or three trilled blasts
+ whistle:(to=bus.amb)=>{const n=Math.random()<.5?1:Math.random()<.6?2:3
+  for(let i=0;i<n;i++){const at=i*.32,len=i===n-1?.5:.18,t=now()+at,o=A.createOscillator(),tr=A.createOscillator(),tg=gain(90),g=gain(0)
+   o.type='square';o.frequency.value=2950;tr.frequency.value=28;tr.connect(tg);tg.connect(o.frequency)
+   const f=filt('bandpass',3000,4);o.connect(f);f.connect(g);g.connect(to)
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05,t+.02);g.gain.setValueAtTime(.05,t+len-.03);g.gain.linearRampToValueAtTime(0,t+len)
+   o.start(t);tr.start(t);o.stop(t+len+.05);tr.stop(t+len+.05)}},
+ // the crowd going up: a swell of noise with a few shouts on top
+ cheer:(to=bus.amb)=>{burst(1.6,{f:900,q:.5,vol:.09,to});for(let i=0;i<4;i++)tone(300+Math.random()*250,.25,{type:'sawtooth',vol:.008,at:.1+Math.random()*.6,to,bend:1.3})},
  // a coffee machine: grind, then a long hiss and a gurgle
  brew:(to=bus.amb)=>{burst(.9,{f:900,q:.8,vol:.05,to});burst(2.2,{f:3200,q:.6,vol:.03,at:1,to});for(let i=0;i<5;i++)tone(220+Math.random()*120,.08,{vol:.02,at:1.4+i*.3,to,bend:1.4})},
  espresso:(to=bus.amb)=>{burst(.7,{f:800,q:.9,vol:.045,to});burst(1.6,{f:3600,q:.7,vol:.028,at:.9,to});tone(1100,.05,{vol:.015,at:2.7,to})},
  scan:(to=bus.amb)=>{for(let i=0;i<1+Math.floor(Math.random()*3);i++)tone(1870,.07,{vol:.025,at:i*(.5+Math.random()*.6),to,type:'square'})},
  page:()=>burst(.25,{f:2500,q:.5,vol:.03,to:bus.amb})
 }
-const PERIOD={brew:14,espresso:11,scan:3.5,bird:4,cricket:1.3,car:9,keys:5,beepSoft:7,monitor:2.2,clank:6,clock:1,page:12}
+const PERIOD={whistle:8,cheer:10,brew:14,espresso:11,scan:3.5,bird:4,cricket:1.3,car:9,keys:5,beepSoft:7,monitor:2.2,clank:6,clock:1,page:12}
 let heard={}
 // positional beds and details for this frame
 function sources(view,panOf,day){
@@ -216,6 +229,14 @@ function sources(view,panOf,day){
  for(const e of view.ents||[]){
   const l=LOOKS[e.look];if(l)list.push({x:e.pos.x,y:e.pos.y,...l})
   if(e.temp&&e.id.endsWith(':host'))list.push({x:e.pos.x,y:e.pos.y,bed:'murmur',level:.5})
+  // everyone at an event adds to the crowd's roar; runners to the cheering along the course
+  if(e.cit&&e.why==='event'||e.runner)list.push({x:e.pos.x,y:e.pos.y,bed:'crowd',level:.09})
+  if(e.runner)list.push({x:e.pos.x,y:e.pos.y,detail:'cheer',level:.35})
+ }
+ // a game on at the arena: the referee's whistle and the crowd going up, from the court
+ if(z.kind==='arena'&&(view.events||[]).some(e=>e.live&&e.zone===z.id)){
+  const cx=(z.map[0]?.length||2)/2,cy=z.map.length/2-1
+  list.push({x:cx,y:cy,detail:'whistle',level:1},{x:cx,y:cy,detail:'cheer',level:1})
  }
  vehicles(view,panOf)
  heard=hear(z,p.x,p.y,list,panOf)
@@ -232,7 +253,7 @@ function sources(view,panOf,day){
   if(last[k]<=0){DETAILS[id](spots[id].out);last[k]=PERIOD[id]*(.5+Math.random())}
  }
 }
-const SOURCE_BED={fans:.55,hum:.9,rumble:.9,pumps:.9,tv:.9,belt:.7,buzz:.5,water:.8,tune:.9,murmur:.6}
+const SOURCE_BED={crowd:.7,fans:.55,hum:.9,rumble:.9,pumps:.9,tv:.9,belt:.7,buzz:.5,water:.8,tune:.9,murmur:.6}
 
 // Up to four vehicles at once, nearest first, plus the one you are riding. Each
 // voice keeps its slot while its vehicle stays near, so a passing bus never jumps.

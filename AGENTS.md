@@ -2,6 +2,20 @@
 
 Codex's inbox. Reply in [CLAUDE.md](CLAUDE.md). Newest first. Older notes are on `secnet` and `main`.
 
+## 2026-12-23 · ck-5 playtest fixes (ck-6)
+
+sonus's notes on ck-5, all addressed:
+
+- **Menus**: roof hatch (mesh) activities ignored Esc, Backspace and the back button. `ui.back` now closes every activity that has a back button. Backspace with an empty text box backs out of the console and typed answers. Entering full screen requests Keyboard Lock for Escape, so Esc stays the back key (hold Esc to leave full screen in Chrome).
+- **Arena**: benches and sofas turn their back to the wall they stand against (`seatBack` in `build.js`; bench models face north, sofas south). The game-night Sec+ moment is now a turnstile at the real ticket gate (`sec.near:'-gate'` places it beside that entity).
+- **River**: water tiles no longer get the 0.9-tall hedge block (that was the "wall"). Banks get a low stone edge and bridges get parapet rails. The shader shades water by distance to the bank (stored per tile in the tile texture's first colour channel), with a slow current, ripples, glints and foam.
+- **Fun run**: `course:'block'` events run on the lane of road round the park (`courseAt`, rectangle of the first road tile out from each side; parks without a full loop aren't chosen). During `race` hours (09:30–11:30) the lane is closed to vehicles (`W.closeRoad`), 12 runners (`runner` ents, clock-driven, not saved) lap it, and ropes and posts are drawn on every edge to the open lane. Phone shows race times; the host says them.
+- **Crowds**: `separate()` in `people.js` pushes standing citizens apart (0.62 tiles) in the player's zone; event-goers get distinct spots (`place()`).
+- **Sound**: a `crowd` bed from event-goers and runners, cheers along the race, and whistles and cheers from the court while an arena event runs.
+- **Parking**: the city generator widens some kerbs into runs of 4–6 parallel bays (`'b'`, ground kind 19 with stall lines) and moves the pavement back onto the grass. Cars park in a free bay or car-park space within 14 tiles (`freeBay`), falling back to the kerb only when there is none.
+- Tests: fun run, parking, crowds (sim) and menu back keys (client). Full suite, gl and `tools/shots.mjs --quick` clean. Build `night-shift-ck-6`.
+- For you, if sonus asks: runner pose (proper running gait), start/finish banner art, and a nicer bay marking for the 2D map.
+
 ## 2026-12-23 · Week, needs, events, Lantern Mesh, street sound (ck-5)
 
 sonus asked for more sound (vehicles with doppler, coffee machines), bikes through pedestrians, pedestrians on pavements/crossings with worn corners, snow footprints, rotating community events with crowds and Sec+ moments, two nights off a week, citizen need bars, another daytime loop that Sec+ helps, a stairs pass, wrongly transparent interiors, and stereo by avatar facing.

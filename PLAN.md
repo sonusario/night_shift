@@ -114,6 +114,14 @@ sonus: sound on more things with a subtle doppler, bikes through pedestrians, pe
 - Lantern Mesh (`content/mesh.js`, `sim/mesh.js`): roof hatches in hostable buildings; tiers gated by objective mastery, so studying pays twice.
 - Pedestrians path with mode `ped`; crossings and desire paths are generated in `content/city.js`.
 
+## Claude pass (ck-6)
+
+sonus's ck-5 notes: arena seats facing walls, an arena event with a side door the arena lacks, roof hatch menus that wouldn't close, menus only the back button closed, river drawn as walls, a fun run on a roped road circuit with race times, NPCs overlapping, crowd and whistle sounds, street parking blocking roads.
+
+- Back: `ui.back` closes any activity with a back button; Backspace on an empty input backs out; full screen locks Esc (Keyboard Lock) so it stays the back key.
+- Road closures: `W.closeRoad(key,{z,list})` / `openRoad`; vehicle costs and the path memo carry a closure version.
+- Street bays `'b'` in the city map (cars only park there or on `':'` lots, via `freeBay`).
+
 ## Open
 
 - Balance is secnet's first-guess policy in `content/index.js`.

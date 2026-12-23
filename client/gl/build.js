@@ -19,7 +19,7 @@ import {RAY,DOLL,DETAIL,OVER} from './cut.js'
 
 export const LAYOUT={stride:16,pos:0,color:3,fp:7,meta:11,group:15} // meta: H, mode, mat, room
 export const WALL=2.2,DOOR=1.7
-export const K={void:0,tile:1,wood:2,court:3,grass:4,park:5,road:6,pave:7,lot:8,drive:9,water:10,bridge:11,mat:12,up:13,down:14,lock:15,home:16,cross:17,worn:18}
+export const K={void:0,tile:1,wood:2,court:3,grass:4,park:5,road:6,pave:7,lot:8,drive:9,water:10,bridge:11,mat:12,up:13,down:14,lock:15,home:16,cross:17,worn:18,bay:19}
 const rgb=h=>{const n=parseInt(h.slice(1,7),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
 const hex=h=>{const n=parseInt(h.slice(1,7),16);return [n>>16&255,n>>8&255,n&255]}
 const shade=(h,k)=>{const [r,g,b]=hex(h);return '#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v*k))).toString(16).padStart(2,'0')).join('')}
@@ -39,7 +39,7 @@ export function palette(z){
 const HEIGHT={flats:6.6,office:7.4,warehouse:3.4,library:4.2,police:4.4,school:4.6,gym:3.8,community:3.6,arena:2.8,cafe:3,grocery:3.2,dealer:3.2,netcafe:3.4,story:5,house:2.2}
 const STORY_H={lantern:6.2,harbor:4.4,copperline:4.8,brightwater:4.6,paperkite:5.4,ridgeway:5,testing:3.8}
 export const heightOf=b=>b.kind==='story'?STORY_H[b.id]||5:b.id==='flat-home'?6.6:HEIGHT[b.kind]||4
-const GROUND={'=':K.road,'_':K.bridge,'+':K.pave,',':K.grass,'.':K.park,':':K.lot,'v':K.drive,'w':K.water,'D':K.mat,'G':K.drive}
+const GROUND={'=':K.road,'_':K.bridge,'+':K.pave,',':K.grass,'.':K.park,':':K.lot,'v':K.drive,'w':K.water,'D':K.mat,'G':K.drive,'b':K.bay}
 
 // Floors stack by id: 'b12' is floor 1, 'b12-3' floor 3, 'lantern-2' is above 'lantern'.
 export const levelOf=id=>{const m=/-(\d+)$/.exec(id||'');return m?+m[1]:1}
@@ -108,7 +108,7 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
  const tiles=new Uint8Array(w*h*4)
  const winter=season==='winter'
  const GCOL={[K.tile]:'#4e5c75',[K.wood]:'#8a5a4a',[K.court]:'#b9844f',[K.grass]:winter?'#d4dee9':'#3f7a68',[K.park]:winter?'#dbe4ee':'#6f8a5a',[K.road]:'#343e58',[K.pave]:'#7d8ba0',
-  [K.cross]:'#343e58',[K.worn]:winter?'#d4dee9':'#3f7a68',[K.lot]:'#3b445b',[K.drive]:'#8d909a',[K.water]:'#245678',[K.bridge]:'#6b5a4c',[K.mat]:'#2c3a52',[K.up]:'#9fb3cd',[K.down]:'#5d6f8c',[K.lock]:'#34435d',[K.home]:'#4a3434',[K.void]:'#0c1323'}
+  [K.cross]:'#343e58',[K.bay]:'#3a4560',[K.worn]:winter?'#d4dee9':'#3f7a68',[K.lot]:'#3b445b',[K.drive]:'#8d909a',[K.water]:'#245678',[K.bridge]:'#6b5a4c',[K.mat]:'#2c3a52',[K.up]:'#9fb3cd',[K.down]:'#5d6f8c',[K.lock]:'#34435d',[K.home]:'#4a3434',[K.void]:'#0c1323'}
  // Flood each interior up to its doors. Keep named apartment rooms distinct
  // even when a doorway is an ordinary open tile.
  const rooms=new Int32Array(w*h).fill(-1)
@@ -151,6 +151,8 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
   const tint=kind===K.tile&&index>=0?tones[index%tones.length]:kind===K.wood&&index>=0?shade(GCOL[kind],.9+.08*(index%4)):GCOL[kind]
   const c=hex(tint||GCOL[K.void]),i=(y*w+x)*4
   tiles[i]=flags|kind;tiles[i+1]=c[0];tiles[i+2]=c[1];tiles[i+3]=c[2]
+  // water keeps its distance to the bank (in tenths of a tile) in the first colour channel
+  if(kind===K.water){let d=4;for(let j=-4;j<=4;j++)for(let k=-4;k<=4;k++){const q=at(x+k,y+j);if(q!=null&&q!=='w')d=Math.min(d,Math.hypot(Math.max(0,Math.abs(k)-.5),Math.max(0,Math.abs(j)-.5)))}tiles[i+1]=Math.round(d*40)}
  }
  // ---- interiors: walls, door frames, stairs -----------------------------------
  if(!out){
@@ -226,12 +228,21 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
   for(const p of z.portals||[]){const ch=at(p.x,p.y);if('DE'.includes(ch))lights.push({x:p.x+.5,y:1.9,z:p.y+.5,rgb:[.5,1,.85],r:2.2})}
  }
  // ---- props ---------------------------------------------------------------------
+ // seats turn their back to the wall they stand against (bench models face north, sofas south)
+ const wallAt=(x,y)=>{const c=at(x,y);return c==null||solid.has(c)}
+ const seatBack=p=>{
+  if(out||p.kind!=='bench'&&p.kind!=='sofa')return 0
+  const yaw=wallAt(p.x,p.y+1)?0:wallAt(p.x,p.y-1)?Math.PI:wallAt(p.x-1,p.y)?Math.PI/2:wallAt(p.x+1,p.y)?-Math.PI/2:null
+  return yaw==null?0:(yaw+(p.kind==='sofa'?Math.PI:0))%(2*Math.PI)
+ }
  for(const p of z.props||[]){
   const room=roomOf(p.x,p.y)
   if(!out&&['console','screen'].includes(p.kind))lights.push({x:p.x+.5,y:1.1,z:p.y+.85,rgb:p.kind==='console'?[.15,1,.8]:[.2,.63,1],r:2.1,room})
   if(p.kind==='car'){model(car(p.color),p.x+.5,p.y+.5,{yaw:Math.PI/2,cx:0,cz:0,room,kind:'car'});continue}
   const parts=PROPS[!out&&p.kind==='lamp'?'floorlamp':p.kind]||PROPS.crate
   const tall=Math.max(...parts.map(q=>q[4]))>1
+  // seats put their back to the wall beside them, so people sit facing the room
+  if(seatBack(p)){model(parts,p.x,p.y,{room,kind:p.kind,yaw:seatBack(p)});continue}
   model(winter&&p.kind==='tree'?[...parts,[.1,2,.1,.9,2.12,.9,'#f4f8ff'],[.2,1.45,.2,.8,1.5,.8,'#f4f8ff']]:season==='spring'&&p.kind==='tree'?[...parts,[.32,2.35,.32,.68,2.45,.68,'#f5a3c7']]:parts,p.x,p.y,{room,mode:tall?RAY:0,kind:p.kind})
  }
  for(const d of z.decor||[]){
@@ -240,8 +251,21 @@ export function buildZone(z,{season=null,soldHouse=false,homePlace=null}={}){
  }
  // ---- city: lone walls, buildings, houses -------------------------------------------
  if(out){
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(solid.has(at(x,y))&&!inBlock[y*w+x]&&!propAt.has(y*w+x))
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(solid.has(at(x,y))&&at(x,y)!=='w'&&!inBlock[y*w+x]&&!propAt.has(y*w+x))
    cube(x,0,y,x+1,.9,y+1,'#2d3a4f',{mode:0,kind:'hedge'})
+  // The river: a stone embankment along every bank, and railings on the bridges,
+  // so the water reads as lying below the street rather than as a wall.
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const ch=at(x,y);if(ch==='w'||ch==null)continue
+   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    if(at(x+dx,y+dy)!=='w')continue
+    const bridge=ch==='_',t=bridge?.08:.14,x0=dx>0?x+1-t:dx<0?x:x,x1=dx>0?x+1:dx<0?x+t:x+1,z0=dy>0?y+1-t:dy<0?y:y,z1=dy>0?y+1:dy<0?y+t:y+1
+    if(bridge){
+     cube(x0,0,z0,x1,.42,z1,'#8a7563',{kind:'rail',mode:0})                    // the bridge's parapet rail
+     cube(x0+(dx?0:.05),.42,z0+(dy?0:.05),x1-(dx?0:.05),.48,z1-(dy?0:.05),'#c7b39a',{kind:'rail',mode:0})
+    }else cube(x0,0,z0,x1,.12,z1,'#6f7b8e',{kind:'kerb',mode:0})            // embankment edge
+   }
+  }
   for(const b of z.blocks||[])if(b.kind==='house')house(b);else building(b)
  }
  // Front-facing trim shares its parent's cutaway, including the overhang.

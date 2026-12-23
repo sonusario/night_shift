@@ -36,7 +36,8 @@ export function events(g,W){
    if(out.length>=n)break
    // no two events at once in the same kind of venue
    if(out.some(o=>o.from<def.hours[1]&&def.hours[0]<o.to&&def.venue.includes(o.venue.kind)))continue
-   const opts=def.venue.flatMap(k=>V[k]||[]),venue=opts[Math.floor(r()*opts.length)]
+   const opts=def.venue.flatMap(k=>V[k]||[]).filter(v=>!def.course||courseAt(v)),venue=opts[Math.floor(r()*opts.length)]
+   if(!venue)continue
    out.push({key:day+':'+def.id,id:def.id,def,venue,from:def.hours[0],to:def.hours[1]})
   }
   if(memo.size>20)memo.clear()
@@ -65,10 +66,19 @@ export function events(g,W){
  }
  // Citizens: go if the event meets a need they feel (and the dice agree). The
  // choice is remembered for the event (L.ev / L.evSkip) so they don't dither.
+ // each person who comes gets a spot of their own (the first six are the host's,
+ // the Sec+ moment's and the props'), so a crowd spreads over the venue
+ const placed=new Map()
+ function place(e,cid,n,fixed){
+  let m=placed.get(e.key);if(!m){m={by:new Map(),used:new Set()};placed.set(e.key,m);if(placed.size>12)placed.delete(placed.keys().next().value)}
+  if(m.by.has(cid))return m.by.get(cid)
+  let i=fixed??6+hash(cid,e.key)%(n-6);for(let k=0;k<n-6&&m.used.has(i);k++)i=6+(i-6+1)%(n-6)
+  m.by.set(cid,i);m.used.add(i);return i
+ }
  function attend(c,L){
   const list=running();if(!list.length)return null
   for(const e of list){
-   if(L.ev===e.key){const sp=spots(e);if(sp.length>6)return {zone:e.venue.zone,...sp[6+hash(c.id,e.key)%(sp.length-6)],event:e.key}}
+   if(L.ev===e.key){const sp=spots(e);if(sp.length>6)return {zone:e.venue.zone,...sp[place(e,c.id,sp.length)],event:e.key}}
   }
   for(const e of list){
    if(L.ev===e.key||(L.evSkip||[]).includes(e.key))continue
@@ -79,6 +89,57 @@ export function events(g,W){
   }
   return null
  }
+ // ---- a race course: the road lane all round the venue's block ------------------
+ // The block is everything reachable from the park without crossing a road; the
+ // course is the ring of road tiles touching it, in walking order. Ropes go on
+ // every edge between the course and the rest of the road.
+ const courses=new Map()
+ function courseAt(venue){
+  if(!venue?.rect)return null
+  const ck=venue.zone+':'+venue.rect.x+','+venue.rect.y;if(courses.has(ck))return courses.get(ck)
+  const z=W.zone(venue.zone),m=z.def.map,q=venue.rect,road=(x,y)=>m[y]?.[x]==='='
+  // the first road tile out from the middle of each side of the park: those lines
+  // make the rectangle of road the course runs on
+  const cx=q.x+(q.w>>1),cy=q.y+(q.h>>1),reach=(x,y,dx,dy)=>{for(let i=0;i<14;i++){x+=dx;y+=dy;if(road(x,y))return dx?x:y}return null}
+  const N=reach(cx,q.y,0,-1),S=reach(cx,q.y+q.h-1,0,1),Wx=reach(q.x,cy,-1,0),E=reach(q.x+q.w-1,cy,1,0)
+  let out=null
+  if(N!=null&&S!=null&&Wx!=null&&E!=null&&S-N>=4&&E-Wx>=4){
+   const pts=[];for(let x=Wx;x<E;x++)pts.push([x,N]);for(let y=N;y<S;y++)pts.push([E,y]);for(let x=E;x>Wx;x--)pts.push([x,S]);for(let y=S;y>N;y--)pts.push([Wx,y])
+   if(pts.every(([x,y])=>road(x,y))){
+    const ring=new Set(pts.map(([x,y])=>x+','+y)),ropes=[]
+    for(const [x,y] of pts)for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]])if(road(x+dx,y+dy)&&!ring.has((x+dx)+','+(y+dy)))ropes.push([x,y,dx,dy])
+    out={z:venue.zone,tiles:pts,path:pts,ropes,len:pts.length}
+   }
+  }
+  courses.set(ck,out);return out
+ }
+ const course=e=>e.def.course?courseAt(e.venue):null
+ // the race window in game minutes, inside the event's hours
+ const raceOf=e=>e.def.race?{from:Math.round((e.from+e.def.race[0])*60),to:Math.round((e.to+e.def.race[1])*60)}:null
+ const racing=e=>{const r=raceOf(e),t=s.clock.min%1440;return r&&t>=r.from&&t<r.to}
+ // runners: where each is along the course is a function of the clock, so nothing is saved
+ const closedRoads=new Set()
+ function runners(dt){
+  const minPerSec=reg.rule('dayMinPerSec')||2,now=new Set()
+  for(const e of plan(s.day)){
+   const c=course(e);if(!c||!racing(e))continue
+   const key='race:'+e.key;now.add(key)
+   if(!closedRoads.has(key)){closedRoads.add(key);W.closeRoad(key,{z:c.z,list:c.tiles})}
+   const t=(s.clock.min%1440)-raceOf(e).from
+   for(let i=0;i<(e.def.runners||10);i++){
+    const id='ev:'+e.key+':run'+i,pace=2.2+((hash(e.key,i)%1000)/1000)*1.4 // tiles per real second
+    const along=((t/minPerSec)*pace+i*c.len/(e.def.runners||10))%c.len,j=Math.floor(along),f=along-j
+    const a=c.path[j],b=c.path[(j+1)%c.len],x=a[0]+.5+(b[0]-a[0])*f,y=a[1]+.5+(b[1]-a[1])*f
+    const lane=((hash(e.key,i,'lane')%5)-2)*.12 // spread across the lane
+    const ux=b[0]-a[0],uy=b[1]-a[1],ul=Math.hypot(ux,uy)||1
+    const o=s.e[id]||(s.e[id]={temp:e.key,event:e.key,name:'Runner',look:'p:'+['#5e3424','#c98a5c','#8d5a3b','#f1c27d','#3b2219'][i%5]+',#211f2e,'+['#55c8be','#ffd170','#ff9184','#9fc5ff'][i%4],role:'Runner',pos:{z:c.z,x,y}})
+    o.pos.x=x-uy/ul*lane;o.pos.y=y+ux/ul*lane;o.path=[[o.pos.x+ux/ul,o.pos.y+uy/ul]];o.runner=true
+   }
+  }
+  for(const key of closedRoads)if(!now.has(key)){closedRoads.delete(key);W.openRoad(key)}
+  for(const id in s.e)if(s.e[id].runner){const k=id.split(':').slice(1,3).join(':'),e=find(k);if(!e||!racing(e))delete s.e[id]}
+ }
+ g.system('race',dt=>{if(!g.stack.length)runners(dt)})
  // ---- entities -------------------------------------------------------------
  let check=0
  g.system('events',dt=>{
@@ -89,17 +150,22 @@ export function events(g,W){
    const at=(i,o)=>({pos:{z:e.venue.zone,x:sp[i].x+.5,y:sp[i].y+.5},event:e.key,...o})
    const h=e.def.host
    want.set('ev:'+e.key+':host',at(0,{temp:e.key,name:h.name,look:h.look,role:h.role,use:{kind:'event',ref:e.key+'|host'}}))
-   if(e.def.sec&&!s.events[e.key])want.set('ev:'+e.key+':sec',at(1,{name:e.def.sec.name,look:e.def.sec.look,use:{kind:'event',ref:e.key+'|sec'},task:true}))
+   // a Sec+ moment tied to something in the venue (the arena's ticket gate) stands beside it
+   const tied=e.def.sec?.near&&(W.zone(e.venue.zone).def.ents||[]).find(q=>q.id.endsWith(e.def.sec.near))
+   let si=1
+   if(tied&&sp.length>7){si=sp.reduce((b,q,i)=>i<6?b:Math.hypot(q.x-tied.x,q.y-tied.y)<Math.hypot(sp[b].x-tied.x,sp[b].y-tied.y)?i:b,6);si=place(e,'sec',sp.length,si)}
+   if(e.def.sec&&!s.events[e.key])want.set('ev:'+e.key+':sec',at(si,{name:e.def.sec.name,look:e.def.sec.look,use:{kind:'event',ref:e.key+'|sec'},task:true}))
    ;(e.def.props||[]).forEach((look,i)=>{if(sp[2+i])want.set('ev:'+e.key+':p'+i,at(2+i,{name:e.def.name,look,use:{kind:'event',ref:e.key+'|prop'}}))})
   }
-  for(const id in s.e)if(id.startsWith('ev:')&&!want.has(id))delete s.e[id]
+  for(const id in s.e)if(id.startsWith('ev:')&&!want.has(id)&&!s.e[id].runner)delete s.e[id]
   for(const [id,o] of want)if(!s.e[id])s.e[id]=o
  })
  const find=key=>{const day=+key.split(':')[0];return plan(day).find(e=>e.key===key)}
  function use(ref,ui){
   const [key,part]=ref.split('|'),e=find(key);if(!e)return
   const d=e.def,where=e.venue.name
-  if(part==='host')return ui.dialog({who:'event',name:d.host.name,role:d.host.role,look:d.host.look,lines:[`${d.name} at ${where} until ${String(e.to).padStart(2,'0')}:00.`,...d.host.lines]})
+  const race=raceOf(e),hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
+  if(part==='host')return ui.dialog({who:'event',name:d.host.name,role:d.host.role,look:d.host.look,lines:[`${d.name} at ${where} until ${String(e.to).padStart(2,'0')}:00.`+(race?` The race starts at ${hm(race.from)} and the road reopens at ${hm(race.to)}.`:''),...d.host.lines]})
   if(part==='prop'||!d.sec)return ui.notice(`${d.name} · ${where}. ${d.host.lines[0]}`)
   if(s.events[key])return ui.notice(d.sec.done)
   ui.dialog({who:'event',name:d.sec.name,role:d.name,look:d.host.look,lines:d.sec.lines,onDone:()=>{
@@ -115,7 +181,8 @@ export function events(g,W){
  // for the phone and the map
  function today(){
   return plan(s.day).map(e=>({key:e.key,name:e.def.name,place:e.venue.name,zone:e.venue.zone,rect:e.venue.rect||null,from:e.from,to:e.to,live:live(e),past:hour()>=e.to,sec:!!e.def.sec,done:!!s.events[e.key],
-   at:e.venue.rect?{x:Math.floor(e.venue.rect.x+e.venue.rect.w/2),y:Math.floor(e.venue.rect.y+e.venue.rect.h/2)}:null}))
+   at:e.venue.rect?{x:Math.floor(e.venue.rect.x+e.venue.rect.w/2),y:Math.floor(e.venue.rect.y+e.venue.rect.h/2)}:null,
+   race:raceOf(e),racing:racing(e),course:racing(e)?course(e):null}))
  }
- return {plan,running,attend,today,use,spots}
+ return {plan,running,attend,today,use,spots,course,racing}
 }

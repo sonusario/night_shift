@@ -49,7 +49,9 @@ Inspect a physical control and finish its question to add it to **Menu → Journ
 
 Weeks run Monday to Sunday with Saturday and Sunday nights off. On those nights the console offers rest until morning. The phone lists today’s community events, and the map marks them with **E**. Many events have a security moment to handle for a reward. Roof hatches set up **Lantern Mesh** nodes. Answer the node’s question to install it. Every covered home pays each morning, and the map shows coverage. Nodes sometimes break and need another question to fix. Better nodes need objective mastery.
 
-Sounds come from what makes them: vehicles (pitch bends as they pass), your own bike or car, coffee machines, café and shop counters, treadmills, event speakers, street lamps at night and the river. They pan by the way your character faces.
+Cars park in the parallel bays where some kerbs widen, or in car parks, never in the traffic lane. The charity fun run closes the road lane round its park for the race. The phone shows the race times, ropes mark the course and traffic goes round it.
+
+Sounds come from what makes them: vehicles (pitch bends as they pass), your own bike or car, coffee machines, café and shop counters, treadmills, event speakers, crowds, the referee’s whistle at arena games, street lamps at night and the river. They pan by the way your character faces.
 
 Use **Menu → Sound mixer** to mute the game or adjust effects and voices, music and ambience separately.
 

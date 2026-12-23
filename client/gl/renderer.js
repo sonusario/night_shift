@@ -60,12 +60,33 @@ void main(){
  else if(kind==7u){if(fract(f.x*2.)<.05||fract(f.y*2.)<.05)c*=.82;else c*=.96+.06*n;}       // pavement slabs
  else if(kind==8u){c*=.96+.05*n2;if(f.x<.04&&t.x%2==0)c=vec3(.79,.82,.87);}                  // parking bays
  else if(kind==9u){c*=.97+.05*n2;if(fract(f.y*2.)<.04)c*=.88;}
- else if(kind==10u){float r=sin(w.x*3.1+u_time*1.7+sin(w.y*2.3))*sin(w.y*2.7-u_time*1.3);c*=.9+.18*r;if(r>.82)c=mix(c,vec3(.62,.83,.88),.5);} // water
+ else if(kind==10u){                                                                       // water
+  // distance to the nearest bank (any non-water tile within three tiles)
+  // each water tile stores its centre's distance to the bank (build.js); blend the four nearest
+  vec2 g=w-.5;ivec2 b0=ivec2(floor(g));vec2 gf=fract(g);
+  float d00=float(tileAt(b0).g),d10=float(tileAt(b0+ivec2(1,0)).g),d01=float(tileAt(b0+ivec2(0,1)).g),d11=float(tileAt(b0+ivec2(1,1)).g);
+  if((tileAt(b0).r&31u)!=10u)d00=0.;if((tileAt(b0+ivec2(1,0)).r&31u)!=10u)d10=0.;if((tileAt(b0+ivec2(0,1)).r&31u)!=10u)d01=0.;if((tileAt(b0+ivec2(1,1)).r&31u)!=10u)d11=0.;
+  float bank=mix(mix(d00,d10,gf.x),mix(d01,d11,gf.x),gf.y)/40.;
+  float deep=smoothstep(.1,2.6,bank);
+  c=mix(vec3(.2,.5,.56),vec3(.06,.2,.36),deep);
+  // slow current along the river, two layers of ripples and drifting glints
+  float a=sin(w.x*2.3+sin(w.y*.9+u_time*.4)*1.3+u_time*.6)*sin(w.y*1.7-u_time*1.1);
+  float b=sin((w.x+w.y)*4.1-u_time*1.9)*sin((w.x-w.y)*3.3+u_time*1.3);
+  c*=.92+.1*a+.06*b;
+  if(a*b>.5&&n2>.6)c=mix(c,vec3(.7,.88,.92),.4);
+  // foam and a darker wet line right at the embankment
+  if(bank<.12)c*=.7;else if(bank<.3)c=mix(c,vec3(.78,.9,.92),.35*(.5+.5*sin(u_time*2.+w.x*5.+w.y*5.)));
+ }
  else if(kind==11u){if(fract(f.x*4.)<.1)c*=.78;}
  else if(kind==12u){float g=1.-smoothstep(.0,.5,abs(f.x-.5)*1.4+abs(f.y-.5)*.8);c=mix(c,vec3(.4,.96,.8),g*.55);}   // exits glow mint
  else if(kind==16u){float g=1.-smoothstep(.0,.5,abs(f.x-.5)+abs(f.y-.5)*.6);c=mix(c,vec3(1.,.82,.44),g*.6);}  // your door glows gold
  else if(kind==17u){c*=.95+.06*n2;float u=(T.r&32u)!=0u?f.x:f.y;if(fract(u*3.+.25)<.5)c=mix(c,vec3(.86,.88,.9),.82);}   // zebra crossing
  else if(kind==18u){vec3 dirt=c.r>.7?c*.8:vec3(.47,.42,.3);float b=1.-smoothstep(.34,.7,length(f-.5)+.12*n2);c=mix(c*(.88+.2*n2),dirt*(.9+.15*n2),b*.85);}    // worn path across the grass
+ else if(kind==19u){c*=.96+.05*n2;                                                          // street parking bay
+  // white separators between bays, a solid line along the traffic lane
+  bool l=(tileAt(t+ivec2(-1,0)).r&31u)==19u,r=(tileAt(t+ivec2(1,0)).r&31u)==19u,u=(tileAt(t+ivec2(0,-1)).r&31u)==19u,d=(tileAt(t+ivec2(0,1)).r&31u)==19u;
+  if(l&&f.x<.04||r&&f.x>.96||u&&f.y<.04||d&&f.y>.96)c=vec3(.84,.86,.9);
+  if((tileAt(t+ivec2(-1,0)).r&31u)==6u&&f.x<.05||(tileAt(t+ivec2(1,0)).r&31u)==6u&&f.x>.95||(tileAt(t+ivec2(0,-1)).r&31u)==6u&&f.y<.05||(tileAt(t+ivec2(0,1)).r&31u)==6u&&f.y>.95)c=vec3(.84,.86,.9);}
  else if(kind==13u){float s=fract(f.y*4.);c*=.75+.25*(1.-f.y);if(s<.12)c*=.6;}
  // ambient occlusion where floor meets anything solid
  float ao=1.;
